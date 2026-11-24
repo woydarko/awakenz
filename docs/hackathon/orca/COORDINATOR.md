@@ -16,12 +16,14 @@ You are the **coordinator** for the Awakenz build, running inside Orca in the ma
 - RGL World name: not assigned yet (owner submits/receives it). ForgeGUI: not used (owner decision). Assets = Blender (BlenderMCP) + earshot/CC0 audio.
 
 ## Lanes
+Owner decision 2026-11-25: every worker uses `--agent claude` (no Codex: its default model is not available on the owner account).
+
 | Lane | Who | Tasks | Where | When |
 | --- | --- | --- | --- | --- |
 | Logic | Orca worker, agent `claude` | 3-7 | new top-level worktree `awakenz-logic`, base `build/awakenz` | **start immediately**, spec ready: `docs/hackathon/orca/spec-logic.md` |
 | Spikes + scene | you (coordinator), with the owner at the explorer | 2, then 8, 9, 10 | this checkout | Task 2 now (needs owner); Task 8 after logic lane is merged |
 | Assets | Orca worker, agent `claude` | 11 steps 1-2, 12 steps 1-2 (generate + decimate + license notes; no scene integration) | new top-level worktree `awakenz-assets` | only after the owner has Blender open with the MCP add-on |
-| Review | Orca worker, agent `codex` | review the logic lane diff against plan Tasks 3-7 and the Review Focus list | the `awakenz-logic` worktree, read-only | after the logic worker reports done |
+| Review | Orca worker, agent `claude` | review the logic lane diff against plan Tasks 3-7 and the Review Focus list | the `awakenz-logic` worktree, read-only | after the logic worker reports done |
 
 Start the logic worker with:
 ```
