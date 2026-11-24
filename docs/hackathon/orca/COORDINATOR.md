@@ -13,14 +13,14 @@ You are the **coordinator** for the Awakenz build, running inside Orca in the ma
 - Phases 0-3 done. Design, docs and plan approved by the owner. Game title **Awakenz**.
 - **Task 1 done** (commit `7eef3e7`): SDK 7.33.0 scaffold, `npm test` and `npm run build` verified. Step 8 (seeing the preview in the explorer) is still open: do it in Task 2.
 - Orca repo id: `ed3fe3a6-cc5b-4005-bcdc-72c6932b3128`.
-- RGL World name: not assigned yet (owner submits/receives it). ForgeGUI credit spend: not yet approved by the owner.
+- RGL World name: not assigned yet (owner submits/receives it). ForgeGUI: not used (owner decision). Assets = Blender (BlenderMCP) + earshot/CC0 audio.
 
 ## Lanes
 | Lane | Who | Tasks | Where | When |
 | --- | --- | --- | --- | --- |
 | Logic | Orca worker, agent `claude` | 3-7 | new top-level worktree `awakenz-logic`, base `build/awakenz` | **start immediately**, spec ready: `docs/hackathon/orca/spec-logic.md` |
 | Spikes + scene | you (coordinator), with the owner at the explorer | 2, then 8, 9, 10 | this checkout | Task 2 now (needs owner); Task 8 after logic lane is merged |
-| Assets | Orca worker, agent `claude` | 11 steps 1-2, 12 steps 1-2 (generate + decimate + license notes; no scene integration) | new top-level worktree `awakenz-assets` | only after the owner says yes to ForgeGUI spending and has Blender open with the MCP add-on |
+| Assets | Orca worker, agent `claude` | 11 steps 1-2, 12 steps 1-2 (generate + decimate + license notes; no scene integration) | new top-level worktree `awakenz-assets` | only after the owner has Blender open with the MCP add-on |
 | Review | Orca worker, agent `codex` | review the logic lane diff against plan Tasks 3-7 and the Review Focus list | the `awakenz-logic` worktree, read-only | after the logic worker reports done |
 
 Start the logic worker with:
@@ -36,7 +36,7 @@ When a lane reports done and its evidence holds (tests/build output in the repor
 
 ## Owner-only actions (never do these yourself)
 - Deploy (`npm run deploy -- --target-content https://worlds-content-server.decentraland.org`) and the MetaMask signature. **No deploy after 2026-11-30 23:59 UTC.**
-- Approving ForgeGUI or any other spending.
+- Approving any spending.
 - Making the GitHub repo public, itch.io submission, wallet addresses (never written to `docs/`).
 
 ## Known friction

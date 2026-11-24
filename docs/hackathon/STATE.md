@@ -38,7 +38,7 @@ Jury, itch.io, 1-5 stars, 7 criteria, equal weight. Tie-breaker order: Boss Mech
 - Installed apps found: Decentraland Creator Hub, Decentraland Launcher, Blender 4.4 and 5.1, BlenderMCP.
 - Accounts, keys (names only), hosting, repo access: MetaMask wallet (user holds it; signs deploys). RGL World request: chosen, submission status Unresolved. GitHub: woydarko. No API keys in the project.
 - Web3: n.a. (no contracts, no testnet). Wallet is only used to sign the Decentraland World deploy.
-- AI: n.a. in the game. ForgeGUI credits for 3D generation: Unresolved.
+- AI: n.a. in the game. ForgeGUI: not used (owner decision 2026-11-24); models built in Blender, audio from earshot forge + CC0 packs.
 
 ## Phase cursor and clock
 Current phase: 4 build (Orca coordinator: docs/hackathon/orca/COORDINATOR.md)
@@ -61,7 +61,7 @@ Over-budget warnings sent: none
 Adapted for a game jam (product criteria like "hair on fire" map to the jam brief).
 - One-sentence pitch: A sleeping machine titan wakes up mid-fight; you break its shield from the ground, then climb its body to destroy it, all in under 5 minutes.
 - Measurable impact claim: fresh player finishes in 3-4 min (target), under 5 min hard (rule). Estimate until playtested.
-- Existing APIs/tools combined: Decentraland SDK7 + Worlds, AI 3D generation (ForgeGUI) + Blender, OpenDCL asset catalog.
+- Existing APIs/tools combined: Decentraland SDK7 + Worlds, Blender procedural modeling (BlenderMCP), OpenDCL asset catalog.
 - Visible output for judges: playable World; boss transform moment at 50% HP.
 - Passed filter: Yes (not a wrapper; fits the clock with modular boss and no rig).
 
@@ -81,5 +81,4 @@ Adapted for a game jam (product criteria like "hair on fire" map to the jam brie
 
 ## Unresolved
 - RGL World request form submitted? World name assigned? - owner: Darko
-- ForgeGUI credit balance enough for ~6 models + music/SFX? - owner: Darko
 - Hours per day available for playtest/sign/review - owner: Darko

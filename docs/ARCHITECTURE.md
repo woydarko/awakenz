@@ -13,7 +13,7 @@ A single-player boss fight that runs as a Decentraland SDK7 scene in a 3x3-parce
 | Database | None (core). Stretch F-12: server `Storage` | See DATABASE.md | |
 | Authentication | None in game. Deploy is signed by the owner's MetaMask wallet | No accounts needed to play | Owner signs each deploy |
 | Hosting | RGL-managed Decentraland World via `worlds-content-server.decentraland.org` | Jam rule | Deploy rights revoked after the deadline; World name pending |
-| Assets | GLB (glTF 2.0) from ForgeGUI 3D + Blender decimation, or primitives; audio MP3/OGG | Solo, AI/free assets | < 90k triangles, textures <= 1024 px, no Draco, total < 40 MB |
+| Assets | GLB (glTF 2.0) built procedurally in Blender (BlenderMCP bpy scripts), or primitives; audio MP3/OGG | Solo, AI/free assets | < 90k triangles, textures <= 1024 px, no Draco, total < 40 MB |
 | Tests | Node built-in test runner on the logic module (Proposal - needs verification after scaffold) | No new dependency | Node v26 type stripping; import paths must work for both esbuild and Node |
 
 ## System boundaries

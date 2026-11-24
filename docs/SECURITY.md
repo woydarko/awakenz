@@ -17,7 +17,7 @@
 - Recovery and revocation: if the wallet is compromised before the deadline, contact RGL via Discord; after the deadline no action is possible or needed.
 
 ## Secrets and configuration
-- Secret names only: none. The project has no API keys or env vars. ForgeGUI credentials stay in the MCP connector, outside the repo.
+- Secret names only: none. The project has no API keys or env vars.
 - Storage and rotation: n.a.
 - Client exposure: `scene.json` (World name, title) is public by design. `docs/` is public too: never write wallet addresses, keys or personal data there.
 
@@ -40,4 +40,4 @@
 
 ## Verification
 - TESTING.md lists: secret scan of the repo before making it public (grep for key patterns, `.env` absent), license file present, third-party credits present, and asset licenses recorded in README.
-- Residual risks: (1) explorer bugs during judging outside our control (owner: RGL); (2) RGL World availability (owner: RGL); (3) AI-generated asset license terms depend on ForgeGUI's terms, to be read and recorded before use (owner: Darko).
+- Residual risks: (1) explorer bugs during judging outside our control (owner: RGL); (2) RGL World availability (owner: RGL); (3) third-party audio/asset licenses must be recorded in docs/assets.md before use (owner: Darko).
