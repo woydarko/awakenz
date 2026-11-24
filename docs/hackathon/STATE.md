@@ -41,8 +41,8 @@ Jury, itch.io, 1-5 stars, 7 criteria, equal weight. Tie-breaker order: Boss Mech
 - AI: n.a. in the game. ForgeGUI credits for 3D generation: Unresolved.
 
 ## Phase cursor and clock
-Current phase: 3 plan
-Last updated: 2026-11-24 13:10 +0700
+Current phase: 4 build (Orca coordinator: docs/hackathon/orca/COORDINATOR.md)
+Last updated: 2026-11-24 20:30 +0700
 
 Budget base: 2026-11-24 13:00 -> internal target 2026-11-30 22:00 +0700 = 153 h wall clock. Split 15 / 55 / 10 / 20.
 
@@ -50,8 +50,8 @@ Budget base: 2026-11-24 13:00 -> internal target 2026-11-30 22:00 +0700 = 153 h 
 | --- | --- | --- | --- | --- | --- |
 | 1 Intake | Done | 0.5 h | 11-24 12:58 -> 11-24 13:30 | 11-24 13:10 | Folder Documents\game-over-2026 |
 | 2 Design + docs | Done | 17 h | 11-24 13:30 -> 11-25 06:00 | 11-24 13:20 | Design doc + 8 docs written; builder check done |
-| 3 Plan | Awaiting owner approval | 6 h | 11-25 06:00 -> 11-25 12:00 | | |
-| 4 Build | Not started | 84 h | 11-25 12:00 -> 11-29 00:00 | | Walking skeleton deployed to World by 11-26 22:00 |
+| 3 Plan | Done | 6 h | 11-25 06:00 -> 11-25 12:00 | 11-24 13:40 | Owner approved; execution via Orca coordinator |
+| 4 Build | In progress | 84 h | 11-25 12:00 -> 11-29 00:00 | | Walking skeleton deployed to World by 11-26 22:00 |
 | 5 Verify | Not started | 15 h | 11-29 00:00 -> 11-29 15:00 | | |
 | 6 Demo and submit | Not started | 31 h | 11-29 15:00 -> 11-30 22:00 | | Real deadline 12-01 06:59 +0700 |
 
@@ -77,6 +77,7 @@ Adapted for a game jam (product criteria like "hair on fire" map to the jam brie
 | Time | Time left | Core done / total | Cut decision |
 | --- | --- | --- | --- |
 | 11-24 13:10 | 6d 17h 49m | 0 / 11 | none |
+| 11-24 20:30 | 6d 10h 28m | 1 / 14 (Task 1 done, 7eef3e7) | none; logic lane to Orca worker |
 
 ## Unresolved
 - RGL World request form submitted? World name assigned? - owner: Darko
