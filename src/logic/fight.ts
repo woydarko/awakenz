@@ -1,5 +1,7 @@
 import type { FightEvent, FightState, FrameInput, Pylon, StepResult, Vec3 } from './types.ts'
 import {
+  COLLAPSE_MS,
+  SPAWN_POS,
   ARM_PERIOD_MS,
   ARM_SWEEP_MS,
   ARM_TELEGRAPH_MS,
@@ -291,11 +293,29 @@ function stepP2(s: FightState, input: FrameInput, dt: number, events: FightEvent
       events.push({ type: 'CheckpointReached', checkpoint: 'shoulder' })
     }
   })
+  if (s.vents.every((v) => v.broken)) {
+    s.phase = 'final'
+    s.phaseMs = 0
+    s.steamOn = false
+    s.armState = 'idle'
+    events.push({ type: 'FinalStarted' })
+  }
+}
+
+// Explicit deep copy: the Decentraland runtime has no structuredClone.
+function copyState(p: FightState): FightState {
+  return {
+    ...p,
+    pylons: p.pylons.map((y) => ({ ...y })),
+    ring: p.ring && { ...p.ring },
+    slam: p.slam && { at: { ...p.slam.at }, remainingMs: p.slam.remainingMs },
+    vents: p.vents.map((v) => ({ ...v }))
+  }
 }
 
 export function step(prev: FightState, input: FrameInput, dtMs: number): StepResult {
   const dt = Math.min(Math.max(dtMs, 0), MAX_DT_MS)
-  const s = structuredClone(prev)
+  const s = copyState(prev)
   const events: FightEvent[] = []
   s.invulnMs = Math.max(0, s.invulnMs - dt)
   if (s.timerRunning) s.elapsedMs += dt
@@ -328,6 +348,25 @@ export function step(prev: FightState, input: FrameInput, dtMs: number): StepRes
       s.armCycleMs = 0
       s.armState = 'idle'
       events.push({ type: 'TransformEnded' })
+    }
+  } else if (s.phase === 'final') {
+    if (input.clickedHeadCore) {
+      // Timer stops at the click; elapsedMs is the clear time.
+      s.phase = 'collapse'
+      s.phaseMs = 0
+      s.timerRunning = false
+      events.push({ type: 'CollapseStarted' })
+    }
+  } else if (s.phase === 'collapse') {
+    s.phaseMs += dt
+    if (s.phaseMs >= COLLAPSE_MS) {
+      s.phase = 'victory'
+      events.push({ type: 'Victory', timeMs: s.elapsedMs, deaths: s.deaths })
+    }
+  } else if (s.phase === 'victory') {
+    if (input.playAgain) {
+      events.push({ type: 'Reset' }, { type: 'Respawn', checkpoint: 'arena', at: SPAWN_POS })
+      return { state: initialState(), events }
     }
   } else if (!input.inArena) {
     // Outside the arena the fight pauses (boss idles); the run timer keeps going.

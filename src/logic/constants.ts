@@ -70,3 +70,6 @@ export const ARM_PERIOD_MS = 8000
 export const ARM_TELEGRAPH_MS = 1500
 export const ARM_SWEEP_MS = 1200
 export const ARM_ZONE: { min: Vec3; max: Vec3 } = { min: { x: 22, y: 10, z: 22 }, max: { x: 30, y: 14, z: 28 } }
+
+// Final blow and victory
+export const COLLAPSE_MS = 4000

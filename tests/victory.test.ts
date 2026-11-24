@@ -1,0 +1,119 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { initialState, step } from '../src/logic/fight.ts'
+import {
+  ARENA_CENTER,
+  COLLAPSE_MS,
+  FOOT_SAFE_POS,
+  PYLON_POS,
+  SPAWN_POS,
+  STEAM_OFF_MS,
+  VENT_PLATE_POS
+} from '../src/logic/constants.ts'
+import type { FightState, FrameInput, Phase } from '../src/logic/types.ts'
+import { input, offset, run, types } from './helpers.ts'
+
+const FLOOR = offset(ARENA_CENTER, -10)
+const SAFE = { ...FOOT_SAFE_POS, y: 0 }
+const broken = () => ({ progress: 1, broken: true })
+
+function at(phase: Phase, over: Partial<FightState> = {}): FightState {
+  return { ...initialState(), phase, timerRunning: true, introSeen: true, round: 2, checkpoint: 'shoulder', ...over }
+}
+
+test('second vent starts final', () => {
+  const s = at('p2', { bossHp: 1, vents: [broken(), { progress: 0, broken: false }], invulnMs: Number.POSITIVE_INFINITY })
+  const r = run(s, input({ playerPos: VENT_PLATE_POS[1], holdingE: true }), 1500)
+  assert.equal(r.state.bossHp, 0)
+  assert.equal(r.state.phase, 'final')
+  assert.ok(types(r.events).includes('FinalStarted'))
+})
+
+test('no hazards fire in final', () => {
+  const s = at('final', { bossHp: 0, vents: [broken(), broken()], steamCycleMs: STEAM_OFF_MS - 100 })
+  const r = run(s, input({ playerPos: FLOOR }), 10000)
+  for (const t of ['PlayerHit', 'SteamOn', 'ArmTelegraph', 'ArmSweep', 'Respawn', 'AttackTelegraph']) {
+    assert.ok(!types(r.events).includes(t), t)
+  }
+})
+
+test('head click only counts in final', () => {
+  const s = at('p2', { bossHp: 1, vents: [broken(), { progress: 0, broken: false }] })
+  const r = step(s, input({ playerPos: SAFE, clickedHeadCore: true }), 16)
+  assert.equal(r.state.phase, 'p2')
+  assert.equal(r.state.bossHp, 1)
+  assert.deepEqual(r.events, [])
+})
+
+test('head click starts collapse then victory', () => {
+  const s = at('final', { bossHp: 0, vents: [broken(), broken()], elapsedMs: 200000, deaths: 2 })
+  let r = step(s, input({ clickedHeadCore: true }), 50)
+  assert.deepEqual(types(r.events), ['CollapseStarted'])
+  assert.equal(r.state.phase, 'collapse')
+  assert.equal(r.state.timerRunning, false)
+  const clickMs = r.state.elapsedMs
+  r = run(r.state, input(), COLLAPSE_MS - 100)
+  assert.equal(r.state.phase, 'collapse')
+  r = run(r.state, input(), 100)
+  assert.equal(r.state.phase, 'victory')
+  assert.deepEqual(r.events, [{ type: 'Victory', timeMs: clickMs, deaths: 2 }])
+  assert.equal(r.state.elapsedMs, clickMs)
+})
+
+test('double head click emits one collapse', () => {
+  const s = at('final', { bossHp: 0, vents: [broken(), broken()] })
+  const click = input({ clickedHeadCore: true })
+  const r1 = step(s, click, 16)
+  const r2 = step(r1.state, click, 16)
+  assert.deepEqual(types([...r1.events, ...r2.events]), ['CollapseStarted'])
+})
+
+test('Play Again in victory resets', () => {
+  const s = at('victory', { bossHp: 0, timerRunning: false, deaths: 3, elapsedMs: 123456 })
+  const r = step(s, input({ playAgain: true }), 16)
+  assert.deepEqual(r.events, [{ type: 'Reset' }, { type: 'Respawn', checkpoint: 'arena', at: SPAWN_POS }])
+  assert.deepEqual(r.state, initialState())
+})
+
+test('Play Again outside victory is ignored', () => {
+  for (const phase of ['p1', 'final', 'collapse'] as const) {
+    const r = step(at(phase), input({ playAgain: true, playerPos: SAFE }), 16)
+    assert.ok(!types(r.events).includes('Reset'), phase)
+  }
+})
+
+test('full golden path', () => {
+  let s = initialState()
+  const phases: Phase[] = []
+  const frame = (inp: FrameInput) => {
+    s = step(s, inp, 100).state
+    if (phases[phases.length - 1] !== s.phase && s.phase !== 'idle') phases.push(s.phase)
+  }
+  const until = (done: () => boolean, inp: () => FrameInput) => {
+    for (let i = 0; i < 5000 && !done(); i++) frame(inp())
+    assert.ok(done(), `stuck in ${s.phase}`)
+  }
+  until(() => s.phase === 'p1', () => input())
+  while (s.phase === 'p1') {
+    until(
+      () => s.shieldDownMs > 0 || s.phase !== 'p1',
+      () => {
+        const i = s.pylons.findIndex((p) => !p.charged)
+        return input({ playerPos: PYLON_POS[i < 0 ? 0 : i], holdingE: true })
+      }
+    )
+    if (s.phase === 'p1') frame(input({ clickedChestCore: true }))
+  }
+  until(() => s.phase === 'p2', () => input({ playerPos: SAFE }))
+  until(
+    () => s.phase !== 'p2',
+    () => {
+      const i = s.vents.findIndex((v) => !v.broken)
+      return input({ playerPos: VENT_PLATE_POS[i < 0 ? 0 : i], holdingE: true })
+    }
+  )
+  frame(input({ playerPos: SAFE, clickedHeadCore: true }))
+  until(() => s.phase === 'victory', () => input({ playerPos: SAFE }))
+  assert.deepEqual(phases, ['intro', 'p1', 'transform', 'p2', 'final', 'collapse', 'victory'])
+  assert.equal(s.bossHp, 0)
+})
