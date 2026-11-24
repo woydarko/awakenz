@@ -53,13 +53,13 @@ Permission and tenant-isolation tests: not applicable (no accounts, no server in
 - Reset/isolation: each test creates a fresh `FightState` via `initialState()`.
 
 ## Verified commands
-- Unit/integration: Not configured (Proposal: `node --test tests/`; verify after scaffold)
+- Unit: `npm test` (= `node --test tests/`, Node 26 type stripping; Passed 2026-11-24, 1 test)
 - End-to-end: Not configured (manual runs in the World)
-- Build/type check: Not configured (expected `npm run build`; verify after scaffold)
+- Build/type check: `npm run build` (Passed 2026-11-24)
 
 ## Release criteria
 All Must rows pass; golden path cleared under 5:00 by at least 2 fresh players (owner counts as fresh only for the first run); no deploy-blocking errors; rules rows pass. Any failing Must row is a blocker or gets cut with owner approval and noted in STATE.md. Owner: Darko.
 
 ## Results
 For each execution record command, result, failures, and untested limitations. Keep Not run distinct from Passed. Include regression tests for important bug fixes.
-- (none yet)
+- 2026-11-24 `npm test`: 1 passed, 0 failed (smoke). `npm run build`: passed. Note: `tests/` is excluded from tsconfig (no @types/node); tests are type-stripped by Node only.
