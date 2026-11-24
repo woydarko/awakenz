@@ -1,9 +1,8 @@
-import { BOSS_MAX_HP } from './logic/constants.ts'
-import { runSpikes } from './spikes.ts'
-
-const SPIKES = true
+import { ReactEcsRenderer } from '@dcl/sdk/react-ecs'
+import { initFight } from './systems/fight.ts'
+import { Hud } from './ui.tsx'
 
 export function main() {
-  console.log('Awakenz scene loaded, boss max hp', BOSS_MAX_HP)
-  if (SPIKES) runSpikes()
+  initFight()
+  ReactEcsRenderer.setUiRenderer(Hud)
 }

@@ -14,11 +14,12 @@ export const GROUNDED_EPS_M = 0.4
 export const ARENA_CENTER: Vec3 = { x: 24, y: 0, z: 24 }
 export const ARENA_RADIUS_M = 18
 export const SPAWN_POS: Vec3 = { x: 24, y: 1, z: 4 }
-// foot and shoulder are placeholders until Tasks 8 and 11 fix the boss model
+// Matches the primitive boss in src/scene/boss.ts (standing: torso top y 13, x 20.5..27.5, z 22..26).
+// Arena checkpoint sits in front of pylon 0, not on it.
 export const CHECKPOINT_POS: Record<CheckpointId, Vec3> = {
-  arena: { x: 24, y: 0.2, z: 10 },
-  foot: { x: 24, y: 0.2, z: 18 },
-  shoulder: { x: 26, y: 12, z: 26 }
+  arena: { x: 24, y: 0.2, z: 8 },
+  foot: { x: 24, y: 0.2, z: 16.5 },
+  shoulder: { x: 21.3, y: 13.2, z: 24 }
 }
 
 // Intro and phase 1
@@ -49,27 +50,27 @@ export const SLAM_RADIUS_M = 3
 export const ASSIST_DEATHS = 2
 export const ASSIST_FACTOR = 1.25
 
-// Transform and phase 2 climb. Positions are placeholders until Task 11 fixes the boss model.
+// Transform and phase 2 climb. Positions match the primitive boss (Task 8); re-check after Task 11.
 export const TRANSFORM_AT_HP = 2
 export const TRANSFORM_MS = 6000
 export const FOOT_SAFE_POS: Vec3 = { x: 24, y: 0, z: 18 }
 export const FOOT_SAFE_RADIUS_M = 3
 export const VENT_PLATE_POS: Vec3[] = [
-  { x: 22, y: 14, z: 30 },
-  { x: 26, y: 14, z: 30 }
+  { x: 22, y: 13, z: 27.2 },
+  { x: 26, y: 13, z: 27.2 }
 ]
 export const VENT_PLATE_RANGE_M = 1.5
 export const VENT_CHARGE_MS = 1500
 export const STEAM_ON_MS = 2000
 export const STEAM_OFF_MS = 3000
 export const STEAM_ZONES: { min: Vec3; max: Vec3 }[] = [
-  { min: { x: 21, y: 13, z: 29 }, max: { x: 23, y: 16, z: 31 } },
-  { min: { x: 25, y: 13, z: 29 }, max: { x: 27, y: 16, z: 31 } }
+  { min: { x: 21, y: 12.5, z: 26.2 }, max: { x: 23, y: 16, z: 28.2 } },
+  { min: { x: 25, y: 12.5, z: 26.2 }, max: { x: 27, y: 16, z: 28.2 } }
 ]
 export const ARM_PERIOD_MS = 8000
 export const ARM_TELEGRAPH_MS = 1500
 export const ARM_SWEEP_MS = 1200
-export const ARM_ZONE: { min: Vec3; max: Vec3 } = { min: { x: 22, y: 10, z: 22 }, max: { x: 30, y: 14, z: 28 } }
+export const ARM_ZONE: { min: Vec3; max: Vec3 } = { min: { x: 20.5, y: 12.5, z: 21.5 }, max: { x: 28, y: 15.5, z: 26 } }
 
 // Final blow and victory
 export const COLLAPSE_MS = 4000

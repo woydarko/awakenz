@@ -1,0 +1,187 @@
+import { engine, InputAction, inputSystem, pointerEventsSystem, Transform } from '@dcl/sdk/ecs'
+import { Vector3 } from '@dcl/sdk/math'
+import { movePlayerTo } from '~system/RestrictedActions'
+import type { FightEvent, FightState, Vec3 } from '../logic/types.ts'
+import { initialState, step } from '../logic/fight.ts'
+import { ARENA_CENTER, ARENA_RADIUS_M, TRANSFORM_MS } from '../logic/constants.ts'
+import { ArenaRefs, buildArena, COLOR, paint, show } from '../scene/arena.ts'
+import { BossRefs, buildBoss, collapseBoss, poseBoss, setPlatforms, setShield, sweepArm } from '../scene/boss.ts'
+import { buildEffects, EffectRefs, setRing, setSlam, setSteam } from '../scene/effects.ts'
+import { sfx } from '../scene/audio.ts'
+
+let state: FightState = initialState()
+let arena: ArenaRefs
+let boss: BossRefs
+let fx: EffectRefs
+const clicks = { chest: false, head: false, playAgain: false }
+let nowMs = 0
+let lastTeleportMs = -1e9
+let flashText = ''
+let flashUntilMs = 0
+let slamKey = ''
+let steamKey = ''
+
+export function getState(): FightState {
+  return state
+}
+
+// Short message for the HUD (shielded click, respawn).
+export function getFlash(): string {
+  return nowMs < flashUntilMs ? flashText : ''
+}
+
+export function requestPlayAgain(): void {
+  clicks.playAgain = true
+}
+
+export function initFight(): void {
+  arena = buildArena()
+  boss = buildBoss()
+  fx = buildEffects()
+  const opts = { button: InputAction.IA_POINTER, hoverText: 'Strike', maxDistance: 40 }
+  pointerEventsSystem.onPointerDown({ entity: boss.chestCore, opts }, () => {
+    clicks.chest = true
+  })
+  pointerEventsSystem.onPointerDown({ entity: boss.headCore, opts }, () => {
+    clicks.head = true
+  })
+  resetVisuals()
+  engine.addSystem(fightSystem)
+}
+
+function fightSystem(dt: number): void {
+  nowMs += dt * 1000
+  const p = Transform.getOrNull(engine.PlayerEntity)?.position
+  if (!p) return
+  const prev = state
+  const r = step(
+    prev,
+    {
+      playerPos: { x: p.x, y: p.y, z: p.z },
+      // shortcut: radius check instead of a TriggerArea; the arena is a disc, so this is exact enough.
+      inArena: Math.hypot(p.x - ARENA_CENTER.x, p.z - ARENA_CENTER.z) < ARENA_RADIUS_M + 0.5,
+      holdingE: inputSystem.isPressed(InputAction.IA_PRIMARY),
+      clickedChestCore: clicks.chest,
+      clickedHeadCore: clicks.head,
+      playAgain: clicks.playAgain
+    },
+    dt * 1000
+  )
+  clicks.chest = clicks.head = clicks.playAgain = false
+  state = r.state
+  applyEvents(r.events)
+  sync(prev, state)
+}
+
+function flash(text: string, ms = 1500): void {
+  flashText = text
+  flashUntilMs = nowMs + ms
+}
+
+function teleport(at: Vec3): void {
+  // A fall emits Respawn every frame until the player lands at the checkpoint; teleport once.
+  if (nowMs - lastTeleportMs < 500) return
+  lastTeleportMs = nowMs
+  void movePlayerTo({ newRelativePosition: Vector3.create(at.x, at.y, at.z), cameraTarget: Vector3.create(24, 8, 24) })
+}
+
+function applyEvents(events: FightEvent[]): void {
+  const wasHit = events.some((e) => e.type === 'PlayerHit')
+  for (const e of events) {
+    switch (e.type) {
+      case 'IntroStarted':
+        paint(boss.headCore, COLOR.cyan, 3)
+        sfx('rumble')
+        break
+      case 'PylonCharged':
+        sfx('charge')
+        break
+      case 'ShieldBroken':
+        sfx('shield_break')
+        flash('SHIELD DOWN - strike the core!', 2000)
+        break
+      case 'Shielded':
+        flash('SHIELDED - charge all 3 pylons')
+        break
+      case 'BossHit':
+      case 'PlayerHit':
+        sfx('hit')
+        break
+      case 'Respawn':
+        teleport(e.at)
+        if (wasHit) flash('Back at checkpoint')
+        break
+      case 'TransformStarted':
+        poseBoss(boss, 'standing', TRANSFORM_MS)
+        setPlatforms(boss, true)
+        paint(arena.floor, COLOR.red, 0.6)
+        show(arena.safeRing, true)
+        paint(boss.chestCore, COLOR.red, 2)
+        paint(boss.headCore, COLOR.red, 2)
+        sfx('rumble')
+        break
+      case 'VentBroken':
+        paint(boss.vents[e.index], COLOR.dark)
+        break
+      case 'SteamOn':
+        sfx('steam')
+        break
+      case 'ArmTelegraph':
+        sfx('rumble')
+        break
+      case 'ArmSweep':
+        sweepArm(boss, true)
+        break
+      case 'FinalStarted':
+        paint(boss.headCore, COLOR.red, 8)
+        break
+      case 'CollapseStarted':
+        collapseBoss(boss)
+        sfx('rumble')
+        break
+      case 'Victory':
+        sfx('victory')
+        break
+      case 'Reset':
+        resetVisuals()
+        break
+    }
+  }
+}
+
+// Visuals derived from state; each one writes only when its value changes.
+function sync(prev: FightState, s: FightState): void {
+  setRing(fx, s.ring ? s.ring.radius : s.ringTelegraphMs !== null ? 1.5 : null)
+  const sk = s.slam ? `${s.slam.at.x},${s.slam.at.z}` : ''
+  if (sk !== slamKey) setSlam(fx, s.slam ? s.slam.at : null)
+  slamKey = sk
+  const steam = s.vents.map((v) => s.phase === 'p2' && s.steamOn && !v.broken)
+  if (steam.join() !== steamKey) setSteam(fx, steam)
+  steamKey = steam.join()
+  if (prev.armState === 'sweep' && s.armState !== 'sweep') sweepArm(boss, false)
+  const shieldUp = (p: FightState) => (p.phase === 'idle' || p.phase === 'intro' || p.phase === 'p1') && p.shieldDownMs <= 0
+  if (shieldUp(prev) !== shieldUp(s)) {
+    setShield(boss, shieldUp(s))
+    if (s.phase === 'p1') paint(boss.chestCore, COLOR.cyan, shieldUp(s) ? 1 : 5)
+  }
+  s.pylons.forEach((y, i) => {
+    if (y.charged !== prev.pylons[i].charged) paint(arena.pylonCaps[i], y.charged ? COLOR.cyan : COLOR.white, y.charged ? 3 : 0)
+  })
+}
+
+function resetVisuals(): void {
+  poseBoss(boss, 'seated', 0)
+  setPlatforms(boss, false)
+  paint(arena.floor, COLOR.floor)
+  show(arena.safeRing, false)
+  arena.pylonCaps.forEach((c) => paint(c, COLOR.white))
+  paint(boss.chestCore, COLOR.cyan, 1)
+  paint(boss.headCore, COLOR.dark)
+  boss.vents.forEach((v) => paint(v, COLOR.red, 1))
+  setShield(boss, true)
+  setRing(fx, null)
+  setSlam(fx, null)
+  setSteam(fx, [false, false])
+  slamKey = ''
+  steamKey = ''
+}
