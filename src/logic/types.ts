@@ -1,0 +1,81 @@
+export type Vec3 = { x: number; y: number; z: number }
+export type Phase = 'idle' | 'intro' | 'p1' | 'transform' | 'p2' | 'final' | 'collapse' | 'victory'
+export type CheckpointId = 'arena' | 'foot' | 'shoulder'
+export type AttackKind = 'ring' | 'slam'
+export interface Pylon {
+  charge: number // 0..1
+  charged: boolean
+}
+export interface Vent {
+  progress: number // 0..1
+  broken: boolean
+}
+export interface FightState {
+  phase: Phase
+  phaseMs: number
+  elapsedMs: number
+  timerRunning: boolean
+  introSeen: boolean
+  bossHp: number
+  round: 1 | 2
+  hearts: number
+  invulnMs: number
+  deaths: number
+  deathsInPhase: number
+  assist: boolean
+  checkpoint: CheckpointId
+  pylons: Pylon[]
+  shieldDownMs: number
+  drainUsed: boolean
+  drainInMs: number | null
+  lastChargedIndex: number | null
+  attackCooldownMs: number
+  nextAttack: AttackKind
+  ring: { radius: number } | null
+  ringTelegraphMs: number | null
+  slam: { at: Vec3; remainingMs: number } | null
+  vents: Vent[]
+  steamOn: boolean
+  steamCycleMs: number
+  armCycleMs: number
+  armState: 'idle' | 'telegraph' | 'sweep'
+}
+export interface FrameInput {
+  playerPos: Vec3
+  inArena: boolean
+  holdingE: boolean
+  clickedChestCore: boolean
+  clickedHeadCore: boolean
+  playAgain: boolean
+}
+export type FightEvent =
+  | { type: 'IntroStarted' }
+  | { type: 'FightStarted' }
+  | { type: 'PylonCharged'; index: number }
+  | { type: 'PylonDrained'; index: number }
+  | { type: 'DrainTelegraph'; index: number }
+  | { type: 'ShieldBroken' }
+  | { type: 'ShieldRestored' }
+  | { type: 'Shielded' }
+  | { type: 'BossHit'; hp: number }
+  | { type: 'AttackTelegraph'; attack: AttackKind; at: Vec3 }
+  | { type: 'AttackFired'; attack: AttackKind; at: Vec3 }
+  | { type: 'PlayerHit'; hearts: number }
+  | { type: 'PlayerDied' }
+  | { type: 'Respawn'; checkpoint: CheckpointId; at: Vec3 }
+  | { type: 'TransformStarted' }
+  | { type: 'TransformEnded' }
+  | { type: 'VentBroken'; index: number }
+  | { type: 'SteamOn' }
+  | { type: 'SteamOff' }
+  | { type: 'ArmTelegraph' }
+  | { type: 'ArmSweep' }
+  | { type: 'CheckpointReached'; checkpoint: CheckpointId }
+  | { type: 'FinalStarted' }
+  | { type: 'CollapseStarted' }
+  | { type: 'Victory'; timeMs: number; deaths: number }
+  | { type: 'Reset' }
+export interface StepResult {
+  state: FightState
+  events: FightEvent[]
+}
