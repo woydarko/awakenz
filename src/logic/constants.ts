@@ -38,3 +38,13 @@ export const PYLON_RANGE_M = 3
 export const PYLON_CHARGE_MS: Record<1 | 2, number> = { 1: 2000, 2: 2500 }
 export const SHIELD_DOWN_MS = 6000
 export const DRAIN_DELAY_MS = 1500
+
+// Phase 1 attacks and assist
+export const ATTACK_INTERVAL_MS: Record<1 | 2, number> = { 1: 4000, 2: 2800 }
+export const RING_TELEGRAPH_MS = 1000
+export const RING_SPEED_MPS = 6
+export const RING_HIT_BAND_M = 0.7
+export const SLAM_DELAY_MS = 1200
+export const SLAM_RADIUS_M = 3
+export const ASSIST_DEATHS = 2
+export const ASSIST_FACTOR = 1.25

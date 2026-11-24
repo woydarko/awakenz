@@ -1,5 +1,13 @@
 import type { FightEvent, FightState, FrameInput, Pylon, StepResult, Vec3 } from './types.ts'
 import {
+  ARENA_CENTER,
+  ARENA_RADIUS_M,
+  ASSIST_DEATHS,
+  ASSIST_FACTOR,
+  ATTACK_INTERVAL_MS,
+  RING_SPEED_MPS,
+  RING_TELEGRAPH_MS,
+  SLAM_DELAY_MS,
   BOSS_MAX_HP,
   CHECKPOINT_POS,
   DRAIN_DELAY_MS,
@@ -13,7 +21,7 @@ import {
   PYLON_RANGE_M,
   SHIELD_DOWN_MS
 } from './constants.ts'
-import { dist2d } from './hazards.ts'
+import { dist2d, ringHits, slamHits } from './hazards.ts'
 
 // Float slack so N frames of dt/T reach exactly 1 at T ms.
 const FULL = 1 - 1e-9
@@ -60,6 +68,7 @@ export function applyHit(s: FightState, events: FightEvent[]): void {
   if (s.hearts > 0) return
   s.deaths += 1
   s.deathsInPhase += 1
+  if (s.deathsInPhase >= ASSIST_DEATHS) s.assist = true
   s.hearts = MAX_HEARTS
   events.push({ type: 'PlayerDied' })
   if (s.shieldDownMs > 0) endShieldWindow(s, events)
@@ -129,7 +138,52 @@ function stepPylons(s: FightState, input: FrameInput, dt: number, events: FightE
   }
 }
 
+function stepAttacks(s: FightState, input: FrameInput, dt: number, events: FightEvent[]): void {
+  const interval = ATTACK_INTERVAL_MS[s.round] * (s.assist ? ASSIST_FACTOR : 1)
+  if (s.ring) {
+    s.ring.radius += (RING_SPEED_MPS * dt) / 1000
+    if (s.ring.radius > ARENA_RADIUS_M) s.ring = null
+    else if (ringHits(input.playerPos, s.ring.radius)) applyHit(s, events)
+  }
+  if (s.ringTelegraphMs !== null) {
+    s.ringTelegraphMs -= dt
+    if (s.ringTelegraphMs <= 0) {
+      s.ringTelegraphMs = null
+      s.ring = { radius: 0 }
+      s.attackCooldownMs = interval
+      events.push({ type: 'AttackFired', attack: 'ring', at: ARENA_CENTER })
+      return
+    }
+  }
+  if (s.slam) {
+    s.slam.remainingMs -= dt
+    if (s.slam.remainingMs <= 0) {
+      const at = s.slam.at
+      s.slam = null
+      s.attackCooldownMs = interval
+      events.push({ type: 'AttackFired', attack: 'slam', at })
+      if (slamHits(input.playerPos, at)) applyHit(s, events)
+      return
+    }
+  }
+  // No new attacks while the shield is down; in-flight ones finish.
+  if (s.shieldDownMs > 0 || s.ringTelegraphMs !== null || s.slam) return
+  s.attackCooldownMs -= dt
+  if (s.attackCooldownMs > 0) return
+  if (s.nextAttack === 'ring') {
+    s.ringTelegraphMs = RING_TELEGRAPH_MS
+    events.push({ type: 'AttackTelegraph', attack: 'ring', at: ARENA_CENTER })
+    s.nextAttack = 'slam'
+  } else {
+    const at = { ...input.playerPos }
+    s.slam = { at, remainingMs: SLAM_DELAY_MS }
+    events.push({ type: 'AttackTelegraph', attack: 'slam', at })
+    s.nextAttack = 'ring'
+  }
+}
+
 function stepP1(s: FightState, input: FrameInput, dt: number, events: FightEvent[]): void {
+  stepAttacks(s, input, dt, events)
   if (input.clickedChestCore) {
     if (s.shieldDownMs > 0) {
       s.bossHp -= 1
@@ -171,6 +225,8 @@ export function step(prev: FightState, input: FrameInput, dtMs: number): StepRes
       s.attackCooldownMs = FIRST_ATTACK_DELAY_MS
       events.push({ type: 'FightStarted' })
     }
+  } else if (!input.inArena) {
+    // Outside the arena the fight pauses (boss idles); the run timer keeps going.
   } else if (s.phase === 'p1') {
     stepP1(s, input, dt, events)
   }
