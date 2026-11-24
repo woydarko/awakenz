@@ -50,7 +50,7 @@ Budget base: 2026-11-24 13:00 -> internal target 2026-11-30 22:00 +0700 = 153 h 
 | --- | --- | --- | --- | --- | --- |
 | 1 Intake | Done | 0.5 h | 11-24 12:58 -> 11-24 13:30 | 11-24 13:10 | Folder Documents\game-over-2026 |
 | 2 Design + docs | Done | 17 h | 11-24 13:30 -> 11-25 06:00 | 11-24 13:20 | Design doc + 8 docs written; builder check done |
-| 3 Plan | In progress | 6 h | 11-25 06:00 -> 11-25 12:00 | | |
+| 3 Plan | Awaiting owner approval | 6 h | 11-25 06:00 -> 11-25 12:00 | | |
 | 4 Build | Not started | 84 h | 11-25 12:00 -> 11-29 00:00 | | Walking skeleton deployed to World by 11-26 22:00 |
 | 5 Verify | Not started | 15 h | 11-29 00:00 -> 11-29 15:00 | | |
 | 6 Demo and submit | Not started | 31 h | 11-29 15:00 -> 11-30 22:00 | | Real deadline 12-01 06:59 +0700 |
@@ -69,8 +69,8 @@ Adapted for a game jam (product criteria like "hair on fire" map to the jam brie
 - Not applicable: no smart contracts, no testnet. Only wallet use is signing the World deploy (user does it).
 
 ## Scope
-- Ship now (core): see PRD F-01..F-11 (Must).
-- Stretch (auto-cut if behind): F-12 leaderboard, F-13 mobile polish, F-14 trailer, F-15 hard mode.
+- Ship now (core): plan Tasks 1-14 (docs/superpowers/plans/2026-11-24-awakenz.md), covering PRD F-01..F-11.
+- Stretch (auto-cut if behind): S1 leaderboard (F-12), S2 mobile polish (F-13), S3 trailer (F-14), S4 hard mode (F-15). Cut rule: if Task 8 not playable end to end by 11-27 06:00, drop all stretch and keep the primitive boss.
 - Post-hackathon: co-op multiplayer boss, more phases.
 
 ## Hourly checkpoints (lead consolidates from `docs/hackathon/log/*.md`; solo: write here)
