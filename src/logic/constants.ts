@@ -20,3 +20,21 @@ export const CHECKPOINT_POS: Record<CheckpointId, Vec3> = {
   foot: { x: 24, y: 0.2, z: 18 },
   shoulder: { x: 26, y: 12, z: 26 }
 }
+
+// Intro and phase 1
+export const INTRO_MS = 3000
+export const FIRST_ATTACK_DELAY_MS = 2000
+export const PYLON_RING_RADIUS_M = 14
+// 3 pylons 120 degrees apart; pylon 0 faces the spawn side (-z)
+export const PYLON_POS: Vec3[] = [0, 1, 2].map((i) => {
+  const a = (i * 2 * Math.PI) / 3
+  return {
+    x: ARENA_CENTER.x + PYLON_RING_RADIUS_M * Math.sin(a),
+    y: 0,
+    z: ARENA_CENTER.z - PYLON_RING_RADIUS_M * Math.cos(a)
+  }
+})
+export const PYLON_RANGE_M = 3
+export const PYLON_CHARGE_MS: Record<1 | 2, number> = { 1: 2000, 2: 2500 }
+export const SHIELD_DOWN_MS = 6000
+export const DRAIN_DELAY_MS = 1500
