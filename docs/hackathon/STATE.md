@@ -78,6 +78,7 @@ Adapted for a game jam (product criteria like "hair on fire" map to the jam brie
 | --- | --- | --- | --- |
 | 11-24 13:10 | 6d 17h 49m | 0 / 11 | none |
 | 11-24 20:30 | 6d 10h 28m | 1 / 14 (Task 1 done, 7eef3e7) | none; logic lane to Orca worker |
+| 11-24 23:55 | 6d 7h 4m | 2 / 14 (Task 2 spikes done exc. mobile + audio playback; Tasks 3-7 on branch, in review) | none; moving platforms kept |
 
 ## Unresolved
 - RGL World request form submitted? World name assigned? - owner: Darko

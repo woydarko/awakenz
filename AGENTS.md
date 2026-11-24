@@ -35,7 +35,7 @@ Deployment, data deletion, migrations against production, and external messaging
 - Owner: Darko (solo)
 - Approved commands: `npm test`, `npm run build`, `npm run start` (preview). `npm run deploy` only by the owner (see Boundaries).
 - Sensitive systems: owner's MetaMask wallet; RGL-managed Decentraland World (Submission World); itch.io submission
-- Blocking unknowns: RGL World name; moving-platform behavior; teleport API name
+- Blocking unknowns: RGL World name (moving platforms and teleport API answered in docs/spikes.md)
 
 ## Decentraland SDK notes (from the official scene template)
 - Use the official Decentraland SDK skills (`sdk-scenes` index and topic skills). If not in your skills list, install with `npx skills add decentraland/sdk-skills --all`; keep `agent/` and `skills-lock.json` in `.dclignore`.
