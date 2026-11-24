@@ -13,6 +13,10 @@ export function dist2d(a: Vec3, b: Vec3): number {
   return Math.hypot(a.x - b.x, a.z - b.z)
 }
 
+export function dist3d(a: Vec3, b: Vec3): number {
+  return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
+}
+
 export function isGrounded(p: Vec3): boolean {
   return p.y < GROUND_Y + GROUNDED_EPS_M
 }

@@ -1,5 +1,19 @@
 import type { FightEvent, FightState, FrameInput, Pylon, StepResult, Vec3 } from './types.ts'
 import {
+  ARM_PERIOD_MS,
+  ARM_SWEEP_MS,
+  ARM_TELEGRAPH_MS,
+  ARM_ZONE,
+  FOOT_SAFE_POS,
+  FOOT_SAFE_RADIUS_M,
+  STEAM_OFF_MS,
+  STEAM_ON_MS,
+  STEAM_ZONES,
+  TRANSFORM_AT_HP,
+  TRANSFORM_MS,
+  VENT_CHARGE_MS,
+  VENT_PLATE_POS,
+  VENT_PLATE_RANGE_M,
   ARENA_CENTER,
   ARENA_RADIUS_M,
   ASSIST_DEATHS,
@@ -21,7 +35,7 @@ import {
   PYLON_RANGE_M,
   SHIELD_DOWN_MS
 } from './constants.ts'
-import { dist2d, ringHits, slamHits } from './hazards.ts'
+import { dist2d, dist3d, inBox, isGrounded, ringHits, slamHits } from './hazards.ts'
 
 // Float slack so N frames of dt/T reach exactly 1 at T ms.
 const FULL = 1 - 1e-9
@@ -73,6 +87,7 @@ export function applyHit(s: FightState, events: FightEvent[]): void {
   events.push({ type: 'PlayerDied' })
   if (s.shieldDownMs > 0) endShieldWindow(s, events)
   for (const p of s.pylons) if (!p.charged) p.charge = 0
+  for (const v of s.vents) if (!v.broken) v.progress = 0
   events.push({ type: 'Respawn', checkpoint: s.checkpoint, at: CHECKPOINT_POS[s.checkpoint] })
 }
 
@@ -190,6 +205,7 @@ function stepP1(s: FightState, input: FrameInput, dt: number, events: FightEvent
       events.push({ type: 'BossHit', hp: s.bossHp })
       endShieldWindow(s, events)
       s.round = 2
+      if (s.bossHp <= TRANSFORM_AT_HP) startTransform(s, events)
       return
     }
     events.push({ type: 'Shielded' })
@@ -200,6 +216,81 @@ function stepP1(s: FightState, input: FrameInput, dt: number, events: FightEvent
     return
   }
   stepPylons(s, input, dt, events)
+}
+
+function startTransform(s: FightState, events: FightEvent[]): void {
+  s.phase = 'transform'
+  s.phaseMs = 0
+  s.ring = null
+  s.ringTelegraphMs = null
+  s.slam = null
+  s.checkpoint = 'foot'
+  events.push({ type: 'TransformStarted' })
+  events.push({ type: 'Respawn', checkpoint: 'foot', at: CHECKPOINT_POS.foot })
+}
+
+function stepCycles(s: FightState, dt: number, events: FightEvent[]): void {
+  s.steamCycleMs += dt
+  if (!s.steamOn && s.steamCycleMs >= STEAM_OFF_MS) {
+    s.steamOn = true
+    events.push({ type: 'SteamOn' })
+  }
+  if (s.steamOn && s.steamCycleMs >= STEAM_OFF_MS + STEAM_ON_MS) {
+    s.steamOn = false
+    s.steamCycleMs -= STEAM_OFF_MS + STEAM_ON_MS
+    events.push({ type: 'SteamOff' })
+  }
+  // Sweep starts when the cycle wraps at `period` and occupies the first ARM_SWEEP_MS of the next cycle.
+  const period = ARM_PERIOD_MS * (s.assist ? ASSIST_FACTOR : 1)
+  s.armCycleMs += dt
+  if (s.armState === 'sweep' && s.armCycleMs >= ARM_SWEEP_MS) s.armState = 'idle'
+  if (s.armState === 'idle' && s.armCycleMs >= period - ARM_TELEGRAPH_MS) {
+    s.armState = 'telegraph'
+    events.push({ type: 'ArmTelegraph' })
+  }
+  if (s.armState === 'telegraph' && s.armCycleMs >= period) {
+    s.armState = 'sweep'
+    s.armCycleMs -= period
+    events.push({ type: 'ArmSweep' })
+  }
+}
+
+function onFloor(p: Vec3): boolean {
+  return isGrounded(p) && dist2d(p, ARENA_CENTER) < ARENA_RADIUS_M && dist2d(p, FOOT_SAFE_POS) > FOOT_SAFE_RADIUS_M
+}
+
+function stepP2(s: FightState, input: FrameInput, dt: number, events: FightEvent[]): void {
+  const pos = input.playerPos
+  stepCycles(s, dt, events)
+  if (onFloor(pos)) {
+    // Falling off always puts the player back on the checkpoint, even with hearts left.
+    const n = events.length
+    applyHit(s, events)
+    if (!events.slice(n).some((e) => e.type === 'Respawn')) {
+      events.push({ type: 'Respawn', checkpoint: s.checkpoint, at: CHECKPOINT_POS[s.checkpoint] })
+    }
+    return
+  }
+  const steamHit = s.steamOn && s.vents.some((v, i) => !v.broken && inBox(pos, STEAM_ZONES[i]))
+  if (steamHit || (s.armState === 'sweep' && inBox(pos, ARM_ZONE))) applyHit(s, events)
+  s.vents.forEach((v, i) => {
+    if (v.broken) return
+    if (!input.holdingE || dist3d(pos, VENT_PLATE_POS[i]) > VENT_PLATE_RANGE_M) {
+      v.progress = 0
+      return
+    }
+    if (s.steamOn) return // charging pauses while steam is on
+    v.progress += dt / VENT_CHARGE_MS
+    if (v.progress < FULL) return
+    v.progress = 1
+    v.broken = true
+    s.bossHp -= 1
+    events.push({ type: 'VentBroken', index: i })
+    if (s.checkpoint !== 'shoulder') {
+      s.checkpoint = 'shoulder'
+      events.push({ type: 'CheckpointReached', checkpoint: 'shoulder' })
+    }
+  })
 }
 
 export function step(prev: FightState, input: FrameInput, dtMs: number): StepResult {
@@ -225,10 +316,25 @@ export function step(prev: FightState, input: FrameInput, dtMs: number): StepRes
       s.attackCooldownMs = FIRST_ATTACK_DELAY_MS
       events.push({ type: 'FightStarted' })
     }
+  } else if (s.phase === 'transform') {
+    s.phaseMs += dt
+    if (s.phaseMs >= TRANSFORM_MS) {
+      s.phase = 'p2'
+      s.phaseMs = 0
+      s.deathsInPhase = 0
+      s.assist = false
+      s.steamOn = false
+      s.steamCycleMs = 0
+      s.armCycleMs = 0
+      s.armState = 'idle'
+      events.push({ type: 'TransformEnded' })
+    }
   } else if (!input.inArena) {
     // Outside the arena the fight pauses (boss idles); the run timer keeps going.
   } else if (s.phase === 'p1') {
     stepP1(s, input, dt, events)
+  } else if (s.phase === 'p2') {
+    stepP2(s, input, dt, events)
   }
   return { state: s, events }
 }

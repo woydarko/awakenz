@@ -48,3 +48,25 @@ export const SLAM_DELAY_MS = 1200
 export const SLAM_RADIUS_M = 3
 export const ASSIST_DEATHS = 2
 export const ASSIST_FACTOR = 1.25
+
+// Transform and phase 2 climb. Positions are placeholders until Task 11 fixes the boss model.
+export const TRANSFORM_AT_HP = 2
+export const TRANSFORM_MS = 6000
+export const FOOT_SAFE_POS: Vec3 = { x: 24, y: 0, z: 18 }
+export const FOOT_SAFE_RADIUS_M = 3
+export const VENT_PLATE_POS: Vec3[] = [
+  { x: 22, y: 14, z: 30 },
+  { x: 26, y: 14, z: 30 }
+]
+export const VENT_PLATE_RANGE_M = 1.5
+export const VENT_CHARGE_MS = 1500
+export const STEAM_ON_MS = 2000
+export const STEAM_OFF_MS = 3000
+export const STEAM_ZONES: { min: Vec3; max: Vec3 }[] = [
+  { min: { x: 21, y: 13, z: 29 }, max: { x: 23, y: 16, z: 31 } },
+  { min: { x: 25, y: 13, z: 29 }, max: { x: 27, y: 16, z: 31 } }
+]
+export const ARM_PERIOD_MS = 8000
+export const ARM_TELEGRAPH_MS = 1500
+export const ARM_SWEEP_MS = 1200
+export const ARM_ZONE: { min: Vec3; max: Vec3 } = { min: { x: 22, y: 10, z: 22 }, max: { x: 30, y: 14, z: 28 } }
