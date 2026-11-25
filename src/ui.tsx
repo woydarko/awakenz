@@ -2,7 +2,8 @@ import ReactEcs, { Button, Label, UiEntity } from '@dcl/sdk/react-ecs'
 import { Color4 } from '@dcl/sdk/math'
 import type { FightState } from './logic/types.ts'
 import { BOSS_MAX_HP } from './logic/constants.ts'
-import { getFlash, getState, requestPlayAgain } from './systems/fight.ts'
+import { phaseLabel } from './logic/hud.ts'
+import { getControlsVisible, getFlash, getState, requestPlayAgain } from './systems/fight.ts'
 
 // Tokens from docs/DESIGN_SYSTEM.md section 5. Minimal HUD for Task 8; Task 10 completes it.
 const TEXT = Color4.create(0.949, 0.961, 0.969, 1)
@@ -59,7 +60,7 @@ export function Hud() {
   const s = getState()
   const flash = getFlash()
   const pct = charge(s)
-  const phaseColor = s.phase === 'p2' || s.phase === 'final' ? ACCENT : PRIMARY
+  const phaseColor = s.phase === 'p2' || s.phase === 'final' || s.phase === 'collapse' ? ACCENT : PRIMARY
   return (
     <UiEntity
       uiTransform={{
@@ -74,13 +75,28 @@ export function Hud() {
         uiTransform={{ width: 640, margin: { top: 40 }, flexDirection: 'column' }}
         uiBackground={{ color: SURFACE }}
       >
-        <Text
-          value={`TITAN   HP ${s.bossHp}/${BOSS_MAX_HP}   PHASE ${s.phase === 'p2' || s.phase === 'final' ? 2 : 1}`}
-          size={32}
-          color={phaseColor}
-        />
+        <Text value={`TITAN   HP ${s.bossHp}/${BOSS_MAX_HP}   ${phaseLabel(s.phase)}`} size={32} color={phaseColor} />
         <Text value={objective(s)} size={28} />
       </UiEntity>
+      {getControlsVisible() && (
+        <UiEntity
+          uiTransform={{
+            positionType: 'absolute',
+            position: { top: 200, left: 32 },
+            width: 380,
+            flexDirection: 'column',
+            padding: 16
+          }}
+          uiBackground={{ color: SURFACE }}
+        >
+          <Text value="CONTROLS" size={28} color={PRIMARY} />
+          <Text value="WASD  move" size={24} />
+          <Text value="SHIFT  run" size={24} />
+          <Text value="SPACE  jump" size={24} />
+          <Text value="Hold E  charge" size={24} />
+          <Text value="Click  strike the core" size={24} />
+        </UiEntity>
+      )}
       <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 40, right: 32 }, width: 160 }}>
         <Text value={clock(s.elapsedMs)} size={32} />
       </UiEntity>

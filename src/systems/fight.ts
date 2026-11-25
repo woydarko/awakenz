@@ -3,7 +3,7 @@ import { Vector3 } from '@dcl/sdk/math'
 import { movePlayerTo } from '~system/RestrictedActions'
 import type { FightEvent, FightState, Vec3 } from '../logic/types.ts'
 import { initialState, step } from '../logic/fight.ts'
-import { ARENA_CENTER, ARENA_RADIUS_M, TRANSFORM_MS } from '../logic/constants.ts'
+import { ARENA_CENTER, ARENA_RADIUS_M, CONTROLS_CARD_MS, TRANSFORM_MS } from '../logic/constants.ts'
 import { ArenaRefs, buildArena, COLOR, paint, show } from '../scene/arena.ts'
 import { BossRefs, buildBoss, collapseBoss, poseBoss, setPlatforms, setShield, sweepArm } from '../scene/boss.ts'
 import { buildEffects, EffectRefs, setRing, setSlam, setSteam } from '../scene/effects.ts'
@@ -20,6 +20,7 @@ let flashText = ''
 let flashUntilMs = 0
 let slamKey = ''
 let steamKey = ''
+let controlsDone = false
 
 export function getState(): FightState {
   return state
@@ -28,6 +29,11 @@ export function getState(): FightState {
 // Short message for the HUD (shielded click, respawn).
 export function getFlash(): string {
   return nowMs < flashUntilMs ? flashText : ''
+}
+
+// F-01 controls card, once per session.
+export function getControlsVisible(): boolean {
+  return !controlsDone && nowMs < CONTROLS_CARD_MS
 }
 
 export function requestPlayAgain(): void {
@@ -91,6 +97,7 @@ function applyEvents(events: FightEvent[]): void {
     switch (e.type) {
       case 'IntroStarted':
         paint(boss.headCore, COLOR.cyan, 3)
+        controlsDone = true
         sfx('rumble')
         break
       case 'PylonCharged':
@@ -123,8 +130,19 @@ function applyEvents(events: FightEvent[]): void {
       case 'VentBroken':
         paint(boss.vents[e.index], COLOR.dark)
         break
+      case 'SteamTelegraph':
+        // Vents flash white just before the burst.
+        state.vents.forEach((v, i) => !v.broken && paint(boss.vents[i], COLOR.white, 4))
+        break
       case 'SteamOn':
+        state.vents.forEach((v, i) => !v.broken && paint(boss.vents[i], COLOR.red, 3))
         sfx('steam')
+        break
+      case 'SteamOff':
+        state.vents.forEach((v, i) => !v.broken && paint(boss.vents[i], COLOR.red, 1))
+        break
+      case 'CheckpointReached':
+        flash('Checkpoint: shoulder')
         break
       case 'ArmTelegraph':
         sfx('rumble')

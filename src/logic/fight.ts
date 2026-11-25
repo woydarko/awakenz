@@ -10,12 +10,12 @@ import {
   FOOT_SAFE_RADIUS_M,
   STEAM_OFF_MS,
   STEAM_ON_MS,
+  STEAM_TELEGRAPH_MS,
+  SHOULDER_ZONE,
   STEAM_ZONES,
   TRANSFORM_AT_HP,
   TRANSFORM_MS,
   VENT_CHARGE_MS,
-  VENT_PLATE_POS,
-  VENT_PLATE_RANGE_M,
   ARENA_CENTER,
   ARENA_RADIUS_M,
   ASSIST_DEATHS,
@@ -37,7 +37,7 @@ import {
   PYLON_RANGE_M,
   SHIELD_DOWN_MS
 } from './constants.ts'
-import { dist2d, dist3d, inBox, isGrounded, ringHits, slamHits } from './hazards.ts'
+import { dist2d, inBox, isGrounded, ringHits, slamHits } from './hazards.ts'
 
 // Float slack so N frames of dt/T reach exactly 1 at T ms.
 const FULL = 1 - 1e-9
@@ -69,6 +69,7 @@ export function initialState(): FightState {
     slam: null,
     vents: [0, 1].map(() => ({ progress: 0, broken: false })),
     steamOn: false,
+    steamHit: false,
     steamCycleMs: 0,
     armCycleMs: 0,
     armState: 'idle'
@@ -232,9 +233,12 @@ function startTransform(s: FightState, events: FightEvent[]): void {
 }
 
 function stepCycles(s: FightState, dt: number, events: FightEvent[]): void {
+  const warnAt = STEAM_OFF_MS - STEAM_TELEGRAPH_MS
+  if (!s.steamOn && s.steamCycleMs < warnAt && s.steamCycleMs + dt >= warnAt) events.push({ type: 'SteamTelegraph' })
   s.steamCycleMs += dt
   if (!s.steamOn && s.steamCycleMs >= STEAM_OFF_MS) {
     s.steamOn = true
+    s.steamHit = false
     events.push({ type: 'SteamOn' })
   }
   if (s.steamOn && s.steamCycleMs >= STEAM_OFF_MS + STEAM_ON_MS) {
@@ -273,11 +277,17 @@ function stepP2(s: FightState, input: FrameInput, dt: number, events: FightEvent
     }
     return
   }
-  const steamHit = s.steamOn && s.vents.some((v, i) => !v.broken && inBox(pos, STEAM_ZONES[i]))
-  if (steamHit || (s.armState === 'sweep' && inBox(pos, ARM_ZONE))) applyHit(s, events)
+  if (s.checkpoint !== 'shoulder' && inBox(pos, SHOULDER_ZONE)) {
+    s.checkpoint = 'shoulder'
+    events.push({ type: 'CheckpointReached', checkpoint: 'shoulder' })
+  }
+  const inSteam = s.steamOn && !s.steamHit && s.vents.some((v, i) => !v.broken && inBox(pos, STEAM_ZONES[i]))
+  if (inSteam) s.steamHit = true
+  if (inSteam || (s.armState === 'sweep' && inBox(pos, ARM_ZONE))) applyHit(s, events)
   s.vents.forEach((v, i) => {
     if (v.broken) return
-    if (!input.holdingE || dist3d(pos, VENT_PLATE_POS[i]) > VENT_PLATE_RANGE_M) {
+    // The plate is the steam zone footprint, so charging always means standing in the steam's path.
+    if (!input.holdingE || !inBox(pos, STEAM_ZONES[i])) {
       v.progress = 0
       return
     }
@@ -288,10 +298,6 @@ function stepP2(s: FightState, input: FrameInput, dt: number, events: FightEvent
     v.broken = true
     s.bossHp -= 1
     events.push({ type: 'VentBroken', index: i })
-    if (s.checkpoint !== 'shoulder') {
-      s.checkpoint = 'shoulder'
-      events.push({ type: 'CheckpointReached', checkpoint: 'shoulder' })
-    }
   })
   if (s.vents.every((v) => v.broken)) {
     s.phase = 'final'

@@ -13,11 +13,13 @@ export const GROUND_Y = 0
 export const GROUNDED_EPS_M = 0.4
 export const ARENA_CENTER: Vec3 = { x: 24, y: 0, z: 24 }
 export const ARENA_RADIUS_M = 18
+// F-01 controls card: shown from load until the player enters the arena or this time passes, once per session.
+export const CONTROLS_CARD_MS = 15000
 export const SPAWN_POS: Vec3 = { x: 24, y: 1, z: 4 }
 // Matches the primitive boss in src/scene/boss.ts (standing: torso top y 13, x 20.5..27.5, z 22..26).
-// Arena checkpoint sits in front of pylon 0, not on it.
+// Arena checkpoint sits left of the gate, outside every pylon's PYLON_RANGE_M (playtest finding 5).
 export const CHECKPOINT_POS: Record<CheckpointId, Vec3> = {
-  arena: { x: 24, y: 0.2, z: 8 },
+  arena: { x: 19.5, y: 0.2, z: 9 },
   foot: { x: 24, y: 0.2, z: 16.5 },
   shoulder: { x: 21.3, y: 13.2, z: 24 }
 }
@@ -37,7 +39,8 @@ export const PYLON_POS: Vec3[] = [0, 1, 2].map((i) => {
 })
 export const PYLON_RANGE_M = 3
 export const PYLON_CHARGE_MS: Record<1 | 2, number> = { 1: 2000, 2: 2500 }
-export const SHIELD_DOWN_MS = 6000
+// 9 s (was 6): the chest core faces -z, so the last pylon can be behind the boss (playtest finding 4).
+export const SHIELD_DOWN_MS = 9000
 export const DRAIN_DELAY_MS = 1500
 
 // Phase 1 attacks and assist
@@ -59,14 +62,20 @@ export const VENT_PLATE_POS: Vec3[] = [
   { x: 22, y: 13, z: 27.2 },
   { x: 26, y: 13, z: 27.2 }
 ]
-export const VENT_PLATE_RANGE_M = 1.5
 export const VENT_CHARGE_MS = 1500
 export const STEAM_ON_MS = 2000
 export const STEAM_OFF_MS = 3000
+// Warning before each burst; a burst costs at most one heart. A vent charges only while standing in its steam zone (= its plate).
+export const STEAM_TELEGRAPH_MS = 700
 export const STEAM_ZONES: { min: Vec3; max: Vec3 }[] = [
   { min: { x: 21, y: 12.5, z: 26.2 }, max: { x: 23, y: 16, z: 28.2 } },
   { min: { x: 25, y: 12.5, z: 26.2 }, max: { x: 27, y: 16, z: 28.2 } }
 ]
+// Torso top, bridge and vent plates; entering it sets the shoulder checkpoint (helix step 18 at x 18 stays outside).
+export const SHOULDER_ZONE: { min: Vec3; max: Vec3 } = {
+  min: { x: 19, y: 12.4, z: 21.5 },
+  max: { x: 29, y: 17, z: 28.5 }
+}
 export const ARM_PERIOD_MS = 8000
 export const ARM_TELEGRAPH_MS = 1500
 export const ARM_SWEEP_MS = 1200

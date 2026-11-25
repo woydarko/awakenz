@@ -1,0 +1,107 @@
+// Regression tests for the Task 8 in-world findings (docs/TESTING.md, 2026-11-25 23:32).
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { initialState, step } from '../src/logic/fight.ts'
+import { dist2d, inBox } from '../src/logic/hazards.ts'
+import { phaseLabel } from '../src/logic/hud.ts'
+import {
+  ARENA_CENTER,
+  ARENA_RADIUS_M,
+  CHECKPOINT_POS,
+  INVULN_MS,
+  PYLON_POS,
+  PYLON_RANGE_M,
+  SHOULDER_ZONE,
+  STEAM_OFF_MS,
+  STEAM_ON_MS,
+  STEAM_TELEGRAPH_MS,
+  STEAM_ZONES,
+  VENT_CHARGE_MS,
+  VENT_PLATE_POS
+} from '../src/logic/constants.ts'
+import type { FightState, Phase, Vec3 } from '../src/logic/types.ts'
+import { input, run, types } from './helpers.ts'
+
+function p2(over: Partial<FightState> = {}): FightState {
+  return {
+    ...initialState(),
+    phase: 'p2',
+    timerRunning: true,
+    introSeen: true,
+    bossHp: 2,
+    round: 2,
+    checkpoint: 'foot',
+    ...over
+  }
+}
+const at = (p: Vec3, over: Record<string, unknown> = {}) => input({ playerPos: p, ...over })
+const hits = (ev: { type: string }[]) => ev.filter((e) => e.type === 'PlayerHit').length
+
+test('(2) HUD phase label follows every phase', () => {
+  const want: Record<Phase, string> = {
+    idle: 'PHASE 1',
+    intro: 'PHASE 1',
+    p1: 'PHASE 1',
+    transform: 'TRANSFORMING',
+    p2: 'PHASE 2',
+    final: 'FINAL BLOW',
+    collapse: 'COLLAPSING',
+    victory: 'DEFEATED'
+  }
+  for (const [phase, label] of Object.entries(want)) assert.equal(phaseLabel(phase as Phase), label)
+})
+
+test('(3) reaching the torso top sets the shoulder checkpoint before any vent', () => {
+  const top = CHECKPOINT_POS.shoulder
+  assert.ok(inBox(top, SHOULDER_ZONE))
+  const r = step(p2(), at(top), 16)
+  assert.equal(r.state.checkpoint, 'shoulder')
+  assert.deepEqual(
+    r.events.filter((e) => e.type === 'CheckpointReached'),
+    [{ type: 'CheckpointReached', checkpoint: 'shoulder' }]
+  )
+  // Mid-climb (helix step 9, y ~6) is not the shoulder.
+  assert.equal(step(p2(), at({ x: 18, y: 6.5, z: 24 }), 16).state.checkpoint, 'foot')
+  // Vent plates count as the shoulder too.
+  for (const p of VENT_PLATE_POS) assert.ok(inBox(p, SHOULDER_ZONE))
+})
+
+test('(3) steam is telegraphed before it turns on', () => {
+  const pos = at(CHECKPOINT_POS.foot)
+  let r = run(p2(), pos, STEAM_OFF_MS - STEAM_TELEGRAPH_MS - 100)
+  assert.ok(!types(r.events).includes('SteamTelegraph'))
+  r = run(r.state, pos, 100)
+  assert.deepEqual(types(r.events), ['SteamTelegraph'])
+  r = run(r.state, pos, STEAM_TELEGRAPH_MS)
+  assert.deepEqual(types(r.events), ['SteamOn'])
+  // Next cycle telegraphs again, once.
+  r = run(r.state, pos, STEAM_ON_MS + STEAM_OFF_MS)
+  assert.equal(types(r.events).filter((t) => t === 'SteamTelegraph').length, 1)
+})
+
+test('(3) one steam burst costs at most one heart', () => {
+  const plate = at(VENT_PLATE_POS[0])
+  assert.ok(STEAM_ON_MS > INVULN_MS) // the old bug: invuln alone allowed a second hit per burst
+  const r = run(p2({ steamOn: true, steamCycleMs: STEAM_OFF_MS, checkpoint: 'shoulder' }), plate, STEAM_ON_MS - 100)
+  assert.equal(hits(r.events), 1)
+  assert.equal(r.state.hearts, 2)
+  // The next burst can hit again.
+  const next = run(r.state, plate, 100 + STEAM_OFF_MS + 100)
+  assert.equal(hits(next.events), 1)
+})
+
+test('(3) vent charges only on its plate, not from the torso edge', () => {
+  const god = { invulnMs: Number.POSITIVE_INFINITY }
+  const edge = { x: 22, y: 13, z: 25.8 }
+  assert.ok(!inBox(edge, STEAM_ZONES[0]))
+  let r = run(p2(god), at(edge, { holdingE: true }), VENT_CHARGE_MS)
+  assert.equal(r.state.vents[0].progress, 0)
+  r = run(p2(god), at(VENT_PLATE_POS[0], { holdingE: true }), VENT_CHARGE_MS)
+  assert.equal(r.state.vents[0].broken, true)
+})
+
+test('(5) arena checkpoint is inside the arena and outside every pylon range', () => {
+  const a = CHECKPOINT_POS.arena
+  assert.ok(dist2d(a, ARENA_CENTER) < ARENA_RADIUS_M)
+  for (const p of PYLON_POS) assert.ok(dist2d(a, p) > PYLON_RANGE_M, `too close to pylon at ${p.x},${p.z}`)
+})

@@ -36,6 +36,7 @@ export interface FightState {
   slam: { at: Vec3; remainingMs: number } | null
   vents: Vent[]
   steamOn: boolean
+  steamHit: boolean // this burst already cost a heart
   steamCycleMs: number
   armCycleMs: number
   armState: 'idle' | 'telegraph' | 'sweep'
@@ -66,6 +67,7 @@ export type FightEvent =
   | { type: 'TransformStarted' }
   | { type: 'TransformEnded' }
   | { type: 'VentBroken'; index: number }
+  | { type: 'SteamTelegraph' }
   | { type: 'SteamOn' }
   | { type: 'SteamOff' }
   | { type: 'ArmTelegraph' }
