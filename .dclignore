@@ -28,3 +28,5 @@ docs
 tests
 CLAUDE.md
 AGENTS.md
+assets/source
+*.py

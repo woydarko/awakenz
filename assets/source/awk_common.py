@@ -16,11 +16,13 @@ window scene switch after the call returns):
 """
 import math
 
+import os
+
 import bmesh
 import bpy
 from mathutils import Euler, Matrix, Vector
 
-REPO = r"C:\Users\<user>\orca\workspaces\game-over-2026\awakenz-assets"
+REPO = os.environ.get("AWK_REPO", os.getcwd())  # repo root; Blender exec() has no __file__
 MODELS = REPO + r"\assets\models"
 
 

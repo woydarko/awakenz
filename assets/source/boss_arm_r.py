@@ -2,7 +2,8 @@
 import importlib
 import sys
 
-sys.path.insert(0, r"C:\Users\<user>\orca\workspaces\game-over-2026\awakenz-assets\assets\source")
+import os  # noqa: E402
+sys.path.insert(0, os.path.join(os.environ.get("AWK_REPO", os.getcwd()), "assets", "source"))  # AWK_REPO = repo root
 import awk_common as A  # noqa: E402
 import boss_arm  # noqa: E402
 
