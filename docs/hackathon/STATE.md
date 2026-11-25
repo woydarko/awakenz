@@ -82,8 +82,11 @@ Adapted for a game jam (product criteria like "hair on fire" map to the jam brie
 | 11-25 01:20 | 6d 5h 39m | 7 / 14 (Tasks 3-7 logic merged, 61 tests pass, build ok; Task 8 started; asset lane waiting on worker tab) | none; reviewer + asset Orca workers blocked by Bypass dialog, review done inline |
 | 11-25 23:40 | 5d 7h 19m | 8 / 14 (Task 8 played in-world spawn->victory->Play Again; 5 playtest fixes in, 67 tests pass, build ok; asset worker running) | none; chest core stays front-only, shield window 9 s instead |
 | 11-26 | ~5d | 10 / 14 (assets merged baefe48; Task 11/12 scene integration in, 67 tests pass, build ok; in-world replay pending) | none |
+| 11-26 later | ~4d 20h | 12 / 14 (floor double-hit fixed 033d975; Task 10 HUD 2f4b12b; Task 14 README/LICENSE + secret scan clean, publish waits on owner; Task 9 + 13 blocked on RGL World name) | none |
 
 ## Unresolved
+- Task 14 step 3 (make repo public): needs owner OK. Secret scan 2026-11-26: no keys/mnemonics/addresses (hits are rule text only), no .env tracked. Note: asset branch commits 955634c..34723eb contain local paths with the Windows user name in assets/source/*.py (cleaned in e398af8, still in history); owner decides if that is fine before pushing public. - owner: Darko
+- Task 13 (playtest on deployed World, fresh player): blocked by Task 9. - owner: Darko
 - BLOCKER Task 9 (deploy): RGL World name not assigned yet. Ready to deploy otherwise (2026-11-26): build passes, 69 tests pass, `.dclignore` keeps docs/tests/src/assets/source out, assets ~1.3 MB, thumbnail `images/scene-thumbnail.png` present. Owner steps once the name arrives: (1) set `worldConfiguration.name` in `scene.json` (currently `TBD.dcl.eth`; scene.json also has an uncommitted Creator Hub edit, keep it); (2) `npm run build`; (3) `npm run deploy -- --target-content https://worlds-content-server.decentraland.org` and sign in MetaMask; (4) open the World from a clean client, confirm phase 1 starts. Freeze: no deploy after 2026-11-30 23:59 UTC. - owner: Darko
 - RGL World request form submitted? World name assigned? - owner: Darko
 - Hours per day available for playtest/sign/review - owner: Darko
