@@ -71,6 +71,10 @@ Standing height: **15.0 m** (head crest top at 12.0 + 3.03). Footprint 6.8 m wid
 
 Colliders: the GLBs have no `_collider` meshes; keep the primitive box colliders from `boss.ts` and use `visibleMeshesCollisionMask` as needed.
 
+### Scene placement (Task 11/12, `src/scene/boss.ts`, `src/scene/arena.ts`)
+
+Boss parts at uniform scale 13/11.7 (~1.11) so the shoulder deck top is at y 13, yaw 180 about (24, 0, 24). Dormant pose as proposed above, arms hang 25 degrees forward; signs still to be confirmed in-world. Gameplay colliders are invisible boxes; chest/head cores and the red vent panels are primitives on the model anchors so the game can recolour them. Rim segment 6 (facing -z) is skipped for the gate at (24, 0, 6.5); one skyline tower at (42.5, 0, 42.5).
+
 ### Arena placement notes
 
 - `arena_rim.glb`: origin at the **arena centre**. Place 12 copies at the arena centre with Y rotation 0, 30, ..., 330 degrees. Inner radius 18.0 m, outer 18.8 m, wall 1.25 m tall, one buttress per segment. Skip the segment where the gate stands (the gate overlaps the wall).

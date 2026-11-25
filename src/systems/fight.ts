@@ -7,7 +7,7 @@ import { ARENA_CENTER, ARENA_RADIUS_M, CONTROLS_CARD_MS, TRANSFORM_MS } from '..
 import { ArenaRefs, buildArena, COLOR, paint, show } from '../scene/arena.ts'
 import { BossRefs, buildBoss, collapseBoss, poseBoss, setPlatforms, setShield, sweepArm } from '../scene/boss.ts'
 import { buildEffects, EffectRefs, setRing, setSlam, setSteam } from '../scene/effects.ts'
-import { sfx } from '../scene/audio.ts'
+import { music, sfx } from '../scene/audio.ts'
 
 let state: FightState = initialState()
 let arena: ArenaRefs
@@ -98,6 +98,7 @@ function applyEvents(events: FightEvent[]): void {
       case 'IntroStarted':
         paint(boss.headCore, COLOR.cyan, 3)
         controlsDone = true
+        music(true)
         sfx('rumble')
         break
       case 'PylonCharged':
@@ -109,6 +110,13 @@ function applyEvents(events: FightEvent[]): void {
         break
       case 'Shielded':
         flash('SHIELDED - charge all 3 pylons')
+        break
+      case 'AttackTelegraph':
+        sfx('rumble')
+        break
+      case 'VentBroken':
+        sfx('shield_break')
+        paint(boss.vents[e.index], COLOR.dark)
         break
       case 'BossHit':
       case 'PlayerHit':
@@ -126,9 +134,6 @@ function applyEvents(events: FightEvent[]): void {
         paint(boss.chestCore, COLOR.red, 2)
         paint(boss.headCore, COLOR.red, 2)
         sfx('rumble')
-        break
-      case 'VentBroken':
-        paint(boss.vents[e.index], COLOR.dark)
         break
       case 'SteamTelegraph':
         // Vents flash white just before the burst.
@@ -158,9 +163,11 @@ function applyEvents(events: FightEvent[]): void {
         sfx('rumble')
         break
       case 'Victory':
+        music(false)
         sfx('victory')
         break
       case 'Reset':
+        music(false)
         resetVisuals()
         break
     }

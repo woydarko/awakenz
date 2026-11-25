@@ -1,6 +1,7 @@
 import {
   engine,
   Entity,
+  GltfContainer,
   Material,
   MaterialTransparencyMode,
   MeshCollider,
@@ -49,7 +50,15 @@ export function part(
   pos: Vector3,
   scale: Vector3,
   hex: string,
-  opts: { shape?: Shape; collider?: boolean; emissive?: number; alpha?: number; parent?: Entity; yawDeg?: number } = {}
+  opts: {
+    shape?: Shape
+    collider?: boolean
+    emissive?: number
+    alpha?: number
+    parent?: Entity
+    yawDeg?: number
+    hidden?: boolean // collider only, no mesh: stands in for a model that has no colliders
+  } = {}
 ): Entity {
   const e = engine.addEntity()
   Transform.create(e, {
@@ -58,8 +67,21 @@ export function part(
     rotation: Quaternion.fromEulerDegrees(0, opts.yawDeg ?? 0, 0),
     parent: opts.parent
   })
+  if (opts.hidden) {
+    if (opts.shape === 'cylinder') MeshCollider.setCylinder(e)
+    else MeshCollider.setBox(e)
+    return e
+  }
   setShape(e, opts.shape ?? 'box', opts.collider ?? false)
   paint(e, hex, opts.emissive ?? 0, opts.alpha ?? 1)
+  return e
+}
+
+// Static model from assets/models (docs/assets.md).
+export function prop(src: string, pos: Vector3, yawDeg = 0): Entity {
+  const e = engine.addEntity()
+  Transform.create(e, { position: pos, rotation: Quaternion.fromEulerDegrees(0, yawDeg, 0) })
+  GltfContainer.create(e, { src: `assets/models/${src}.glb` })
   return e
 }
 
@@ -98,16 +120,23 @@ export function buildArena(): ArenaRefs {
   )
   show(safeRing, false)
 
-  // Spawn platform and gate (arena edge at z = 6).
+  // Spawn platform and gate (arena edge at z = 6). Gate pillars at x +-3.6, plinths 2.2 x 2.4, 9.4 m tall incl. beam.
   part(Vector3.create(24, 0.5, 3), Vector3.create(8, 1, 4), COLOR.metal, { collider: true })
-  part(Vector3.create(20.5, 3, 6.5), Vector3.create(1, 6, 1), COLOR.metal, { collider: true })
-  part(Vector3.create(27.5, 3, 6.5), Vector3.create(1, 6, 1), COLOR.metal, { collider: true })
-  part(Vector3.create(24, 6.5, 6.5), Vector3.create(8, 1, 1), COLOR.metal, { collider: true })
-  part(Vector3.create(24, 6.0, 6.0), Vector3.create(6, 0.15, 0.05), COLOR.cyan, { emissive: 2 })
+  prop('arena_gate', Vector3.create(24, 0, 6.5))
+  for (const dx of [-3.6, 3.6])
+    part(Vector3.create(24 + dx, 4.7, 6.5), Vector3.create(2.2, 9.4, 2.4), COLOR.metal, { hidden: true })
 
+  // Rim: 12 segments of 30 degrees around the centre; segment 6 (facing -z) is where the gate stands.
+  for (let i = 0; i < 12; i++) if (i !== 6) prop('arena_rim', Vector3.create(c.x, 0, c.z), i * 30)
+  // One skyline prop, back-right corner outside the rim (footprint 4.4 m, 19.2 m tall).
+  prop('skyline_tower', Vector3.create(42.5, 0, 42.5))
+  part(Vector3.create(42.5, 9.6, 42.5), Vector3.create(4.4, 19.2, 4.4), COLOR.metal, { hidden: true })
+
+  // Pylon model (5.6 m, base radius 1.4); the cap sphere above its crystal shows the charge state.
   const pylonCaps = PYLON_POS.map((p) => {
-    part(Vector3.create(p.x, 1.5, p.z), Vector3.create(1.2, 3, 1.2), COLOR.metal, { shape: 'cylinder', collider: true })
-    return part(Vector3.create(p.x, 3.4, p.z), Vector3.create(0.9, 0.9, 0.9), COLOR.white, { shape: 'sphere' })
+    prop('arena_pylon', Vector3.create(p.x, 0, p.z))
+    part(Vector3.create(p.x, 2.8, p.z), Vector3.create(2.4, 5.6, 2.4), COLOR.metal, { shape: 'cylinder', hidden: true })
+    return part(Vector3.create(p.x, 6.3, p.z), Vector3.create(0.7, 0.7, 0.7), COLOR.white, { shape: 'sphere' })
   })
   return { floor, safeRing, pylonCaps }
 }

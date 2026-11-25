@@ -16,7 +16,7 @@ export const ARENA_RADIUS_M = 18
 // F-01 controls card: shown from load until the player enters the arena or this time passes, once per session.
 export const CONTROLS_CARD_MS = 15000
 export const SPAWN_POS: Vec3 = { x: 24, y: 1, z: 4 }
-// Matches the primitive boss in src/scene/boss.ts (standing: torso top y 13, x 20.5..27.5, z 22..26).
+// Matches the boss colliders in src/scene/boss.ts (standing: torso top y 13, x 20.5..27.5, z 22..26).
 // Arena checkpoint sits left of the gate, outside every pylon's PYLON_RANGE_M (playtest finding 5).
 export const CHECKPOINT_POS: Record<CheckpointId, Vec3> = {
   arena: { x: 19.5, y: 0.2, z: 9 },
@@ -53,14 +53,15 @@ export const SLAM_RADIUS_M = 3
 export const ASSIST_DEATHS = 2
 export const ASSIST_FACTOR = 1.25
 
-// Transform and phase 2 climb. Positions match the primitive boss (Task 8); re-check after Task 11.
+// Transform and phase 2 climb. Positions match the boss colliders and model anchors (Task 11, model scale 13/11.7).
 export const TRANSFORM_AT_HP = 2
 export const TRANSFORM_MS = 6000
 export const FOOT_SAFE_POS: Vec3 = { x: 24, y: 0, z: 18 }
 export const FOOT_SAFE_RADIUS_M = 3
+// Plates sit above the model's back vent housings (x 24 -+ 1.28 after the 1.11x model scale).
 export const VENT_PLATE_POS: Vec3[] = [
-  { x: 22, y: 13, z: 27.2 },
-  { x: 26, y: 13, z: 27.2 }
+  { x: 22.7, y: 13, z: 27.2 },
+  { x: 25.3, y: 13, z: 27.2 }
 ]
 export const VENT_CHARGE_MS = 1500
 export const STEAM_ON_MS = 2000
@@ -68,8 +69,8 @@ export const STEAM_OFF_MS = 3000
 // Warning before each burst; a burst costs at most one heart. A vent charges only while standing in its steam zone (= its plate).
 export const STEAM_TELEGRAPH_MS = 700
 export const STEAM_ZONES: { min: Vec3; max: Vec3 }[] = [
-  { min: { x: 21, y: 12.5, z: 26.2 }, max: { x: 23, y: 16, z: 28.2 } },
-  { min: { x: 25, y: 12.5, z: 26.2 }, max: { x: 27, y: 16, z: 28.2 } }
+  { min: { x: 21.7, y: 12.5, z: 26.2 }, max: { x: 23.7, y: 16, z: 28.2 } },
+  { min: { x: 24.3, y: 12.5, z: 26.2 }, max: { x: 26.3, y: 16, z: 28.2 } }
 ]
 // Torso top, bridge and vent plates; entering it sets the shoulder checkpoint (helix step 18 at x 18 stays outside).
 export const SHOULDER_ZONE: { min: Vec3; max: Vec3 } = {

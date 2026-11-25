@@ -42,7 +42,7 @@ Jury, itch.io, 1-5 stars, 7 criteria, equal weight. Tie-breaker order: Boss Mech
 
 ## Phase cursor and clock
 Current phase: 4 build (Orca coordinator: docs/hackathon/orca/COORDINATOR.md)
-Last updated: 2026-11-25 23:40 +0700
+Last updated: 2026-11-26 +0700
 
 Budget base: 2026-11-24 13:00 -> internal target 2026-11-30 22:00 +0700 = 153 h wall clock. Split 15 / 55 / 10 / 20.
 
@@ -81,6 +81,7 @@ Adapted for a game jam (product criteria like "hair on fire" map to the jam brie
 | 11-24 23:55 | 6d 7h 4m | 2 / 14 (Task 2 spikes done exc. mobile + audio playback; Tasks 3-7 on branch, in review) | none; moving platforms kept |
 | 11-25 01:20 | 6d 5h 39m | 7 / 14 (Tasks 3-7 logic merged, 61 tests pass, build ok; Task 8 started; asset lane waiting on worker tab) | none; reviewer + asset Orca workers blocked by Bypass dialog, review done inline |
 | 11-25 23:40 | 5d 7h 19m | 8 / 14 (Task 8 played in-world spawn->victory->Play Again; 5 playtest fixes in, 67 tests pass, build ok; asset worker running) | none; chest core stays front-only, shield window 9 s instead |
+| 11-26 | ~5d | 10 / 14 (assets merged baefe48; Task 11/12 scene integration in, 67 tests pass, build ok; in-world replay pending) | none |
 
 ## Unresolved
 - RGL World request form submitted? World name assigned? - owner: Darko
