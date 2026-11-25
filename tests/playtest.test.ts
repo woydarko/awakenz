@@ -115,3 +115,18 @@ test('(5) arena checkpoint is inside the arena and outside every pylon range', (
   assert.ok(dist2d(a, ARENA_CENTER) < ARENA_RADIUS_M)
   for (const p of PYLON_POS) assert.ok(dist2d(a, p) > PYLON_RANGE_M, `too close to pylon at ${p.x},${p.z}`)
 })
+
+test('one fall to the floor costs one heart even if the teleport lags past invulnerability', () => {
+  const floor = at({ x: 14, y: 0.1, z: 24 })
+  // Death from the fall refills hearts; staying on the floor until the teleport lands must not hit again.
+  let r = run(p2({ hearts: 1, checkpoint: 'shoulder' }), floor, INVULN_MS * 2.5)
+  assert.equal(r.events.filter((e) => e.type === 'PlayerDied').length, 1)
+  assert.equal(hits(r.events), 1)
+  assert.equal(r.state.hearts, 3)
+  assert.ok(r.events.filter((e) => e.type === 'Respawn').length >= 2) // keeps asking for the teleport
+  // Back up the climb, then a new fall costs a heart again.
+  r = step(r.state, at(CHECKPOINT_POS.shoulder), 16)
+  r = run(r.state, floor, 100)
+  assert.equal(hits(r.events), 1)
+  assert.equal(r.state.hearts, 2)
+})

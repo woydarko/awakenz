@@ -36,6 +36,7 @@ export interface FightState {
   slam: { at: Vec3; remainingMs: number } | null
   vents: Vent[]
   steamOn: boolean
+  fallPending: boolean // fell on the floor; waiting for the respawn teleport to land
   steamHit: boolean // this burst already cost a heart
   steamCycleMs: number
   armCycleMs: number

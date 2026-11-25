@@ -69,6 +69,7 @@ export function initialState(): FightState {
     slam: null,
     vents: [0, 1].map(() => ({ progress: 0, broken: false })),
     steamOn: false,
+    fallPending: false,
     steamHit: false,
     steamCycleMs: 0,
     armCycleMs: 0,
@@ -269,14 +270,17 @@ function stepP2(s: FightState, input: FrameInput, dt: number, events: FightEvent
   const pos = input.playerPos
   stepCycles(s, dt, events)
   if (onFloor(pos)) {
-    // Falling off always puts the player back on the checkpoint, even with hearts left.
+    // Falling off always puts the player back on the checkpoint, even with hearts left. One fall costs one heart:
+    // frames spent on the floor until the teleport lands (can exceed INVULN_MS in the Explorer) only re-request it.
     const n = events.length
-    applyHit(s, events)
+    if (!s.fallPending) applyHit(s, events)
+    s.fallPending = true
     if (!events.slice(n).some((e) => e.type === 'Respawn')) {
       events.push({ type: 'Respawn', checkpoint: s.checkpoint, at: CHECKPOINT_POS[s.checkpoint] })
     }
     return
   }
+  s.fallPending = false
   if (s.checkpoint !== 'shoulder' && inBox(pos, SHOULDER_ZONE)) {
     s.checkpoint = 'shoulder'
     events.push({ type: 'CheckpointReached', checkpoint: 'shoulder' })
