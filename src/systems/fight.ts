@@ -129,10 +129,10 @@ function applyEvents(events: FightEvent[]): void {
         break
       case 'ShieldBroken':
         sfx('shield_break')
-        banner('SHIELD DOWN!')
+        banner('SHIELD DOWN')
         break
       case 'Shielded':
-        flash('SHIELDED - charge all 3 pylons')
+        flash('Shielded. Charge all three pylons first')
         break
       case 'AttackTelegraph':
         sfx('rumble')
@@ -150,11 +150,11 @@ function applyEvents(events: FightEvent[]): void {
         break
       case 'Respawn':
         teleport(e.at)
-        if (wasHit) flash('Back at checkpoint')
+        if (wasHit) flash('Back at the checkpoint')
         break
       case 'TransformStarted':
         poseBoss(boss, 'standing', TRANSFORM_MS)
-        banner('CLIMB!', 3000)
+        banner("IT'S GETTING UP", 3000)
         setPlatforms(boss, true)
         paint(arena.floor, COLOR.red, 0.6)
         show(arena.safeRing, true)
@@ -184,7 +184,7 @@ function applyEvents(events: FightEvent[]): void {
         break
       case 'FinalStarted':
         paint(boss.headCore, COLOR.red, 8)
-        banner('STRIKE THE CORE', 3000)
+        banner('HEAD CORE EXPOSED', 3000)
         break
       case 'CollapseStarted':
         collapseBoss(boss)

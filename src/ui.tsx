@@ -2,7 +2,7 @@ import ReactEcs, { Button, Label, UiEntity } from '@dcl/sdk/react-ecs'
 import type { Color4 } from '@dcl/sdk/math'
 import type { FightState } from './logic/types.ts'
 import { BOSS_MAX_HP, MAX_HEARTS } from './logic/constants.ts'
-import { objectiveText, phaseLabel } from './logic/hud.ts'
+import { BOSS_NAME, BOSS_TITLE, objectiveText, phaseLabel } from './logic/hud.ts'
 import {
   getBanner,
   getControlsVisible,
@@ -50,7 +50,7 @@ function BossBar(props: { s: FightState }) {
   const fill = phase2(props.s) ? C.danger : C.primary
   return (
     <UiEntity uiTransform={{ flexDirection: 'column', alignItems: 'center', margin: { top: 40 } }}>
-      <Text value={`TITAN, ${phaseLabel(props.s.phase)}`} size={TYPE.h3} color={fill} width={960} />
+      <Text value={`${BOSS_NAME}  ·  ${phaseLabel(props.s.phase)}`} size={TYPE.h3} color={fill} width={960} />
       <UiEntity uiTransform={{ width: 960, height: 28, flexDirection: 'row', margin: { top: SPACE } }}>
         {Array.from({ length: BOSS_MAX_HP }, (_, i) => (
           <UiEntity
@@ -153,8 +153,8 @@ function Card(props: { width: number; children?: ReactEcs.JSX.Element[] | ReactE
 function NameCard() {
   return (
     <Card width={720}>
-      <Text value="TITAN" size={TYPE.h1} color={C.primary} />
-      <Text value="the Sleeping Core" size={TYPE.h3} />
+      <Text value={BOSS_NAME} size={TYPE.h1} color={C.primary} />
+      <Text value={BOSS_TITLE} size={TYPE.h3} />
     </Card>
   )
 }
@@ -162,8 +162,8 @@ function NameCard() {
 function ControlsCard() {
   return (
     <Card width={720}>
-      <Text value="Move  WASD     Run  SHIFT     Jump  SPACE" size={TYPE.body} />
-      <Text value="Charge  hold E     Strike the core  CLICK" size={TYPE.body} />
+      <Text value="WASD move  ·  Shift run  ·  Space jump" size={TYPE.body} />
+      <Text value="Hold E to charge  ·  Click to hit" size={TYPE.body} />
     </Card>
   )
 }
@@ -182,10 +182,10 @@ function VictoryPanel(props: { s: FightState }) {
       }}
       uiBackground={{ color: C.surface }}
     >
-      <Text value="VICTORY" size={TYPE.h1} color={C.success} />
-      <Text value={`Time ${clock(props.s.elapsedMs)}   Deaths ${props.s.deaths}`} size={TYPE.h3} />
+      <Text value={`${BOSS_NAME} IS DOWN`} size={TYPE.h1} color={C.success} />
+      <Text value={`Time ${clock(props.s.elapsedMs)}  ·  Deaths ${props.s.deaths}`} size={TYPE.h3} />
       <Button
-        value="Play Again"
+        value="Fight again"
         fontSize={TYPE.body}
         color={C.dark}
         uiTransform={{ width: 320, height: 72, margin: { top: 4 * SPACE }, borderRadius: RADIUS }}
@@ -228,7 +228,7 @@ export function Hud() {
       {!preFight && s.phase !== 'victory' && <Hearts hearts={s.hearts} flash={getHitFlash()} />}
       {fighting && (
         <UiEntity uiTransform={{ positionType: 'absolute', position: { bottom: EDGE, right: EDGE } }}>
-          <Text value="E charge · CLICK strike" size={TYPE.small} color={C.muted} width={320} />
+          <Text value="Hold E charge  ·  Click hit" size={TYPE.small} color={C.muted} width={320} />
         </UiEntity>
       )}
     </UiEntity>

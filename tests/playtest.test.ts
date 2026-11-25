@@ -43,11 +43,11 @@ test('(2) HUD phase label follows every phase', () => {
     idle: 'PHASE 1',
     intro: 'PHASE 1',
     p1: 'PHASE 1',
-    transform: 'TRANSFORMING',
+    transform: 'RISING',
     p2: 'PHASE 2',
-    final: 'FINAL BLOW',
-    collapse: 'COLLAPSING',
-    victory: 'DEFEATED'
+    final: 'LAST STAND',
+    collapse: 'FALLING',
+    victory: 'DOWN'
   }
   for (const [phase, label] of Object.entries(want)) assert.equal(phaseLabel(phase as Phase), label)
 })
@@ -135,18 +135,21 @@ test('HUD objective copy per state (plan Task 10)', () => {
   const C = () => ({ charge: 1, charged: true })
   const E = () => ({ charge: 0, charged: false })
   const s = (over: Partial<FightState>) => ({ ...initialState(), ...over })
-  assert.equal(objectiveText(s({}), false), 'Enter the arena')
+  assert.equal(objectiveText(s({}), false), 'Walk through the gate')
   assert.equal(objectiveText(s({ phase: 'intro' }), true), '')
-  assert.equal(objectiveText(s({ phase: 'p1', pylons: [C(), C(), E()] }), true), 'Charge the pylons (2/3)')
-  assert.equal(objectiveText(s({ phase: 'p1', shieldDownMs: 100 }), true), 'SHIELD DOWN! Strike the core')
-  assert.equal(objectiveText(s({ phase: 'p1' }), false), 'Return to the arena')
-  assert.equal(objectiveText(s({ phase: 'transform' }), true), 'Climb!')
+  assert.equal(objectiveText(s({ phase: 'p1', pylons: [C(), C(), E()] }), true), 'Charge the pylons  2/3')
+  assert.equal(
+    objectiveText(s({ phase: 'p1', shieldDownMs: 100 }), true),
+    'Click the chest core before the shield returns'
+  )
+  assert.equal(objectiveText(s({ phase: 'p1' }), false), 'Get back in the arena')
+  assert.equal(objectiveText(s({ phase: 'transform' }), true), 'Hold on')
   const broken = [
     { progress: 1, broken: true },
     { progress: 0, broken: false }
   ]
-  assert.equal(objectiveText(s({ phase: 'p2', vents: broken }), true), 'Break the vents (1/2)')
-  assert.equal(objectiveText(s({ phase: 'p2' }), false), 'Return to the arena')
-  assert.equal(objectiveText(s({ phase: 'final' }), true), 'STRIKE THE CORE')
+  assert.equal(objectiveText(s({ phase: 'p2', vents: broken }), true), 'Break the back vents  1/2')
+  assert.equal(objectiveText(s({ phase: 'p2' }), false), 'Get back in the arena')
+  assert.equal(objectiveText(s({ phase: 'final' }), true), 'Click the head core')
   assert.equal(objectiveText(s({ phase: 'victory' }), true), '')
 })
