@@ -84,5 +84,6 @@ Adapted for a game jam (product criteria like "hair on fire" map to the jam brie
 | 11-26 | ~5d | 10 / 14 (assets merged baefe48; Task 11/12 scene integration in, 67 tests pass, build ok; in-world replay pending) | none |
 
 ## Unresolved
+- BLOCKER Task 9 (deploy): RGL World name not assigned yet. Ready to deploy otherwise (2026-11-26): build passes, 69 tests pass, `.dclignore` keeps docs/tests/src/assets/source out, assets ~1.3 MB, thumbnail `images/scene-thumbnail.png` present. Owner steps once the name arrives: (1) set `worldConfiguration.name` in `scene.json` (currently `TBD.dcl.eth`; scene.json also has an uncommitted Creator Hub edit, keep it); (2) `npm run build`; (3) `npm run deploy -- --target-content https://worlds-content-server.decentraland.org` and sign in MetaMask; (4) open the World from a clean client, confirm phase 1 starts. Freeze: no deploy after 2026-11-30 23:59 UTC. - owner: Darko
 - RGL World request form submitted? World name assigned? - owner: Darko
 - Hours per day available for playtest/sign/review - owner: Darko
