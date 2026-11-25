@@ -159,13 +159,15 @@ function sync(prev: FightState, s: FightState): void {
   if (steam.join() !== steamKey) setSteam(fx, steam)
   steamKey = steam.join()
   if (prev.armState === 'sweep' && s.armState !== 'sweep') sweepArm(boss, false)
-  const shieldUp = (p: FightState) => (p.phase === 'idle' || p.phase === 'intro' || p.phase === 'p1') && p.shieldDownMs <= 0
+  const shieldUp = (p: FightState) =>
+    (p.phase === 'idle' || p.phase === 'intro' || p.phase === 'p1') && p.shieldDownMs <= 0
   if (shieldUp(prev) !== shieldUp(s)) {
     setShield(boss, shieldUp(s))
     if (s.phase === 'p1') paint(boss.chestCore, COLOR.cyan, shieldUp(s) ? 1 : 5)
   }
   s.pylons.forEach((y, i) => {
-    if (y.charged !== prev.pylons[i].charged) paint(arena.pylonCaps[i], y.charged ? COLOR.cyan : COLOR.white, y.charged ? 3 : 0)
+    if (y.charged !== prev.pylons[i].charged)
+      paint(arena.pylonCaps[i], y.charged ? COLOR.cyan : COLOR.white, y.charged ? 3 : 0)
   })
 }
 

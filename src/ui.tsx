@@ -35,7 +35,11 @@ function objective(s: FightState): string {
 }
 
 function charge(s: FightState): number {
-  const p = Math.max(...s.pylons.filter((y) => !y.charged).map((y) => y.charge), ...s.vents.filter((v) => !v.broken).map((v) => v.progress), 0)
+  const p = Math.max(
+    ...s.pylons.filter((y) => !y.charged).map((y) => y.charge),
+    ...s.vents.filter((v) => !v.broken).map((v) => v.progress),
+    0
+  )
   return Math.round(p * 100)
 }
 
@@ -57,9 +61,24 @@ export function Hud() {
   const pct = charge(s)
   const phaseColor = s.phase === 'p2' || s.phase === 'final' ? ACCENT : PRIMARY
   return (
-    <UiEntity uiTransform={{ width: '100%', height: '100%', positionType: 'absolute', flexDirection: 'column', alignItems: 'center' }}>
-      <UiEntity uiTransform={{ width: 640, margin: { top: 40 }, flexDirection: 'column' }} uiBackground={{ color: SURFACE }}>
-        <Text value={`TITAN   HP ${s.bossHp}/${BOSS_MAX_HP}   PHASE ${s.phase === 'p2' || s.phase === 'final' ? 2 : 1}`} size={32} color={phaseColor} />
+    <UiEntity
+      uiTransform={{
+        width: '100%',
+        height: '100%',
+        positionType: 'absolute',
+        flexDirection: 'column',
+        alignItems: 'center'
+      }}
+    >
+      <UiEntity
+        uiTransform={{ width: 640, margin: { top: 40 }, flexDirection: 'column' }}
+        uiBackground={{ color: SURFACE }}
+      >
+        <Text
+          value={`TITAN   HP ${s.bossHp}/${BOSS_MAX_HP}   PHASE ${s.phase === 'p2' || s.phase === 'final' ? 2 : 1}`}
+          size={32}
+          color={phaseColor}
+        />
         <Text value={objective(s)} size={28} />
       </UiEntity>
       <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 40, right: 32 }, width: 160 }}>
@@ -71,10 +90,25 @@ export function Hud() {
         {flash !== '' && <Text value={flash} size={32} />}
         {pct > 0 && <Text value={`CHARGING ${pct}%`} size={28} color={PRIMARY} />}
         {s.phase === 'victory' && (
-          <UiEntity uiTransform={{ width: 560, alignSelf: 'center', flexDirection: 'column', alignItems: 'center', padding: 24 }} uiBackground={{ color: SURFACE }}>
+          <UiEntity
+            uiTransform={{
+              width: 560,
+              alignSelf: 'center',
+              flexDirection: 'column',
+              alignItems: 'center',
+              padding: 24
+            }}
+            uiBackground={{ color: SURFACE }}
+          >
             <Text value="VICTORY" size={72} color={PRIMARY} />
             <Text value={`Time ${clock(s.elapsedMs)}   Deaths ${s.deaths}`} size={32} />
-            <Button value="Play Again" variant="primary" fontSize={28} uiTransform={{ width: 240, height: 64, margin: { top: 16 } }} onMouseDown={requestPlayAgain} />
+            <Button
+              value="Play Again"
+              variant="primary"
+              fontSize={28}
+              uiTransform={{ width: 240, height: 64, margin: { top: 16 } }}
+              onMouseDown={requestPlayAgain}
+            />
           </UiEntity>
         )}
       </UiEntity>

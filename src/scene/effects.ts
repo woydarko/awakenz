@@ -19,7 +19,11 @@ export function buildEffects(): EffectRefs {
     return e
   })
   const d = SLAM_RADIUS_M * 2
-  const slam = part(Vector3.Zero(), Vector3.create(d, 0.04, d), COLOR.red, { shape: 'cylinder', emissive: 1, alpha: 0.6 })
+  const slam = part(Vector3.Zero(), Vector3.create(d, 0.04, d), COLOR.red, {
+    shape: 'cylinder',
+    emissive: 1,
+    alpha: 0.6
+  })
   show(slam, false)
   const steam = STEAM_ZONES.map((z) => {
     const e = part(

@@ -75,17 +75,27 @@ export interface ArenaRefs {
 
 export function buildArena(): ArenaRefs {
   const c = ARENA_CENTER
-  const floor = part(Vector3.create(c.x, -0.04, c.z), Vector3.create(ARENA_RADIUS_M * 2, 0.12, ARENA_RADIUS_M * 2), COLOR.floor, {
-    shape: 'cylinder',
-    collider: true
-  })
+  const floor = part(
+    Vector3.create(c.x, -0.04, c.z),
+    Vector3.create(ARENA_RADIUS_M * 2, 0.12, ARENA_RADIUS_M * 2),
+    COLOR.floor,
+    {
+      shape: 'cylinder',
+      collider: true
+    }
+  )
   // Safe ring at the titan's foot, shown in phase 2 when the floor is electrified.
   const d = FOOT_SAFE_RADIUS_M * 2
-  const safeRing = part(Vector3.create(FOOT_SAFE_POS.x, 0.04, FOOT_SAFE_POS.z), Vector3.create(d, 0.04, d), COLOR.cyan, {
-    shape: 'cylinder',
-    emissive: 1,
-    alpha: 0.45
-  })
+  const safeRing = part(
+    Vector3.create(FOOT_SAFE_POS.x, 0.04, FOOT_SAFE_POS.z),
+    Vector3.create(d, 0.04, d),
+    COLOR.cyan,
+    {
+      shape: 'cylinder',
+      emissive: 1,
+      alpha: 0.45
+    }
+  )
   show(safeRing, false)
 
   // Spawn platform and gate (arena edge at z = 6).

@@ -52,13 +52,25 @@ export function buildBoss(): BossRefs {
   const solid = { collider: true }
   add(make({ pos: V(24, 1.5, 24), scale: V(7, 3, 5) }, { pos: V(24, 3.5, 24), scale: V(5, 7, 3) }, COLOR.metal, solid))
   add(make({ pos: V(24, 5.5, 24), scale: V(7, 5, 4) }, { pos: V(24, 10, 24), scale: V(7, 6, 4) }, COLOR.metal, solid))
-  add(make({ pos: V(24, 9.25, 24), scale: V(2.5, 2.5, 2.5) }, { pos: V(24, 14.25, 24), scale: V(2.5, 2.5, 2.5) }, COLOR.metal, solid))
+  add(
+    make(
+      { pos: V(24, 9.25, 24), scale: V(2.5, 2.5, 2.5) },
+      { pos: V(24, 14.25, 24), scale: V(2.5, 2.5, 2.5) },
+      COLOR.metal,
+      solid
+    )
+  )
   const chestCore = add(
-    make({ pos: V(24, 5.5, 21.9), scale: V(1.6, 1.6, 1.6) }, { pos: V(24, 10, 21.9), scale: V(1.6, 1.6, 1.6) }, COLOR.cyan, {
-      shape: 'sphere',
-      collider: true,
-      emissive: 1
-    })
+    make(
+      { pos: V(24, 5.5, 21.9), scale: V(1.6, 1.6, 1.6) },
+      { pos: V(24, 10, 21.9), scale: V(1.6, 1.6, 1.6) },
+      COLOR.cyan,
+      {
+        shape: 'sphere',
+        collider: true,
+        emissive: 1
+      }
+    )
   )
   const headCore = add(
     make({ pos: V(24, 9.25, 22.65), scale: V(1, 1, 1) }, { pos: V(24, 14.25, 22.65), scale: V(1, 1, 1) }, COLOR.dark, {
@@ -67,7 +79,14 @@ export function buildBoss(): BossRefs {
     })
   )
   const vents = [22, 26].map((x) =>
-    add(make({ pos: V(x, 7, 26.3), scale: V(1.2, 1.2, 0.6) }, { pos: V(x, 13.6, 26.6), scale: V(1.2, 1.2, 0.6) }, COLOR.red, { emissive: 1 }))
+    add(
+      make(
+        { pos: V(x, 7, 26.3), scale: V(1.2, 1.2, 0.6) },
+        { pos: V(x, 13.6, 26.6), scale: V(1.2, 1.2, 0.6) },
+        COLOR.red,
+        { emissive: 1 }
+      )
+    )
   )
   pivotArm(V(19.75, 7.5, 24), V(19.75, 12.5, 24), parts)
   const armR = pivotArm(V(28.25, 7.5, 24), V(28.25, 12.5, 24), parts)
