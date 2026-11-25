@@ -7,6 +7,7 @@ import { phaseLabel } from '../src/logic/hud.ts'
 import {
   ARENA_CENTER,
   ARENA_RADIUS_M,
+  ARM_ZONE,
   CHECKPOINT_POS,
   INVULN_MS,
   PYLON_POS,
@@ -98,6 +99,15 @@ test('(3) vent charges only on its plate, not from the torso edge', () => {
   assert.equal(r.state.vents[0].progress, 0)
   r = run(p2(god), at(VENT_PLATE_POS[0], { holdingE: true }), VENT_CHARGE_MS)
   assert.equal(r.state.vents[0].broken, true)
+})
+
+test('shoulder checkpoint is outside the arm sweep and steam, on the bridge', () => {
+  const c = CHECKPOINT_POS.shoulder
+  assert.ok(!inBox(c, ARM_ZONE))
+  for (const z of STEAM_ZONES) assert.ok(!inBox(c, z))
+  assert.ok(inBox(c, SHOULDER_ZONE))
+  // Bridge in src/scene/boss.ts: centre (20.1, 12.8, 24), 2.4 x 2 m, top y 13.
+  assert.ok(Math.abs(c.x - 20.1) <= 1.2 && Math.abs(c.z - 24) <= 1 && c.y > 13)
 })
 
 test('(5) arena checkpoint is inside the arena and outside every pylon range', () => {

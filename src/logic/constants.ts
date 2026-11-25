@@ -21,7 +21,8 @@ export const SPAWN_POS: Vec3 = { x: 24, y: 1, z: 4 }
 export const CHECKPOINT_POS: Record<CheckpointId, Vec3> = {
   arena: { x: 19.5, y: 0.2, z: 9 },
   foot: { x: 24, y: 0.2, z: 16.5 },
-  shoulder: { x: 21.3, y: 13.2, z: 24 }
+  // On the bridge, west of ARM_ZONE (x >= 20.5): a respawn must not land in the arm sweep.
+  shoulder: { x: 19.6, y: 13.2, z: 24 }
 }
 
 // Intro and phase 1

@@ -26,6 +26,7 @@ import { input, offset, run, types } from './helpers.ts'
 
 const SAFE: Vec3 = { ...FOOT_SAFE_POS, y: 0 }
 const FLOOR: Vec3 = offset(ARENA_CENTER, -10) // grounded, inside arena, far from the foot ring
+const DECK: Vec3 = { x: 24, y: 13.2, z: 24 } // torso top, inside the arm sweep
 const charged = () => [0, 1, 2].map(() => ({ charge: 1, charged: true }))
 
 function p2(over: Partial<FightState> = {}): FightState {
@@ -60,7 +61,10 @@ test('hp 2 starts transform once', () => {
   assert.equal(r.state.bossHp, 2)
   assert.equal(r.state.phase, 'transform')
   assert.equal(r.state.checkpoint, 'foot')
-  assert.deepEqual(types(r.events).filter((t) => t === 'TransformStarted'), ['TransformStarted'])
+  assert.deepEqual(
+    types(r.events).filter((t) => t === 'TransformStarted'),
+    ['TransformStarted']
+  )
   assert.deepEqual(respawns(r.events), [{ type: 'Respawn', checkpoint: 'foot', at: CHECKPOINT_POS.foot }])
   // grounded on the floor during the transform: no damage, no second start
   const t = run(r.state, at(FLOOR, { clickedChestCore: true }), TRANSFORM_MS - 100)
@@ -75,7 +79,9 @@ test('hp 2 starts transform once', () => {
 })
 
 test('foot checkpoint is on the safe ring', () => {
-  assert.ok(Math.hypot(CHECKPOINT_POS.foot.x - FOOT_SAFE_POS.x, CHECKPOINT_POS.foot.z - FOOT_SAFE_POS.z) <= FOOT_SAFE_RADIUS_M)
+  assert.ok(
+    Math.hypot(CHECKPOINT_POS.foot.x - FOOT_SAFE_POS.x, CHECKPOINT_POS.foot.z - FOOT_SAFE_POS.z) <= FOOT_SAFE_RADIUS_M
+  )
 })
 
 test('floor damage only after transform', () => {
@@ -103,7 +109,10 @@ test('vent charges only while steam is off', () => {
   let r = run(p2({ ...god, steamOn: true, steamCycleMs: STEAM_OFF_MS }), plate, VENT_CHARGE_MS)
   assert.equal(r.state.vents[0].progress, 0)
   r = run(p2(god), plate, VENT_CHARGE_MS)
-  assert.deepEqual(r.events.filter((e) => e.type === 'VentBroken'), [{ type: 'VentBroken', index: 0 }])
+  assert.deepEqual(
+    r.events.filter((e) => e.type === 'VentBroken'),
+    [{ type: 'VentBroken', index: 0 }]
+  )
   assert.equal(r.state.bossHp, 1)
   assert.equal(r.state.vents[0].broken, true)
 })
@@ -140,7 +149,14 @@ test('steam hits player inside zone while on', () => {
 })
 
 test('broken vent stops its steam', () => {
-  const s = p2({ steamOn: true, steamCycleMs: STEAM_OFF_MS, vents: [{ progress: 1, broken: true }, { progress: 0, broken: false }] })
+  const s = p2({
+    steamOn: true,
+    steamCycleMs: STEAM_OFF_MS,
+    vents: [
+      { progress: 1, broken: true },
+      { progress: 0, broken: false }
+    ]
+  })
   const r = step(s, at(VENT_PLATE_POS[0]), 16)
   assert.ok(!types(r.events).includes('PlayerHit'))
 })
@@ -167,8 +183,8 @@ test('arm cycle', () => {
   assert.ok(types(r.events).includes('ArmSweep'))
   assert.equal(r.state.armState, 'sweep')
   // in the zone during the sweep -> hit
-  const shoulder = at(CHECKPOINT_POS.shoulder)
-  assert.ok(inBox(CHECKPOINT_POS.shoulder, ARM_ZONE))
+  const shoulder = at(DECK)
+  assert.ok(inBox(DECK, ARM_ZONE))
   const hit = step(r.state, shoulder, 16)
   assert.ok(types(hit.events).includes('PlayerHit'))
   // sweep lasts ARM_SWEEP_MS
@@ -181,8 +197,18 @@ test('arm cycle', () => {
 })
 
 test('respawn grants invulnerability during an active sweep', () => {
-  const s = p2({ checkpoint: 'shoulder', hearts: 1, armState: 'sweep', armCycleMs: 0, vents: [{ progress: 1, broken: true }, { progress: 0, broken: false }], bossHp: 1 })
-  const shoulder = at(CHECKPOINT_POS.shoulder)
+  const s = p2({
+    checkpoint: 'shoulder',
+    hearts: 1,
+    armState: 'sweep',
+    armCycleMs: 0,
+    vents: [
+      { progress: 1, broken: true },
+      { progress: 0, broken: false }
+    ],
+    bossHp: 1
+  })
+  const shoulder = at(DECK)
   let r = step(s, shoulder, 16)
   assert.ok(types(r.events).includes('PlayerDied'))
   assert.equal(r.state.invulnMs, INVULN_MS)
@@ -196,11 +222,17 @@ test('broken vents stay broken after death', () => {
     hearts: 1,
     bossHp: 1,
     checkpoint: 'shoulder',
-    vents: [{ progress: 1, broken: true }, { progress: 0.5, broken: false }]
+    vents: [
+      { progress: 1, broken: true },
+      { progress: 0.5, broken: false }
+    ]
   })
   const r = step(s, at(FLOOR), 16)
   assert.ok(types(r.events).includes('PlayerDied'))
-  assert.deepEqual(r.state.vents, [{ progress: 1, broken: true }, { progress: 0, broken: false }])
+  assert.deepEqual(r.state.vents, [
+    { progress: 1, broken: true },
+    { progress: 0, broken: false }
+  ])
   assert.equal(r.state.bossHp, 1)
 })
 
