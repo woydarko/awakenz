@@ -21,6 +21,10 @@ let flashUntilMs = 0
 let slamKey = ''
 let steamKey = ''
 let controlsDone = false
+let inArena = false
+let bannerText = ''
+let bannerUntilMs = 0
+let hitUntilMs = 0
 
 export function getState(): FightState {
   return state
@@ -34,6 +38,20 @@ export function getFlash(): string {
 // F-01 controls card, once per session.
 export function getControlsVisible(): boolean {
   return !controlsDone && nowMs < CONTROLS_CARD_MS
+}
+
+// One big call at a time (DESIGN_SYSTEM: never more than one banner); a newer one replaces it.
+export function getBanner(): string {
+  return nowMs < bannerUntilMs ? bannerText : ''
+}
+
+export function getInArena(): boolean {
+  return inArena
+}
+
+// True for 300 ms after the player loses a heart (hearts flash danger).
+export function getHitFlash(): boolean {
+  return nowMs < hitUntilMs
 }
 
 export function requestPlayAgain(): void {
@@ -65,7 +83,7 @@ function fightSystem(dt: number): void {
     {
       playerPos: { x: p.x, y: p.y, z: p.z },
       // shortcut: radius check instead of a TriggerArea; the arena is a disc, so this is exact enough.
-      inArena: Math.hypot(p.x - ARENA_CENTER.x, p.z - ARENA_CENTER.z) < ARENA_RADIUS_M + 0.5,
+      inArena: (inArena = Math.hypot(p.x - ARENA_CENTER.x, p.z - ARENA_CENTER.z) < ARENA_RADIUS_M + 0.5),
       holdingE: inputSystem.isPressed(InputAction.IA_PRIMARY),
       clickedChestCore: clicks.chest,
       clickedHeadCore: clicks.head,
@@ -77,6 +95,11 @@ function fightSystem(dt: number): void {
   state = r.state
   applyEvents(r.events)
   sync(prev, state)
+}
+
+function banner(text: string, ms = 2000): void {
+  bannerText = text
+  bannerUntilMs = nowMs + ms
 }
 
 function flash(text: string, ms = 1500): void {
@@ -106,7 +129,7 @@ function applyEvents(events: FightEvent[]): void {
         break
       case 'ShieldBroken':
         sfx('shield_break')
-        flash('SHIELD DOWN - strike the core!', 2000)
+        banner('SHIELD DOWN!')
         break
       case 'Shielded':
         flash('SHIELDED - charge all 3 pylons')
@@ -119,7 +142,10 @@ function applyEvents(events: FightEvent[]): void {
         paint(boss.vents[e.index], COLOR.dark)
         break
       case 'BossHit':
+        sfx('hit')
+        break
       case 'PlayerHit':
+        hitUntilMs = nowMs + 300
         sfx('hit')
         break
       case 'Respawn':
@@ -128,6 +154,7 @@ function applyEvents(events: FightEvent[]): void {
         break
       case 'TransformStarted':
         poseBoss(boss, 'standing', TRANSFORM_MS)
+        banner('CLIMB!', 3000)
         setPlatforms(boss, true)
         paint(arena.floor, COLOR.red, 0.6)
         show(arena.safeRing, true)
@@ -157,6 +184,7 @@ function applyEvents(events: FightEvent[]): void {
         break
       case 'FinalStarted':
         paint(boss.headCore, COLOR.red, 8)
+        banner('STRIKE THE CORE', 3000)
         break
       case 'CollapseStarted':
         collapseBoss(boss)

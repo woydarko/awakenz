@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { initialState, step } from '../src/logic/fight.ts'
 import { dist2d, inBox } from '../src/logic/hazards.ts'
-import { phaseLabel } from '../src/logic/hud.ts'
+import { objectiveText, phaseLabel } from '../src/logic/hud.ts'
 import {
   ARENA_CENTER,
   ARENA_RADIUS_M,
@@ -129,4 +129,24 @@ test('one fall to the floor costs one heart even if the teleport lags past invul
   r = run(r.state, floor, 100)
   assert.equal(hits(r.events), 1)
   assert.equal(r.state.hearts, 2)
+})
+
+test('HUD objective copy per state (plan Task 10)', () => {
+  const C = () => ({ charge: 1, charged: true })
+  const E = () => ({ charge: 0, charged: false })
+  const s = (over: Partial<FightState>) => ({ ...initialState(), ...over })
+  assert.equal(objectiveText(s({}), false), 'Enter the arena')
+  assert.equal(objectiveText(s({ phase: 'intro' }), true), '')
+  assert.equal(objectiveText(s({ phase: 'p1', pylons: [C(), C(), E()] }), true), 'Charge the pylons (2/3)')
+  assert.equal(objectiveText(s({ phase: 'p1', shieldDownMs: 100 }), true), 'SHIELD DOWN! Strike the core')
+  assert.equal(objectiveText(s({ phase: 'p1' }), false), 'Return to the arena')
+  assert.equal(objectiveText(s({ phase: 'transform' }), true), 'Climb!')
+  const broken = [
+    { progress: 1, broken: true },
+    { progress: 0, broken: false }
+  ]
+  assert.equal(objectiveText(s({ phase: 'p2', vents: broken }), true), 'Break the vents (1/2)')
+  assert.equal(objectiveText(s({ phase: 'p2' }), false), 'Return to the arena')
+  assert.equal(objectiveText(s({ phase: 'final' }), true), 'STRIKE THE CORE')
+  assert.equal(objectiveText(s({ phase: 'victory' }), true), '')
 })
