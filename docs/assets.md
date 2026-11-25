@@ -101,7 +101,7 @@ SFX generated with the ElevenLabs API by `assets/source/audio_eleven.py` (2026-1
 
 - Models (from `GET /v1/models` and the ElevenLabs docs, 2026-11-26): sound effects **`eleven_text_to_sound_v3`** (newest; `eleven_text_to_sound_v2` is deprecated); voice design **`eleven_ttv_v3`**; text to speech **`eleven_v4`** (newest TTS).
 - Account plan tier (`GET /v1/user/subscription`): **starter** (paid). The ElevenLabs pricing page lists "Commercial License" for Starter and above, not for Free. Output made on a paid plan may be used commercially under the ElevenLabs Terms of Service; the owner should keep the subscription record for the generation date.
-- Credits used for the SFX: 662 (36 takes at 3 per cue plus a 4th `sfx_charge` take; billed per second of requested duration).
+- Credits used: 662 for the SFX, 250 for the voice, 912 in all (account counter 4,444 → 5,356). SFX: 36 takes at 3 per cue plus a 4th `sfx_charge` take, billed per second of requested duration; voice: 3 design previews and 14 line takes.
 
 ### Files
 
@@ -125,5 +125,28 @@ SFX generated with the ElevenLabs API by `assets/source/audio_eleven.py` (2026-1
 SFX takes were picked by measurement and by looking at waveform + log spectrogram sheets of every take (envelope matching the cue: one clean onset for impacts, a mid-file swell for the sweep and rumble, final transients for the victory clang). `sfx_charge`: none of the 4 takes is a clean monotonic rise; take 1 (tonal hum that swells to about 1.2 s and eases off) was the closest, take 4 (a reworded prompt) came back near silent. Replace it if it does not read as charging in game.
 
 Checks (ffmpeg 9.0.1, 2026-11-26, on the encoded `.ogg`): EBU R128 integrated loudness and true peak (`ebur128=peak=true`): SFX -17.0 to -17.6 LUFS, true peak -1.3 to -5.3 dBTP; time to the first sample above -40 dBFS 2.1-9.0 ms on every SFX (limit 20 ms); every file under 40 KB. **Not done: listening with earshot (not installed on this machine), and no human has listened yet.** The owner should listen to every file once before submission.
+
+### Boss voice
+
+- Voice: **Awakenz Titan**, voice id `Uv2lpnpTdmFhV8DeZ04r`, an original voice made with ElevenLabs voice design (`eleven_ttv_v3`, round 1 of 1, preview 3 of 3); no cloning, no reference audio. Design prompt: 'An ancient colossal machine speaking: a very deep, slow, calm and resonant male-register voice with a slight metallic grain, measured and fatalistic, never shouting, studio quality.' Preview text: 'You woke me. It was always coming. You found the seam, so did the others. Everything climbs before it falls. So the count ends. Well done.'
+- Preview picked by measurement (no listening): lowest median pitch (about 61 Hz against 86 and 269 Hz) and darkest spectral centroid (about 960 Hz against 1,350-1,650 Hz).
+- Lines: `eleven_v4`, stability 0.5, similarity 0.75. Mastered by `audio_eleven.py master <take> <out> vo`: lead silence trimmed, trailing silence cut to 120 ms, +3 dB low shelf at 140 Hz, two short slapback echoes (11 and 23 ms, 0.18 / 0.10) for a metallic body, 45 Hz high-pass, -16 LUFS, limiter, Ogg Vorbis q2 mono. The `speed` setting did not shorten `rise` (all three takes about 4.45 s of speech); its pause between the two sentences was cut from 0.55 s to about 0.2 s (`ffmpeg -filter_complex "[0]atrim=0:1.36,asetpts=PTS-STARTPTS[a];[0]atrim=start=1.68,asetpts=PTS-STARTPTS[b];[a][b]acrossfade=d=0.02"` on take 1); the words are untouched. **`vo_rise.ogg` is 4.20 s, over the 4 s limit.**
+- Credits for the voice (design + 14 line takes): 250. All ElevenLabs audio together: 912 credits.
+
+| Path | Trigger and line | Source | Length | Loudness | True peak | Size | License |
+|---|---|---|---|---|---|---|---|
+| `assets/audio/vo_intro.ogg` | fight starts: "You woke me. It was always coming." | ElevenLabs `eleven_v4`, voice `Uv2lpnpTdmFhV8DeZ04r` (take 2 of 2, speed 1.15) | 3.86 s | -16.2 LUFS | -2.8 dBTP | 33 KB | ElevenLabs Starter, commercial use |
+| `assets/audio/vo_shield.ogg` | first shield break: "You found the seam. So did the others." | ElevenLabs `eleven_v4`, voice `Uv2lpnpTdmFhV8DeZ04r` (take 1) | 3.66 s | -16.2 LUFS | -2.9 dBTP | 31 KB | ElevenLabs Starter, commercial use |
+| `assets/audio/vo_hit_1.ogg` | boss hit: "Noted." | ElevenLabs `eleven_v4`, voice `Uv2lpnpTdmFhV8DeZ04r` (take 1) | 0.85 s | -16.3 LUFS | -2.6 dBTP | 10 KB | ElevenLabs Starter, commercial use |
+| `assets/audio/vo_hit_2.ogg` | boss hit: "It changes nothing." | ElevenLabs `eleven_v4`, voice `Uv2lpnpTdmFhV8DeZ04r` (take 1) | 1.87 s | -16.0 LUFS | -3.1 dBTP | 18 KB | ElevenLabs Starter, commercial use |
+| `assets/audio/vo_rise.ogg` | transform: "Then climb. Everything climbs before it falls." | ElevenLabs `eleven_v4`, voice `Uv2lpnpTdmFhV8DeZ04r` (take 1 of 3, mid pause shortened) | 4.20 s | -16.3 LUFS | -2.7 dBTP | 38 KB | ElevenLabs Starter, commercial use |
+| `assets/audio/vo_death_1.ogg` | player dies: "Down again." | ElevenLabs `eleven_v4`, voice `Uv2lpnpTdmFhV8DeZ04r` (take 1) | 1.50 s | -16.2 LUFS | -2.8 dBTP | 14 KB | ElevenLabs Starter, commercial use |
+| `assets/audio/vo_death_2.ogg` | player dies: "The floor keeps everyone." | ElevenLabs `eleven_v4`, voice `Uv2lpnpTdmFhV8DeZ04r` (take 1) | 2.29 s | -16.3 LUFS | -2.9 dBTP | 21 KB | ElevenLabs Starter, commercial use |
+| `assets/audio/vo_death_3.ogg` | player dies: "Rest. I can wait." | ElevenLabs `eleven_v4`, voice `Uv2lpnpTdmFhV8DeZ04r` (take 1) | 2.21 s | -16.4 LUFS | -2.6 dBTP | 22 KB | ElevenLabs Starter, commercial use |
+| `assets/audio/vo_shoulder.ogg` | player reaches the shoulder: "Closer. As if closer matters." | ElevenLabs `eleven_v4`, voice `Uv2lpnpTdmFhV8DeZ04r` (take 1) | 3.46 s | -16.2 LUFS | -2.7 dBTP | 32 KB | ElevenLabs Starter, commercial use |
+| `assets/audio/vo_final.ogg` | final blow phase: "Go on. I counted to this." | ElevenLabs `eleven_v4`, voice `Uv2lpnpTdmFhV8DeZ04r` (take 1) | 2.63 s | -16.2 LUFS | -2.6 dBTP | 24 KB | ElevenLabs Starter, commercial use |
+| `assets/audio/vo_defeat.ogg` | victory: "So the count ends. Well done." | ElevenLabs `eleven_v4`, voice `Uv2lpnpTdmFhV8DeZ04r` (take 1) | 3.12 s | -16.2 LUFS | -3.0 dBTP | 28 KB | ElevenLabs Starter, commercial use |
+
+VO checks (same ffmpeg method): -16.0 to -16.4 LUFS, true peak -2.4 to -3.1 dBTP, lead 3.7-8.3 ms (limit 30 ms), every file under 40 KB, spectrograms of raw vs processed looked at (word gaps kept). Words were not checked by speech recognition and **no one has listened yet**.
 
 Total `assets/`: about 1.3 MB.

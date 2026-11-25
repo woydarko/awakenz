@@ -7,9 +7,10 @@ Raw takes go to a scratch dir outside the repo; finals go to assets/audio/ (need
   python audio_eleven.py sfx <scratch> [cue ...]    # generate SFX takes (skips takes already on disk)
   python audio_eleven.py design <scratch> <round>   # voice design previews
   python audio_eleven.py save-voice <generated_voice_id> <description>
-  python audio_eleven.py vo <scratch> <voice_id> [id ...]
-  python audio_eleven.py master <in> <out> <sfx|vo> [trim_s]  # trim, fade, loudnorm, mono ogg
+  TAKE=n SPEED=x python audio_eleven.py vo <scratch> <voice_id> [id ...]
+  python audio_eleven.py master <in> <out> <sfx|vo> [trim_s]  # trim, fade, gain + limiter, mono ogg
   python audio_eleven.py check <file ...>           # LUFS, true peak, lead silence, length, size
+vo_rise.ogg: take 1 with the mid pause cut by hand (ffmpeg command in docs/assets.md, "Boss voice").
 """
 import base64
 import json
@@ -133,16 +134,16 @@ def vo(scratch: Path, voice: str, ids, take: int = 1, speed: float = 1.0):
         print('gen', out.name)
         body = {'text': LINES[lid], 'model_id': TTS_MODEL,
                 'voice_settings': {'stability': 0.5, 'similarity_boost': 0.75, 'speed': speed}}
-        out.write_bytes(call('POST', f'/v1/text-to-speech/{voice}?output_format=mp3_44100_192', body, raw=True))
+        out.write_bytes(call('POST', f'/v1/text-to-speech/{voice}?output_format=mp3_44100_128', body, raw=True))
 
 
 def ff(*args) -> str:
     return subprocess.run(['ffmpeg', '-hide_banner', '-nostats', *args], capture_output=True, text=True).stderr
 
 
-def lead_ms(path: Path, thresh_db=-40) -> float:
-    # time to first sample above thresh (dBFS)
-    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(path), '-ac', '1', '-ar', '44100', '-f', 's16le', '-'],
+def lead_ms(path: Path, thresh_db=-40, af='anull') -> float:
+    # time to first sample above thresh (dBFS); af='areverse' gives the trailing silence
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(path), '-af', af, '-ac', '1', '-ar', '44100', '-f', 's16le', '-'],
                          capture_output=True).stdout
     lim = 32768 * 10 ** (thresh_db / 20)
     for i in range(0, len(raw) // 2):
@@ -160,6 +161,8 @@ def master(src: Path, dst: Path, kind: str, trim: float = 0.0):
     lufs = -17 if kind == 'sfx' else -16
     start = max(0.0, lead_ms(src) / 1000 + trim - 0.003)
     dur = duration(src) - start
+    if kind == 'vo':  # drop trailing silence, keep 120 ms of room for the echo tail
+        dur -= max(0.0, lead_ms(src, af='areverse') / 1000 - 0.12)
     fade = min(0.25, dur * 0.2)
     chain = [f'atrim=start={start:.4f}', 'asetpts=PTS-STARTPTS', 'afade=t=in:d=0.003',
              f'afade=t=out:st={dur - fade:.3f}:d={fade:.3f}']
