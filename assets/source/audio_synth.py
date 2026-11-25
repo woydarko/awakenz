@@ -212,7 +212,8 @@ def music_boss(rng):
 def encode(name, x, stereo=False):
     os.makedirs(OUT, exist_ok=True)
     wav = os.path.join(SCRATCH, name + '.wav')
-    data = peak_norm(x, -4.0 if name.startswith('music') else -3.0)
+    # shield_break: bright transients overshoot ~3 dB after Vorbis, so it gets more headroom (<= -1 dBTP)
+    data = peak_norm(x, {'music_boss': -4.0, 'sfx_shield_break': -5.0}.get(name, -3.0))
     wavfile.write(wav, SR, (data * 32767).astype(np.int16))
     ogg = os.path.join(OUT, name + '.ogg')
     q = '4' if stereo else '3'
