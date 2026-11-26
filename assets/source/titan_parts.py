@@ -91,9 +91,78 @@ class TP(A.Part):
         c = (p0 + p1) / 2 + Vector(B.col[2][:3]) * off
         return self.boxw((w, (p1 - p0).length, t), c, mat, bevel, B)
 
+    def hull(self, pts, mat='boss_metal', bevel=0.0):
+        """Convex hull of world points (coplanar triangles merged, so a bevel only hits real edges)."""
+        before = set(self.bm.faces)
+        vs = [self.bm.verts.new(Vector(p) - self.o) for p in pts]
+        ret = bmesh.ops.convex_hull(self.bm, input=vs)
+        junk = [g for g in ret['geom_interior'] + ret['geom_unused'] if isinstance(g, bmesh.types.BMVert)]
+        if junk:
+            bmesh.ops.delete(self.bm, geom=junk, context='VERTS')
+        new = [f for f in self.bm.faces if f not in before]
+        bmesh.ops.dissolve_limit(self.bm, angle_limit=0.02, verts=list({v for f in new for v in f.verts}),
+                                 edges=list({e for f in new for e in f.edges}))
+        return self._finish(before, mat, bevel, 1)
+
+    def loft(self, stations, mat='boss_metal', bevel=0.0):
+        """Closed tube through cross-sections. stations: [(centre, across, normal, [(a, b), ...])], profile
+        points (a along across, b along normal), same count and order at every station."""
+        before = set(self.bm.faces)
+        rings = []
+        for c, ac, n, prof in stations:
+            c, ac, n = Vector(c), Vector(ac), Vector(n)
+            rings.append([self.bm.verts.new(c + ac * a + n * b - self.o) for a, b in prof])
+        k = len(rings[0])
+        for r0, r1 in zip(rings, rings[1:]):
+            for i in range(k):
+                self.bm.faces.new((r0[i], r0[(i + 1) % k], r1[(i + 1) % k], r1[i]))
+        self.bm.faces.new(rings[0])
+        self.bm.faces.new(list(reversed(rings[-1])))
+        return self._finish(before, mat, bevel, 1)
+
     def to_object(self, collection, name=None):
         bmesh.ops.transform(self.bm, matrix=CONV, verts=list(self.bm.verts))
         return super().to_object(collection, name)
+
+
+def prof8(wt, wm, hu, hd, ch=0.35):
+    """Chamfered octagon cross-section: flat top half-width wt at +hu, sides half-width wm, bottom at -hd."""
+    return [(-wt, hu), (wt, hu), (wm, hu - ch), (wm, -hd + ch), (wt * 0.8, -hd), (-wt * 0.8, -hd),
+            (-wm, -hd + ch), (-wm, hu - ch)]
+
+
+def line_frame(p0, p1):
+    """across (horizontal), normal (up-ish), along for a walk line p0 -> p1 (same as titan_rig.ramp_frame)."""
+    al = (Vector(p1) - Vector(p0)).normalized()
+    ac = Vector((0, 1, 0)).cross(al).normalized()
+    n = al.cross(ac)
+    if n.y < 0:
+        ac, n = -ac, -n
+    return ac, n, al
+
+
+def ramp_plate(P, s, mat, bevel=0.05, shrink=0.0, w=None, t=None, lift=0.0):
+    ac, n, al, c = (Vector(v) for v in R.ramp_frame(s))
+    L = (Vector(s['ramp'][1]) - Vector(s['ramp'][0])).length - shrink
+    t = s['t'] if t is None else t
+    c = c + n * (s['t'] / 2 - t / 2 + lift)
+    return P.boxw((s['w'] if w is None else w, t, L), c, mat, bevel, basis(ac, n, al))
+
+
+def walk_plates(P, part):
+    """Visible armour plates on every ramp surface of a part: plate, glowing low edge, side rails, grip bars."""
+    for i, s in enumerate(x for x in surfaces(part) if 'ramp' in x and x['name'] != 'fingers'):
+        ac, n, al, c = (Vector(v) for v in R.ramp_frame(s))
+        p0, p1 = Vector(s['ramp'][0]), Vector(s['ramp'][1])
+        L = (p1 - p0).length
+        B = basis(ac, n, al)
+        ramp_plate(P, s, 'boss_trim' if i % 2 else 'boss_trim_worn', 0.06, shrink=0.1)
+        P.boxw((s['w'] - 0.4, 0.06, 0.1), p0 + al * 0.12 + n * 0.01, 'seam_emissive', 0, B)
+        for side in (-1, 1):
+            P.boxw((0.14, 0.12, L - 0.3), (p0 + p1) / 2 + ac * side * (s['w'] / 2 - 0.1) + n * 0.04,
+                   'boss_metal_dark', 0.02, B)
+        for f in (0.45, 0.75):
+            P.boxw((s['w'] - 0.7, 0.05, 0.12), p0.lerp(p1, f) + n * 0.02, 'boss_metal_dark', 0, B)
 
 
 def surfaces(part):
@@ -111,8 +180,10 @@ def add_colliders(scn, part):
         return None
     C = TP('%s_collider' % part, part)
     for s in S:
-        c = s['c']
-        if 'octagon' in s:
+        c = s.get('c')
+        if 'ramp' in s:
+            ramp_plate(C, s, 'collider', 0.0)
+        elif 'octagon' in s:
             C.seg((c[0], c[1] - s['size'][1] / 2, c[2]), (c[0], c[1] + s['size'][1] / 2, c[2]), s['octagon'],
                   'collider', n=8, spin=22.5)
         else:
@@ -168,7 +239,7 @@ def build_torso(scn):
         P.seg((4.4 * s, 14.0, 1.4), (6.2 * s, 14.0, 1.4), 1.3, 'boss_metal_dark', n=12)  # shoulder sockets
         P.seg((5.9 * s, 14.0, 1.4), (6.3 * s, 14.0, 1.4), 1.5, 'boss_trim', n=12)
     # back carapace under the deck, spine ridge, hydraulic lines
-    P.boxw((9.6, 3.6, 5.8), (0, 15.0, -2.9), 'boss_metal', 0.25)
+    P.boxw((9.6, 3.6, 5.4), (0, 15.0, -3.1), 'boss_metal', 0.25)                 # stops behind the pad steps
     P.boxw((7.6, 3.0, 2.6), (0, 12.4, -3.2), 'boss_metal_dark', 0.2)
     for k in range(4):
         P.boxw((0.7, 0.9, 0.8), (0, 15.6 - k * 1.3, -5.9), 'boss_trim', 0.06)
@@ -177,12 +248,25 @@ def build_torso(scn):
     # walk surfaces: shoulder pad, its steps, back deck (+ the left pad, decorative)
     for s in surfaces('torso'):
         P.boxw(s['size'], s['c'], 'boss_trim', 0.04)
+        if s['name'].startswith('pad_step'):  # glowing riser edge (steps are climbed toward -Z)
+            c, sz = s['c'], s['size']
+            P.boxw((sz[0] - 0.2, 0.06, 0.06), (c[0], c[1] + sz[1] / 2 - 0.08, c[2] + sz[2] / 2 + 0.02),
+                   'seam_emissive')
     lp = R.PAD
     P.minmax((-lp['max'][0], lp['min'][1], lp['min'][2]), (-lp['min'][0], lp['max'][1], lp['max'][2]), 'boss_trim', 0.04)
-    for x0, x1 in ((-7.6, -3.6), (3.6, 7.6)):
-        P.minmax((x0, 14.7, -0.6), (x1, 15.15, 3.4), 'boss_metal', 0.1)        # pad shell
+    for sd in (-1, 1):  # pauldrons: thick shell, outer and front skirts in two layers, down over the shoulder hub
+        xo, xi = 7.6 * sd, 3.0 * sd
+        x0, x1 = min(xo, xi), max(xo, xi)
+        P.minmax((x0, 14.5, -0.6), (x1, 15.15, 3.4), 'boss_metal', 0.12)        # pad shell
         P.minmax((x0, 15.0, 3.4), (x1, 15.12, 3.48), 'warning_emissive')        # warning lip
-        P.studs([(x, 15.6, z) for x in (x0 + 0.45, x1 - 0.45) for z in (-0.15, 2.95)], h=0.04)
+        for k, (y0, y1) in enumerate(((13.7, 15.15), (12.6, 13.95))):
+            o = 0.12 * k
+            P.hull([(xo + sd * (0.05 + o + dx), y, z) for dx, y in ((0.0, y1), (0.3, y0), (-0.3, y1), (0.0, y0))
+                    for z in (-0.5 + 0.3 * k, 3.3 - 0.3 * k)], 'boss_metal' if k else 'boss_trim', 0.06)
+            P.hull([(x, y, 3.45 + o + dz) for x in (xo - sd * 0.4, xo - sd * (2.9 - 0.4 * k))
+                    for dz, y in ((0.0, y1), (0.3, y0), (-0.3, y1), (0.0, y0))], 'boss_trim' if k else 'boss_metal', 0.06)
+        P.minmax((x0 + 0.3, 14.0, -0.3), (x1 - 0.3, 14.6, 3.1), 'boss_metal_dark', 0.08)  # neck of the pad
+        P.studs([(xo - sd * 0.45, 15.6, z) for z in (-0.15, 2.95)], h=0.04)
     d = R.DECK
     for z in (-1.6, -2.9, -4.2):  # panel lines, flush with the deck top
         P.minmax((d['min'][0] + 0.3, d['max'][1] - 0.02, z - 0.04), (d['max'][0] - 0.3, d['max'][1] + 0.005, z + 0.04),
@@ -268,44 +352,119 @@ def arm_upper(scn, side):
     return [P.to_object(A.coll(scn))]
 
 
-def build_upperarm_r(scn):
-    return arm_upper(scn, 'r')
-
-
 def build_upperarm_l(scn):
     return arm_upper(scn, 'l')
 
 
+def _shell_st(at, ac, n, s, wt, wm, hu, hd, dy=0.0, ch=0.35):
+    """Cross-section station under the walk line: profile top flush with the plate bottoms (+dy)."""
+    return (Vector(at(s)) - n * (R.PLATE_T + hu - dy), ac, n, prof8(wt, wm, hu, hd, ch))
+
+
+def _hose(P, pts, r=0.13, mat='boss_metal_dark'):
+    for a, b in zip(pts, pts[1:]):
+        P.seg(a, b, r, mat, n=6)
+
+
+def build_upperarm_r(scn):
+    """Right upper arm: second ramp from the elbow cap up to the back edge of the shoulder pad."""
+    P = TP('boss_upperarm_r', 'upperarm_r')
+    at, L = R.upper_at, R.UPPER_LEN
+    ac, n, al = line_frame(at(0), at(1))
+    st = lambda s, *d, **k: _shell_st(at, ac, n, s, *d, **k)  # noqa: E731
+    P.loft([st(-1.0, 1.0, 1.35, 0.85, 1.5), st(1.6, 1.05, 1.6, 0.9, 1.95), st(L - 2.2, 1.05, 1.5, 0.9, 1.75),
+            st(L + 0.25, 1.0, 1.35, 0.85, 1.4)], 'boss_metal', 0.08)
+    for s in (0.8, L - 1.4):                                                         # armour bands
+        P.loft([st(s, 1.08, 1.68, 0.9, 2.05, dy=-0.02), st(s + 0.35, 1.08, 1.68, 0.9, 2.05, dy=-0.02)],
+               'boss_metal_dark', 0.04)
+    for side in (-1, 1):                                                             # layered side lames
+        for k in range(3):
+            s = 1.2 + k * 1.9
+            c = Vector(at(s)) - n * (R.PLATE_T + 1.1) + ac * side * (1.62 + 0.07 * (k % 2))
+            P.boxw((0.2, 1.5, 2.1), c, 'boss_trim', 0.05, basis(ac, n, al))
+    S = Vector(R.J['shoulder_r'])
+    P.ball(S, 1.4, 'boss_metal_dark', u=12, v=8)
+    under = lambda s, o=0.0: Vector(at(s)) - n * (R.PLATE_T + 0.9 + 1.9 + 0.25) + ac * o  # noqa: E731
+    a, b = Vector((-4.5, 11.2, -1.8)), under(L * 0.45, 0.4)                          # shoulder piston
+    P.seg(a, a.lerp(b, 0.55), 0.32, 'boss_metal_dark', n=10, bevel=0.03)
+    P.seg(a.lerp(b, 0.5), b, 0.16, 'boss_trim_worn', n=8)
+    P.ball(a, 0.42, 'boss_trim')
+    P.ball(b, 0.36, 'boss_trim')
+    for side in (-1, 1):                                                             # hoses along the sides
+        _hose(P, [Vector(at(s)) - n * (R.PLATE_T + 0.55 + 0.25 * math.sin(math.pi * s / L)) +
+                  ac * side * 1.78 for s in [L * k / 6 for k in range(7)]])
+    walk_plates(P, 'upperarm_r')
+    return [P.to_object(A.coll(scn))]
+
+
 def build_forearm_r(scn):
+    """Right forearm: planted hand and the main ramp from the fingertips up to the elbow cap."""
     P = TP('boss_forearm_r', 'forearm_r')
-    W, E = Vector(R.J['wrist_r']), Vector(R.J['elbow_r'])
-    P.seg(W, E, 1.75, 'boss_metal', n=8, r2=1.4, spin=22.5)                      # gauntlet column
-    for y in (3.2, 7.6, 12.2):
-        P.seg((W.x, y, W.z), (W.x, y + 0.25, W.z), R.column_radius(y) + 0.08, 'boss_metal_dark', n=8, spin=22.5)
-    P.seg((W.x, 0.9, W.z), (W.x, 2.3, W.z), 1.95, 'boss_metal_dark', n=8, spin=22.5)  # wrist ring
-    P.ball(E, 1.3)
-    cx, cz = R.COL
-    P.seg((cx, R.CAP_TOP - 0.3, cz), (cx, R.CAP_TOP, cz), R.CAP_R, 'boss_trim', n=8, spin=22.5)  # elbow cap
+    at, L, WS = R.fore_at, R.FORE_LEN, R.WRIST_S
+    ac, n, al = line_frame(at(0), at(1))
+    B = basis(ac, n, al)
+    st = lambda s, *d, **k: _shell_st(at, ac, n, s, *d, **k)  # noqa: E731
+    P.loft([st(WS - 0.3, 1.2, 1.4, 0.85, 1.25), st(WS + 5.0, 1.3, 1.75, 0.95, 1.7),
+            st(L - 3.0, 1.3, 1.8, 1.0, 1.9), st(L + 0.8, 1.25, 1.55, 0.95, 1.6)], 'boss_metal', 0.08)
+    # wrist cuff overlapping hand and gauntlet (no gap at the wrist), glowing seam ring
+    P.loft([st(WS - 0.8, 1.5, 1.7, 0.85, 1.45, dy=0.05), st(WS + 0.5, 1.5, 1.75, 0.85, 1.55, dy=0.05)],
+           'boss_metal_dark', 0.06)
+    P.loft([st(WS + 0.55, 1.42, 1.78, 0.8, 1.6), st(WS + 0.65, 1.42, 1.78, 0.8, 1.6)], 'seam_emissive')
+    for s in (WS + 4.0, WS + 8.5, L - 2.0):                                          # armour bands
+        P.loft([st(s, 1.35, 1.92, 0.97, 1.98, dy=-0.02), st(s + 0.4, 1.35, 1.92, 0.97, 1.98, dy=-0.02)],
+               'boss_metal_dark', 0.04)
+    for side in (-1, 1):                                                             # layered side lames
+        for k in range(7):
+            s = WS + 1.2 + k * 2.1
+            c = Vector(at(s)) - n * (R.PLATE_T + 1.15) + ac * side * (1.86 + 0.07 * (k % 2))
+            P.boxw((0.22, 1.6, 2.3), c, 'boss_trim', 0.05, B)
+    under = lambda s, o=0.0: Vector(at(s)) - n * (R.PLATE_T + 1.0 + 1.9 + 0.3) + ac * o  # noqa: E731
+    for side in (-1, 1):                                                             # twin pistons underneath
+        a, b = under(WS + 1.8, 0.8 * side), under(L - 1.5, 0.8 * side)
+        P.seg(a, a.lerp(b, 0.55), 0.32, 'boss_metal_dark', n=10, bevel=0.03)
+        P.seg(a.lerp(b, 0.5), b, 0.16, 'boss_trim_worn', n=8)
+        for p in (a, b):
+            P.boxw((0.9, 0.7, 0.7), p + n * 0.35, 'boss_trim', 0.05, B)
+        _hose(P, [Vector(at(s)) - n * (R.PLATE_T + 0.5 + 0.3 * math.sin(math.pi * (s - WS) / (L - WS))) +
+                  ac * side * 1.98 for s in [WS + (L - WS) * k / 8 for k in range(9)]])
+    # planted hand: palm on the floor, back sloping up into the wrist (hand plate on top)
+    pts = []
+    for s in (R.FINGERS_L - 0.15, WS - 0.2):
+        for side in (-1, 1):
+            g = Vector(at(s))
+            for y in (0.02, 0.3):
+                pts.append(Vector((g.x, y, g.z)) + ac * side * (R.W_HAND / 2 - 0.05 - (0.12 if y < 0.1 else 0)))
+            pts.append(g - n * R.PLATE_T + ac * side * (R.W_HAND / 2 - 0.1))
+    P.hull(pts, 'boss_metal', 0.1)
+    # four fingers in two segments each, tops = the walk line (collider = one 'fingers' ramp box)
+    for k in range(4):
+        o = ac * (-1.2 + k * 0.8)
+        for s0, s1 in ((0.0, 0.98), (1.04, R.FINGERS_L + 0.1)):
+            q = []
+            for s in (s0, s1):
+                g = Vector(at(s)) + o
+                for side in (-1, 1):
+                    q += [Vector((g.x, 0.0, g.z)) + ac * side * 0.39, g + ac * side * 0.39]
+            P.hull(q, 'boss_metal', 0.05)
+        kc = Vector(at(1.01)) + o - n * 0.3
+        P.seg(kc - ac * 0.36, kc + ac * 0.36, 0.27, 'boss_metal_dark', n=8)
+        P.boxw((0.5, 0.06, 0.5), Vector(at(0.5)) + o - n * 0.02, 'boss_trim_worn', 0, B)
+    t0, t1 = Vector(at(2.5)), Vector(at(3.9))                                        # thumb (-across side)
+    side = -ac * (R.W_HAND / 2)
+    P.hull([Vector((p.x, y, p.z)) + side + ac * d for p in (t0, t1) for y in (0.0, 1.0) for d in (0.1, -0.9)],
+           'boss_metal', 0.08)
+    # elbow: ball, hinge hub across the arm, pedestal and the octagon cap landing
+    E = Vector(R.J['elbow_r'])
+    P.ball(E, 1.5, 'boss_metal_dark', u=12, v=8)
+    P.seg(E - ac * 2.0, E + ac * 2.0, 1.25, 'boss_metal', n=12, bevel=0.05)
+    for sd in (-1, 1):
+        P.seg(E + ac * sd * 1.9, E + ac * sd * 2.2, 1.45, 'boss_trim', n=12, bevel=0.04)
+        P.seg(E + ac * sd * 2.2, E + ac * sd * 2.3, 0.5, 'boss_trim_worn', n=8)
+    cx, cz = R.ELBOW_PLAN
+    P.seg((cx, E.y, cz), (cx, R.CAP_TOP - R.CAP_T, cz), 1.1, 'boss_metal_dark', n=8, spin=22.5)
+    P.seg((cx, R.CAP_TOP - R.CAP_T, cz), (cx, R.CAP_TOP, cz), R.CAP_R, 'boss_trim', n=8, spin=22.5)
     P.seg((cx, R.CAP_TOP - 0.12, cz), (cx, R.CAP_TOP - 0.05, cz), R.CAP_R + 0.03, 'seam_emissive', n=8, spin=22.5)
-    for s in surfaces('forearm_r'):
-        if s['name'] == 'hand':
-            P.boxw(s['size'], s['c'], 'boss_metal', 0.12)
-            for k in range(4):  # knuckle plates
-                P.boxw((0.72, 0.16, 0.5), (-6.75 + k * 0.78, R.HAND_TOP - 0.05, 9.6), 'boss_trim', 0.04)
-            P.boxw((1.0, 0.6, 2.6), (-3.5, 0.3, 7.6), 'boss_metal', 0.08)       # thumb
-        elif s['name'] == 'fingers':
-            for k in range(4):
-                P.boxw((0.66, R.FINGER_TOP, 1.85), (-6.75 + k * 0.78, R.FINGER_TOP / 2, 10.85), 'boss_metal', 0.06)
-                P.boxw((0.7, 0.1, 0.3), (-6.75 + k * 0.78, R.FINGER_TOP - 0.04, 11.0), 'boss_trim_worn')
-        elif s['name'].startswith('plate'):
-            B = surf_basis(s)
-            cc = Vector(s['c'])
-            ux, uz = Vector(s['ux']), Vector(s['uz'])
-            topv = Vector((0, s['size'][1] / 2, 0))
-            P.boxw(s['size'], cc, 'boss_trim', 0.05, B)
-            P.boxw((s['size'][0] - 0.3, 0.07, 0.07), cc + uz * (-s['size'][2] / 2) + topv * 0.4, 'seam_emissive', 0, B)
-            P.boxw((0.6, 0.8, 0.9), cc + ux * (-0.3) + Vector((0, -0.55, 0)), 'boss_metal_dark', 0.04, B)  # bracket
-            P.studs([cc + topv + ux * 0.65 + uz * dz for dz in (-0.45, 0.45)], h=0.04)
+    walk_plates(P, 'forearm_r')
     return [P.to_object(A.coll(scn))]
 
 
@@ -407,7 +566,7 @@ def view(pose='kneel', sweep_deg=None):
 
 def checks():
     """On awk_titan_view in the kneel pose: headroom above each route point (ray straight up to the first
-    visible mesh), ground footprint below y 3 outside 11 m (planted hand exempt), visible triangle total."""
+    visible mesh), ground footprint below y 3 outside 11 m (right forearm exempt), visible triangle total."""
     from mathutils.bvhtree import BVHTree
     scn = bpy.context.scene
     vis = [o for o in A.coll(scn).objects if '_collider' not in o.name]
@@ -432,8 +591,8 @@ def checks():
         for v in o.data.vertices:
             wv = o.matrix_world @ v.co
             d = (-wv.x, wv.z, -wv.y)
-            hand = 'forearm_r' in o.name and -7.6 <= d[0] <= -3.4 and d[2] >= 4
-            if d[1] < 3 and math.hypot(d[0], d[2]) > 11 and not hand:
+            planted = 'forearm_r' in o.name  # the climb ramp: planted hand and forearm reach out by design
+            if d[1] < 3 and math.hypot(d[0], d[2]) > 11 and not planted:
                 far.append([round(c, 2) for c in d])
     return {'headroom_m': head, 'min_headroom': min(head), 'footprint_violations': far[:10], 'n_far': len(far),
             'tris': sum(A.tris(o) for o in vis)}
