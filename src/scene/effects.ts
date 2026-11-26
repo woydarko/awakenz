@@ -1,7 +1,7 @@
 import { Entity, Transform } from '@dcl/sdk/ecs'
 import { Quaternion, Vector3 } from '@dcl/sdk/math'
 import type { Vec3 } from '../logic/types.ts'
-import { ARENA_CENTER, SLAM_RADIUS_M, STEAM_ZONES } from '../logic/constants.ts'
+import { ARENA_CENTER, ARM_JET_ZONES, SLAM_RADIUS_M, SLAP_POS, SLAP_RADIUS_M, STEAM_ZONES } from '../logic/constants.ts'
 import { COLOR, part, show } from './arena.ts'
 
 const RING_SEGMENTS = 36
@@ -10,6 +10,9 @@ export interface EffectRefs {
   ring: Entity[]
   slam: Entity
   steam: Entity[]
+  jets: Entity[] // forearm steam jets
+  jetWarn: Entity[] // red glow at each jet base during its telegraph
+  slap: Entity // red circle on the ramp while the slap is telegraphed
 }
 
 export function buildEffects(): EffectRefs {
@@ -35,7 +38,26 @@ export function buildEffects(): EffectRefs {
     show(e, false)
     return e
   })
-  return { ring, slam, steam }
+  const box = (z: { min: Vec3; max: Vec3 }, hex: string, alpha: number, emissive = 0, thin = false) => {
+    const e = part(
+      Vector3.create((z.min.x + z.max.x) / 2, thin ? z.min.y + 0.05 : (z.min.y + z.max.y) / 2, (z.min.z + z.max.z) / 2),
+      Vector3.create(z.max.x - z.min.x, thin ? 0.08 : z.max.y - z.min.y, z.max.z - z.min.z),
+      hex,
+      { alpha, emissive }
+    )
+    show(e, false)
+    return e
+  }
+  const jets = ARM_JET_ZONES.map((z) => box(z, COLOR.white, 0.35))
+  const jetWarn = ARM_JET_ZONES.map((z) => box(z, COLOR.red, 0.7, 2, true))
+  const sd = SLAP_RADIUS_M * 2
+  const slap = part(Vector3.create(SLAP_POS.x, SLAP_POS.y + 0.1, SLAP_POS.z), Vector3.create(sd, 0.04, sd), COLOR.red, {
+    shape: 'cylinder',
+    emissive: 1,
+    alpha: 0.6
+  })
+  show(slap, false)
+  return { ring, slam, steam, jets, jetWarn, slap }
 }
 
 // Shockwave as a circle of segments; the hit band is its edge, so a filled disc would mislead.
@@ -63,4 +85,13 @@ export function setSlam(fx: EffectRefs, at: Vec3 | null): void {
 
 export function setSteam(fx: EffectRefs, on: boolean[]): void {
   fx.steam.forEach((e, i) => show(e, on[i]))
+}
+
+export function setJet(fx: EffectRefs, i: number, state: 'warn' | 'on' | 'off'): void {
+  show(fx.jetWarn[i], state === 'warn')
+  show(fx.jets[i], state === 'on')
+}
+
+export function setSlapMark(fx: EffectRefs, on: boolean): void {
+  show(fx.slap, on)
 }

@@ -124,6 +124,29 @@ export function armRest(b: BossRefs, sides: Side[], ms: number): void {
   for (const s of sides) armTo(b, s, Quaternion.Identity(), ms, EasingFunction.EF_EASESINE)
 }
 
+// --- Phase 2: the left hand slaps the forearm ramp (review item 4). The arm turns about its shoulder so its
+// rest direction (shoulder -> elbow) points first up toward the target, then at it.
+export function armSlapKneel(b: BossRefs, target: Vec3, stage: 'raise' | 'hit', ms: number): void {
+  const upper = b.byName.upperarm_l
+  const fore = b.byName.forearm_l
+  const pivot = upper.kneel.pos
+  const rest = Vector3.subtract(fore.kneel.pos, pivot)
+  const dir = Vector3.subtract(Vector3.create(target.x, target.y, target.z), pivot)
+  const to = stage === 'hit' ? dir : Vector3.create(dir.x * 0.5, Math.abs(dir.y) + 8, dir.z * 0.5)
+  const r = Quaternion.fromToRotation(rest, to)
+  for (const p of [upper, fore]) {
+    const f = follow(p.kneel, upper.kneel, pivot, r)
+    const t = Transform.get(p.e)
+    Tween.setMoveRotateScale(p.e, {
+      position: { start: t.position, end: f.pos },
+      rotation: { start: t.rotation, end: f.rot },
+      scale: { start: t.scale, end: p.kneel.scale },
+      duration: ms,
+      easingFunction: stage === 'hit' ? EasingFunction.EF_EASEINQUAD : EasingFunction.EF_EASEOUTQUAD
+    })
+  }
+}
+
 // --- A4: collapse. Every part topples forward/sideways with its own spin and lands near the floor.
 export function fallApart(b: BossRefs): void {
   b.parts.forEach((p, i) => {

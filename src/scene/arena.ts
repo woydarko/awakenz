@@ -2,6 +2,7 @@ import {
   engine,
   Entity,
   GltfContainer,
+  SkyboxTime,
   Material,
   MaterialTransparencyMode,
   MeshCollider,
@@ -96,6 +97,8 @@ export interface ArenaRefs {
 }
 
 export function buildArena(): ArenaRefs {
+  // Fixed late-afternoon sky (15:30): the dark titan reads badly at night (review item 5).
+  SkyboxTime.createOrReplace(engine.RootEntity, { fixedTime: 15.5 * 3600 })
   const c = ARENA_CENTER
   const floor = part(
     Vector3.create(c.x, -0.04, c.z),

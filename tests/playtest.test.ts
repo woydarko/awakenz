@@ -75,9 +75,15 @@ test('(3) steam is telegraphed before it turns on', () => {
   let r = run(p2(), pos, STEAM_OFF_MS - STEAM_TELEGRAPH_MS - 100)
   assert.ok(!types(r.events).includes('SteamTelegraph'))
   r = run(r.state, pos, 100)
-  assert.deepEqual(types(r.events), ['SteamTelegraph'])
+  assert.deepEqual(
+    types(r.events).filter((t) => t.startsWith('Steam')),
+    ['SteamTelegraph']
+  )
   r = run(r.state, pos, STEAM_TELEGRAPH_MS)
-  assert.deepEqual(types(r.events), ['SteamOn'])
+  assert.deepEqual(
+    types(r.events).filter((t) => t.startsWith('Steam')),
+    ['SteamOn']
+  )
   // Next cycle telegraphs again, once.
   r = run(r.state, pos, STEAM_ON_MS + STEAM_OFF_MS)
   assert.equal(types(r.events).filter((t) => t === 'SteamTelegraph').length, 1)

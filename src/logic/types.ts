@@ -38,6 +38,8 @@ export interface FightState {
   steamOn: boolean
   fallPending: boolean // fell on the floor; waiting for the respawn teleport to land
   steamHit: boolean // this burst already cost a heart
+  jetCycleMs: number
+  jetHit: boolean[] // per forearm jet: this burst already cost a heart
   steamCycleMs: number
   armCycleMs: number
   armState: 'idle' | 'telegraph' | 'sweep'
@@ -69,6 +71,11 @@ export type FightEvent =
   | { type: 'TransformEnded' }
   | { type: 'VentBroken'; index: number }
   | { type: 'SteamTelegraph' }
+  | { type: 'JetTelegraph'; index: number }
+  | { type: 'JetOn'; index: number }
+  | { type: 'JetOff'; index: number }
+  | { type: 'SlapTelegraph'; at: Vec3 }
+  | { type: 'Slap'; at: Vec3 }
   | { type: 'SteamOn' }
   | { type: 'SteamOff' }
   | { type: 'ArmTelegraph' }

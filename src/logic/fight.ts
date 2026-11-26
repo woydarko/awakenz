@@ -6,6 +6,16 @@ import {
   ARM_SWEEP_MS,
   ARM_TELEGRAPH_MS,
   ARM_ZONE,
+  ARM_JET_ZONES,
+  JET_OFFSET_MS,
+  JET_ON_MS,
+  JET_PERIOD_MS,
+  JET_TELEGRAPH_MS,
+  SLAP_AT_MS,
+  SLAP_IMPACT_MS,
+  SLAP_POS,
+  SLAP_RADIUS_M,
+  SLAP_TELEGRAPH_MS,
   FOOT_SAFE_POS,
   FOOT_SAFE_RADIUS_M,
   STEAM_OFF_MS,
@@ -71,6 +81,8 @@ export function initialState(): FightState {
     steamOn: false,
     fallPending: false,
     steamHit: false,
+    jetCycleMs: 0,
+    jetHit: [false, false],
     steamCycleMs: 0,
     armCycleMs: 0,
     armState: 'idle'
@@ -262,12 +274,44 @@ function stepCycles(s: FightState, dt: number, events: FightEvent[]): void {
   }
 }
 
+// Forearm jets and the left-hand slap (phase 2 only). Visual timing lives in the scene; this decides hits.
+function stepArmHazards(s: FightState, pos: Vec3, dt: number, armBefore: number, events: FightEvent[]): void {
+  const prevCycle = s.jetCycleMs
+  s.jetCycleMs += dt
+  JET_OFFSET_MS.forEach((off, i) => {
+    // Jet i starts its first period `off` ms into phase 2; within a period it is on during the last JET_ON_MS.
+    if (s.jetCycleMs < off) return
+    const ph = (t: number) => Math.max(0, t - off) % JET_PERIOD_MS
+    const onAt = JET_PERIOD_MS - JET_ON_MS
+    const a = ph(prevCycle)
+    const b = ph(s.jetCycleMs)
+    const crossed = (x: number) => (a < x && b >= x) || (b < a && (a < x || b >= x))
+    if (crossed(onAt - JET_TELEGRAPH_MS)) events.push({ type: 'JetTelegraph', index: i })
+    if (crossed(onAt)) {
+      s.jetHit[i] = false
+      events.push({ type: 'JetOn', index: i })
+    }
+    if (b < a) events.push({ type: 'JetOff', index: i })
+    if (b >= onAt && !s.jetHit[i] && inBox(pos, ARM_JET_ZONES[i])) {
+      s.jetHit[i] = true
+      applyHit(s, events)
+    }
+  })
+  const now = s.armCycleMs
+  const crossedArm = (x: number) => armBefore < x && now >= x
+  if (crossedArm(SLAP_AT_MS - SLAP_TELEGRAPH_MS)) events.push({ type: 'SlapTelegraph', at: SLAP_POS })
+  if (crossedArm(SLAP_AT_MS)) events.push({ type: 'Slap', at: SLAP_POS })
+  const impact = now >= SLAP_AT_MS && now < SLAP_AT_MS + SLAP_IMPACT_MS
+  if (impact && dist2d(pos, SLAP_POS) <= SLAP_RADIUS_M && Math.abs(pos.y - SLAP_POS.y) < 3) applyHit(s, events)
+}
+
 function onFloor(p: Vec3): boolean {
   return isGrounded(p) && dist2d(p, ARENA_CENTER) < ARENA_RADIUS_M && dist2d(p, FOOT_SAFE_POS) > FOOT_SAFE_RADIUS_M
 }
 
 function stepP2(s: FightState, input: FrameInput, dt: number, events: FightEvent[]): void {
   const pos = input.playerPos
+  const armBefore = s.armCycleMs
   stepCycles(s, dt, events)
   if (onFloor(pos)) {
     // Falling off always puts the player back on the checkpoint, even with hearts left. One fall costs one heart:
@@ -281,6 +325,7 @@ function stepP2(s: FightState, input: FrameInput, dt: number, events: FightEvent
     return
   }
   s.fallPending = false
+  stepArmHazards(s, pos, dt, armBefore, events)
   if (s.checkpoint !== 'shoulder' && inBox(pos, SHOULDER_ZONE)) {
     s.checkpoint = 'shoulder'
     events.push({ type: 'CheckpointReached', checkpoint: 'shoulder' })
@@ -319,7 +364,8 @@ function copyState(p: FightState): FightState {
     pylons: p.pylons.map((y) => ({ ...y })),
     ring: p.ring && { ...p.ring },
     slam: p.slam && { at: { ...p.slam.at }, remainingMs: p.slam.remainingMs },
-    vents: p.vents.map((v) => ({ ...v }))
+    vents: p.vents.map((v) => ({ ...v })),
+    jetHit: [...p.jetHit]
   }
 }
 
@@ -357,6 +403,8 @@ export function step(prev: FightState, input: FrameInput, dtMs: number): StepRes
       s.steamCycleMs = 0
       s.armCycleMs = 0
       s.armState = 'idle'
+      s.jetCycleMs = 0
+      s.jetHit = [false, false]
       events.push({ type: 'TransformEnded' })
     }
   } else if (s.phase === 'final') {

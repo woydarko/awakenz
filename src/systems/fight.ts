@@ -11,6 +11,7 @@ import {
   CONTROLS_CARD_MS,
   RING_TELEGRAPH_MS,
   SLAM_DELAY_MS,
+  SLAP_TELEGRAPH_MS,
   TRANSFORM_MS
 } from '../logic/constants.ts'
 import { ArenaRefs, buildArena, COLOR, paint, show } from '../scene/arena.ts'
@@ -23,9 +24,10 @@ import {
   fallApart,
   flinch,
   resetBossAnim,
+  armSlapKneel,
   ATTACK_ARM
 } from '../scene/bossAnim.ts'
-import { buildEffects, EffectRefs, setRing, setSlam, setSteam } from '../scene/effects.ts'
+import { buildEffects, EffectRefs, setJet, setRing, setSlam, setSlapMark, setSteam } from '../scene/effects.ts'
 import { music, sfx, voice } from '../scene/audio.ts'
 import { LINES, type LineId } from '../logic/lines.ts'
 
@@ -233,6 +235,32 @@ function applyEvents(events: FightEvent[]): void {
         sfx('transform')
         say('rise')
         break
+      case 'JetTelegraph':
+        setJet(fx, e.index, 'warn')
+        sfx('steam_warn')
+        break
+      case 'JetOn':
+        setJet(fx, e.index, 'on')
+        sfx('steam')
+        break
+      case 'JetOff':
+        setJet(fx, e.index, 'off')
+        break
+      case 'SlapTelegraph':
+        // Hand rises over the ramp, red circle marks the spot, then it comes down at the Slap event.
+        setSlapMark(fx, true)
+        sfx('rumble')
+        armSlapKneel(boss, e.at, 'raise', SLAP_TELEGRAPH_MS - SLAM_LEAD_MS)
+        later(
+          SLAP_TELEGRAPH_MS - SLAM_LEAD_MS,
+          () => state.phase === 'p2' && armSlapKneel(boss, e.at, 'hit', SLAM_LEAD_MS)
+        )
+        break
+      case 'Slap':
+        setSlapMark(fx, false)
+        sfx('arm_sweep')
+        later(600, () => state.phase === 'p2' && sweepArm(boss, 'rest', 700))
+        break
       case 'SteamTelegraph':
         sfx('steam_warn')
         // Vents flash white just before the burst.
@@ -258,6 +286,8 @@ function applyEvents(events: FightEvent[]): void {
         sweepArm(boss, 'sweep', ARM_SWEEP_MS)
         break
       case 'FinalStarted':
+        setSlapMark(fx, false)
+        ;[0, 1].forEach((i) => setJet(fx, i, 'off'))
         paint(boss.headCore, COLOR.red, 8)
         banner('HEAD CORE EXPOSED', 3000)
         say('final')
@@ -305,6 +335,8 @@ function sync(prev: FightState, s: FightState): void {
 }
 
 function resetVisuals(): void {
+  setSlapMark(fx, false)
+  ;[0, 1].forEach((i) => setJet(fx, i, 'off'))
   poseBoss(boss, 'seated', 0)
   paint(arena.floor, COLOR.floor)
   show(arena.safeRing, false)

@@ -130,11 +130,17 @@ test('steam cycle 2 s on, 3 s off', () => {
   let r = run(p2(), pos, STEAM_OFF_MS - 100)
   assert.equal(r.state.steamOn, false)
   r = run(r.state, pos, 100)
-  assert.deepEqual(types(r.events), ['SteamOn'])
+  assert.deepEqual(
+    types(r.events).filter((t) => t.startsWith('Steam')),
+    ['SteamOn']
+  )
   r = run(r.state, pos, STEAM_ON_MS - 100)
   assert.equal(r.state.steamOn, true)
   r = run(r.state, pos, 100)
-  assert.deepEqual(types(r.events), ['SteamOff'])
+  assert.deepEqual(
+    types(r.events).filter((t) => t.startsWith('Steam')),
+    ['SteamOff']
+  )
   r = run(r.state, pos, STEAM_OFF_MS)
   assert.ok(types(r.events).includes('SteamOn'))
 })

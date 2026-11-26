@@ -83,6 +83,23 @@ export const SHOULDER_ZONE: { min: Vec3; max: Vec3 } = {
   min: { x: 19.2, y: 15, z: 21.6 },
   max: { x: 31.8, y: 21, z: 30.6 }
 }
+// Forearm ramp hazards (review 2026-11-26 item 4). The ramp runs from the hand (16.3, 2.1, 35.6) up to the elbow
+// (31.7, 10.7, 34.2); jets sit at 30% and 85% of it, the slap spot at 58%.
+// Steam jets: each is on for JET_ON_MS out of every JET_PERIOD_MS (offsets differ), hissing JET_TELEGRAPH_MS first.
+export const ARM_JET_ZONES: { min: Vec3; max: Vec3 }[] = [
+  { min: { x: 19.9, y: 3.7, z: 33.4 }, max: { x: 21.9, y: 8.2, z: 36.9 } },
+  { min: { x: 28.4, y: 8.4, z: 32.6 }, max: { x: 30.4, y: 12.9, z: 36.2 } }
+]
+export const JET_PERIOD_MS = 3000
+export const JET_ON_MS = 1200
+export const JET_TELEGRAPH_MS = 500
+export const JET_OFFSET_MS = [0, 1500]
+// Left-hand slap on the ramp, once per arm cycle (well before the deck sweep at the end of the cycle).
+export const SLAP_POS: Vec3 = { x: 25.2, y: 7.1, z: 34.77 }
+export const SLAP_RADIUS_M = 2.2
+export const SLAP_AT_MS = 3200
+export const SLAP_TELEGRAPH_MS = 1200
+export const SLAP_IMPACT_MS = 300
 export const ARM_PERIOD_MS = 8000
 export const ARM_TELEGRAPH_MS = 1500
 export const ARM_SWEEP_MS = 1200
