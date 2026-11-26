@@ -2,7 +2,7 @@
 
 AUGUR, the Engine That Waits, is a sleeping machine titan that wakes up mid-fight: break its shield from the ground, then climb its body to destroy it. One boss fight, under 5 minutes, built for the Decentraland Game Over 2026 jam (SDK7, Worlds).
 
-World: `TBD.dcl.eth` (RGL World name pending)
+World: **rgl14.dcl.eth**. Open `decentraland://?realm=rgl14.dcl.eth` with the Decentraland Explorer installed, or type `/goto rgl14.dcl.eth` in the in-world chat.
 
 ## How to play
 
