@@ -16,19 +16,23 @@ export const ARENA_RADIUS_M = 18
 // F-01 controls card: shown from load until the player enters the arena or this time passes, once per session.
 export const CONTROLS_CARD_MS = 15000
 export const SPAWN_POS: Vec3 = { x: 24, y: 1, z: 4 }
-// Matches the boss colliders in src/scene/boss.ts (standing: torso top y 13, x 20.5..27.5, z 22..26).
+// Kneeling titan (assets/models/boss_rig.json anchors): boss origin BOSS_ORIGIN, turned 180 degrees, so a
+// boss-local point (x, y, z) sits at world (24 - x, y, 25 - z) and boss-local boxes swap min/max on x and z.
+export const BOSS_ORIGIN: Vec3 = { x: 24, y: 0, z: 25 }
 // Arena checkpoint sits left of the gate, outside every pylon's PYLON_RANGE_M (playtest finding 5).
 export const CHECKPOINT_POS: Record<CheckpointId, Vec3> = {
   arena: { x: 19.5, y: 0.2, z: 9 },
-  foot: { x: 24, y: 0.2, z: 16.5 },
-  // On the bridge, west of ARM_ZONE (x >= 20.5): a respawn must not land in the arm sweep.
-  shoulder: { x: 19.6, y: 13.2, z: 24 }
+  // On the floor just in front of the planted hand's fingers, inside the safe circle.
+  foot: { x: 29.6, y: 0.2, z: 13.5 },
+  // Right shoulder pad (top y 15.6), outside ARM_ZONE and both steam zones.
+  shoulder: { x: 30, y: 15.8, z: 23.2 }
 }
 
 // Intro and phase 1
 export const INTRO_MS = 3000
 export const FIRST_ATTACK_DELAY_MS = 2000
-export const PYLON_RING_RADIUS_M = 14
+// 15 m keeps the pylons clear of the bigger titan (body footprint <= 11 m from BOSS_ORIGIN).
+export const PYLON_RING_RADIUS_M = 15
 // 3 pylons 120 degrees apart; pylon 0 faces the spawn side (-z)
 export const PYLON_POS: Vec3[] = [0, 1, 2].map((i) => {
   const a = (i * 2 * Math.PI) / 3
@@ -54,15 +58,16 @@ export const SLAM_RADIUS_M = 3
 export const ASSIST_DEATHS = 2
 export const ASSIST_FACTOR = 1.25
 
-// Transform and phase 2 climb. Positions match the boss colliders and model anchors (Task 11, model scale 13/11.7).
+// Transform and phase 2 climb on the titan's body: planted right hand -> gauntlet steps -> shoulder pad -> back deck.
 export const TRANSFORM_AT_HP = 2
 export const TRANSFORM_MS = 6000
-export const FOOT_SAFE_POS: Vec3 = { x: 24, y: 0, z: 18 }
+// Safe circle on the floor around the planted hand's fingertips (rig climbPath[0]); the rest of the floor is live.
+export const FOOT_SAFE_POS: Vec3 = { x: 29.6, y: 0, z: 15.15 }
 export const FOOT_SAFE_RADIUS_M = 3
-// Plates sit above the model's back vent housings (x 24 -+ 1.28 after the 1.11x model scale).
+// Stand spots on the back deck (top y 17) at each vent (rig ventPlates).
 export const VENT_PLATE_POS: Vec3[] = [
-  { x: 22.7, y: 13, z: 27.2 },
-  { x: 25.3, y: 13, z: 27.2 }
+  { x: 26.2, y: 17, z: 29.6 },
+  { x: 21.8, y: 17, z: 29.6 }
 ]
 export const VENT_CHARGE_MS = 1500
 export const STEAM_ON_MS = 2000
@@ -70,18 +75,22 @@ export const STEAM_OFF_MS = 3000
 // Warning before each burst; a burst costs at most one heart. A vent charges only while standing in its steam zone (= its plate).
 export const STEAM_TELEGRAPH_MS = 700
 export const STEAM_ZONES: { min: Vec3; max: Vec3 }[] = [
-  { min: { x: 21.7, y: 12.5, z: 26.2 }, max: { x: 23.7, y: 16, z: 28.2 } },
-  { min: { x: 24.3, y: 12.5, z: 26.2 }, max: { x: 26.3, y: 16, z: 28.2 } }
+  { min: { x: 25.1, y: 16.6, z: 28.5 }, max: { x: 27.3, y: 20.5, z: 30.5 } },
+  { min: { x: 20.7, y: 16.6, z: 28.5 }, max: { x: 22.9, y: 20.5, z: 30.5 } }
 ]
-// Torso top, bridge and vent plates; entering it sets the shoulder checkpoint (helix step 18 at x 18 stays outside).
+// Shoulder pad and back deck; entering it sets the shoulder checkpoint (gauntlet steps stay below y 15).
 export const SHOULDER_ZONE: { min: Vec3; max: Vec3 } = {
-  min: { x: 19, y: 12.4, z: 21.5 },
-  max: { x: 29, y: 17, z: 28.5 }
+  min: { x: 19.2, y: 15, z: 21.6 },
+  max: { x: 31.6, y: 21, z: 30.6 }
 }
 export const ARM_PERIOD_MS = 8000
 export const ARM_TELEGRAPH_MS = 1500
 export const ARM_SWEEP_MS = 1200
-export const ARM_ZONE: { min: Vec3; max: Vec3 } = { min: { x: 20.5, y: 12.5, z: 21.5 }, max: { x: 28, y: 15.5, z: 26 } }
+// Back deck the left arm sweeps across (rig armZone).
+export const ARM_ZONE: { min: Vec3; max: Vec3 } = {
+  min: { x: 19.4, y: 16.6, z: 25.3 },
+  max: { x: 28.6, y: 20, z: 30.5 }
+}
 
 // Final blow and victory
 export const COLLAPSE_MS = 4000

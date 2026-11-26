@@ -7,6 +7,9 @@ import { objectiveText, phaseLabel } from '../src/logic/hud.ts'
 import {
   ARENA_CENTER,
   ARENA_RADIUS_M,
+  BOSS_ORIGIN,
+  FOOT_SAFE_POS,
+  FOOT_SAFE_RADIUS_M,
   ARM_ZONE,
   CHECKPOINT_POS,
   INVULN_MS,
@@ -93,7 +96,7 @@ test('(3) one steam burst costs at most one heart', () => {
 
 test('(3) vent charges only on its plate, not from the torso edge', () => {
   const god = { invulnMs: Number.POSITIVE_INFINITY }
-  const edge = { x: 22, y: 13, z: 25.8 }
+  const edge = { x: 24, y: 17, z: 29.6 } // back deck between the two vents, outside both steam zones
   assert.ok(!inBox(edge, STEAM_ZONES[0]))
   let r = run(p2(god), at(edge, { holdingE: true }), VENT_CHARGE_MS)
   assert.equal(r.state.vents[0].progress, 0)
@@ -101,13 +104,13 @@ test('(3) vent charges only on its plate, not from the torso edge', () => {
   assert.equal(r.state.vents[0].broken, true)
 })
 
-test('shoulder checkpoint is outside the arm sweep and steam, on the bridge', () => {
+test('shoulder checkpoint is outside the arm sweep and steam, on the shoulder pad', () => {
   const c = CHECKPOINT_POS.shoulder
   assert.ok(!inBox(c, ARM_ZONE))
   for (const z of STEAM_ZONES) assert.ok(!inBox(c, z))
   assert.ok(inBox(c, SHOULDER_ZONE))
-  // Bridge in src/scene/boss.ts: centre (20.1, 12.8, 24), 2.4 x 2 m, top y 13.
-  assert.ok(Math.abs(c.x - 20.1) <= 1.2 && Math.abs(c.z - 24) <= 1 && c.y > 13)
+  // Right shoulder pad (rig shoulderCheckpoint (-6, 15.6, 1.8) -> world (30, 15.6, 23.2)), feet just above its top.
+  assert.ok(Math.abs(c.x - 30) <= 1.8 && Math.abs(c.z - 23.2) <= 1.8 && c.y > 15.6 && c.y < 16.2)
 })
 
 test('(5) arena checkpoint is inside the arena and outside every pylon range', () => {
@@ -143,7 +146,7 @@ test('HUD objective copy per state (plan Task 10)', () => {
     'Click the chest core before the shield returns'
   )
   assert.equal(objectiveText(s({ phase: 'p1' }), false), 'Get back in the arena')
-  assert.equal(objectiveText(s({ phase: 'transform' }), true), 'Hold on')
+  assert.equal(objectiveText(s({ phase: 'transform' }), true), 'Get to its planted hand')
   const broken = [
     { progress: 1, broken: true },
     { progress: 0, broken: false }
@@ -161,4 +164,37 @@ test('every boss line has its audio file and fits 4.5 s', async () => {
     assert.ok(existsSync(`assets/audio/vo_${id}.ogg`), `missing vo_${id}.ogg`)
     assert.ok(l.ms <= 4500 && !/[!—]/.test(l.text), id)
   }
+})
+
+test('kneeling titan layout: safe start, plates and checkpoints line up', () => {
+  // Foot checkpoint is on the safe floor circle; every vent plate is inside its own steam zone and the shoulder zone.
+  assert.ok(dist2d(CHECKPOINT_POS.foot, FOOT_SAFE_POS) <= FOOT_SAFE_RADIUS_M)
+  VENT_PLATE_POS.forEach((p, i) => {
+    assert.ok(inBox(p, STEAM_ZONES[i]), `plate ${i} in its steam zone`)
+    assert.ok(!inBox(p, STEAM_ZONES[1 - i]), `plate ${i} not in the other zone`)
+    assert.ok(inBox(p, SHOULDER_ZONE))
+  })
+  // Pylons stay >= 4 m clear of the body footprint (11 m around the boss origin).
+  for (const p of PYLON_POS) assert.ok(dist2d(p, BOSS_ORIGIN) >= 11 + 3.4, `pylon at ${p.x},${p.z}`)
+})
+
+test('logic constants match the rig (world = (24 - x, y, 25 - z))', async () => {
+  const { RIG_PARTS, RIG_CORES } = await import('../src/scene/rig.ts')
+  const w = (p: number[]) => ({ x: BOSS_ORIGIN.x - p[0], y: p[1], z: BOSS_ORIGIN.z - p[2] })
+  const near = (a: Vec3, b: Vec3, tol = 0.05) =>
+    Math.abs(a.x - b.x) <= tol && Math.abs(a.y - b.y) <= tol && Math.abs(a.z - b.z) <= tol
+  const torso = RIG_PARTS.torso.kneel.pos
+  // Vent pads in boss.ts sit at torso kneel + (-+2.2, 8.23, -2.4); plates are 3 cm below the pad.
+  ;[-2.2, 2.2].forEach((x, i) => {
+    const pad = w([torso[0] + x, torso[1] + 8.2, torso[2] - 2.4])
+    assert.ok(near(pad, VENT_PLATE_POS[i]), `vent ${i}`)
+  })
+  // Head core (head part has no kneel rotation) sits on the head; check it is above the shoulder pad.
+  const head = RIG_PARTS.head.kneel.pos
+  const core = w([
+    head[0] + RIG_CORES.head.local[0],
+    head[1] + RIG_CORES.head.local[1],
+    head[2] + RIG_CORES.head.local[2]
+  ])
+  assert.ok(core.y > CHECKPOINT_POS.shoulder.y && dist2d(core, CHECKPOINT_POS.shoulder) < 40)
 })

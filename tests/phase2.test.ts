@@ -26,7 +26,7 @@ import { input, offset, run, types } from './helpers.ts'
 
 const SAFE: Vec3 = { ...FOOT_SAFE_POS, y: 0 }
 const FLOOR: Vec3 = offset(ARENA_CENTER, -10) // grounded, inside arena, far from the foot ring
-const DECK: Vec3 = { x: 24, y: 13.2, z: 24 } // torso top, inside the arm sweep
+const DECK: Vec3 = { x: 24, y: 17.2, z: 27 } // back deck, inside the arm sweep
 const charged = () => [0, 1, 2].map(() => ({ charge: 1, charged: true }))
 
 function p2(over: Partial<FightState> = {}): FightState {

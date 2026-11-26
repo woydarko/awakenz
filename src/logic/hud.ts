@@ -34,7 +34,7 @@ export function objectiveText(s: FightState, inArena: boolean): string {
       if (s.shieldDownMs > 0) return 'Click the chest core before the shield returns'
       return `Charge the pylons  ${s.pylons.filter((p) => p.charged).length}/3`
     case 'transform':
-      return 'Hold on'
+      return 'Get to its planted hand'
     case 'p2':
       return `Break the back vents  ${s.vents.filter((v) => v.broken).length}/2`
     case 'final':

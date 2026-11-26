@@ -62,7 +62,10 @@ test('charging a pylon takes 2.0 s in round 1', () => {
   assert.equal(r.state.pylons[0].charged, false)
   r = run(r.state, hold(0), 1)
   assert.equal(r.state.pylons[0].charged, true)
-  assert.deepEqual(r.events.filter((e) => e.type === 'PylonCharged'), [{ type: 'PylonCharged', index: 0 }])
+  assert.deepEqual(
+    r.events.filter((e) => e.type === 'PylonCharged'),
+    [{ type: 'PylonCharged', index: 0 }]
+  )
 })
 
 test('round 2 charge time is 2.5 s', () => {
@@ -114,7 +117,10 @@ test('chest click with shield down hits boss and resets pylons', () => {
   const s = p1({ pylons: [C(), C(), C()], shieldDownMs: SHIELD_DOWN_MS })
   const r = step(s, input({ clickedChestCore: true }), 16)
   assert.equal(r.state.bossHp, 3)
-  assert.deepEqual(r.events.find((e) => e.type === 'BossHit'), { type: 'BossHit', hp: 3 })
+  assert.deepEqual(
+    r.events.find((e) => e.type === 'BossHit'),
+    { type: 'BossHit', hp: 3 }
+  )
   assert.ok(types(r.events).includes('ShieldRestored'))
   assert.ok(r.state.pylons.every((y) => !y.charged && y.charge === 0))
   assert.equal(r.state.round, 2)
@@ -147,11 +153,17 @@ test('window expiry restores shield without damage', () => {
 test('round 2 drains exactly once', () => {
   const s = p1({ round: 2, pylons: [C(), E(), E()], lastChargedIndex: 0 })
   let r = run(s, hold(1), PYLON_CHARGE_MS[2])
-  assert.deepEqual(r.events.filter((e) => e.type === 'DrainTelegraph'), [{ type: 'DrainTelegraph', index: 1 }])
+  assert.deepEqual(
+    r.events.filter((e) => e.type === 'DrainTelegraph'),
+    [{ type: 'DrainTelegraph', index: 1 }]
+  )
   r = run(r.state, input({ playerPos: PYLON_POS[1] }), DRAIN_DELAY_MS - 100)
   assert.ok(!types(r.events).includes('PylonDrained'))
   r = run(r.state, input({ playerPos: PYLON_POS[1] }), 100)
-  assert.deepEqual(r.events.filter((e) => e.type === 'PylonDrained'), [{ type: 'PylonDrained', index: 1 }])
+  assert.deepEqual(
+    r.events.filter((e) => e.type === 'PylonDrained'),
+    [{ type: 'PylonDrained', index: 1 }]
+  )
   assert.deepEqual(r.state.pylons[1], E())
   r = run(r.state, hold(1), PYLON_CHARGE_MS[2] + DRAIN_DELAY_MS + 500)
   assert.equal(r.state.pylons[1].charged, true)

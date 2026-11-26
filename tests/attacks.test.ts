@@ -43,15 +43,17 @@ test('ring is removed past the arena edge', () => {
 
 test('ring telegraph precedes spawn by 1 s', () => {
   let r = step(p1({ attackCooldownMs: 0 }), input(), 100)
-  assert.deepEqual(r.events.filter((e) => e.type === 'AttackTelegraph'), [
-    { type: 'AttackTelegraph', attack: 'ring', at: ARENA_CENTER }
-  ])
+  assert.deepEqual(
+    r.events.filter((e) => e.type === 'AttackTelegraph'),
+    [{ type: 'AttackTelegraph', attack: 'ring', at: ARENA_CENTER }]
+  )
   r = run(r.state, input(), RING_TELEGRAPH_MS - 100)
   assert.ok(!types(r.events).includes('AttackFired'))
   r = run(r.state, input(), 100)
-  assert.deepEqual(r.events.filter((e) => e.type === 'AttackFired'), [
-    { type: 'AttackFired', attack: 'ring', at: ARENA_CENTER }
-  ])
+  assert.deepEqual(
+    r.events.filter((e) => e.type === 'AttackFired'),
+    [{ type: 'AttackFired', attack: 'ring', at: ARENA_CENTER }]
+  )
   assert.deepEqual(r.state.ring, { radius: 0 })
   assert.equal(r.state.nextAttack, 'slam')
 })

@@ -22,7 +22,11 @@ function at(phase: Phase, over: Partial<FightState> = {}): FightState {
 }
 
 test('second vent starts final', () => {
-  const s = at('p2', { bossHp: 1, vents: [broken(), { progress: 0, broken: false }], invulnMs: Number.POSITIVE_INFINITY })
+  const s = at('p2', {
+    bossHp: 1,
+    vents: [broken(), { progress: 0, broken: false }],
+    invulnMs: Number.POSITIVE_INFINITY
+  })
   const r = run(s, input({ playerPos: VENT_PLATE_POS[1], holdingE: true }), 1500)
   assert.equal(r.state.bossHp, 0)
   assert.equal(r.state.phase, 'final')
@@ -93,7 +97,10 @@ test('full golden path', () => {
     for (let i = 0; i < 5000 && !done(); i++) frame(inp())
     assert.ok(done(), `stuck in ${s.phase}`)
   }
-  until(() => s.phase === 'p1', () => input())
+  until(
+    () => s.phase === 'p1',
+    () => input()
+  )
   while (s.phase === 'p1') {
     until(
       () => s.shieldDownMs > 0 || s.phase !== 'p1',
@@ -104,7 +111,10 @@ test('full golden path', () => {
     )
     if (s.phase === 'p1') frame(input({ clickedChestCore: true }))
   }
-  until(() => s.phase === 'p2', () => input({ playerPos: SAFE }))
+  until(
+    () => s.phase === 'p2',
+    () => input({ playerPos: SAFE })
+  )
   until(
     () => s.phase !== 'p2',
     () => {
@@ -113,7 +123,10 @@ test('full golden path', () => {
     }
   )
   frame(input({ playerPos: SAFE, clickedHeadCore: true }))
-  until(() => s.phase === 'victory', () => input({ playerPos: SAFE }))
+  until(
+    () => s.phase === 'victory',
+    () => input({ playerPos: SAFE })
+  )
   assert.deepEqual(phases, ['intro', 'p1', 'transform', 'p2', 'final', 'collapse', 'victory'])
   assert.equal(s.bossHp, 0)
 })

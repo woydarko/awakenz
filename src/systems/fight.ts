@@ -3,9 +3,16 @@ import { Vector3 } from '@dcl/sdk/math'
 import { movePlayerTo } from '~system/RestrictedActions'
 import type { FightEvent, FightState, Vec3 } from '../logic/types.ts'
 import { initialState, step } from '../logic/fight.ts'
-import { ARENA_CENTER, ARENA_RADIUS_M, CONTROLS_CARD_MS, TRANSFORM_MS } from '../logic/constants.ts'
+import {
+  ARENA_CENTER,
+  ARENA_RADIUS_M,
+  ARM_SWEEP_MS,
+  ARM_TELEGRAPH_MS,
+  CONTROLS_CARD_MS,
+  TRANSFORM_MS
+} from '../logic/constants.ts'
 import { ArenaRefs, buildArena, COLOR, paint, show } from '../scene/arena.ts'
-import { BossRefs, buildBoss, collapseBoss, poseBoss, setPlatforms, setShield, sweepArm } from '../scene/boss.ts'
+import { BossRefs, buildBoss, collapseBoss, poseBoss, setShield, sweepArm } from '../scene/boss.ts'
 import { buildEffects, EffectRefs, setRing, setSlam, setSteam } from '../scene/effects.ts'
 import { music, sfx, voice } from '../scene/audio.ts'
 import { LINES, type LineId } from '../logic/lines.ts'
@@ -128,7 +135,7 @@ function teleport(at: Vec3): void {
   // A fall emits Respawn every frame until the player lands at the checkpoint; teleport once.
   if (nowMs - lastTeleportMs < 500) return
   lastTeleportMs = nowMs
-  void movePlayerTo({ newRelativePosition: Vector3.create(at.x, at.y, at.z), cameraTarget: Vector3.create(24, 8, 24) })
+  void movePlayerTo({ newRelativePosition: Vector3.create(at.x, at.y, at.z), cameraTarget: Vector3.create(24, 12, 25) })
 }
 
 function applyEvents(events: FightEvent[]): void {
@@ -179,7 +186,6 @@ function applyEvents(events: FightEvent[]): void {
       case 'TransformStarted':
         poseBoss(boss, 'standing', TRANSFORM_MS)
         banner("IT'S GETTING UP", 3000)
-        setPlatforms(boss, true)
         paint(arena.floor, COLOR.red, 0.6)
         show(arena.safeRing, true)
         paint(boss.chestCore, COLOR.red, 2)
@@ -205,10 +211,11 @@ function applyEvents(events: FightEvent[]): void {
         break
       case 'ArmTelegraph':
         sfx('rumble')
+        sweepArm(boss, 'raise', ARM_TELEGRAPH_MS)
         break
       case 'ArmSweep':
         sfx('arm_sweep')
-        sweepArm(boss, true)
+        sweepArm(boss, 'sweep', ARM_SWEEP_MS)
         break
       case 'FinalStarted':
         paint(boss.headCore, COLOR.red, 8)
@@ -242,7 +249,7 @@ function sync(prev: FightState, s: FightState): void {
   const steam = s.vents.map((v) => s.phase === 'p2' && s.steamOn && !v.broken)
   if (steam.join() !== steamKey) setSteam(fx, steam)
   steamKey = steam.join()
-  if (prev.armState === 'sweep' && s.armState !== 'sweep') sweepArm(boss, false)
+  if (prev.armState === 'sweep' && s.armState !== 'sweep') sweepArm(boss, 'rest', 800)
   const shieldUp = (p: FightState) =>
     (p.phase === 'idle' || p.phase === 'intro' || p.phase === 'p1') && p.shieldDownMs <= 0
   if (shieldUp(prev) !== shieldUp(s)) {
@@ -257,7 +264,6 @@ function sync(prev: FightState, s: FightState): void {
 
 function resetVisuals(): void {
   poseBoss(boss, 'seated', 0)
-  setPlatforms(boss, false)
   paint(arena.floor, COLOR.floor)
   show(arena.safeRing, false)
   arena.pylonCaps.forEach((c) => paint(c, COLOR.white))
