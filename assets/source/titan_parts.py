@@ -165,6 +165,41 @@ def walk_plates(P, part):
             P.boxw((s['w'] - 0.7, 0.05, 0.12), p0.lerp(p1, f) + n * 0.02, 'boss_metal_dark', 0, B)
 
 
+def bone_loft(P, a, b, hint, secs, mat='boss_metal', bevel=0.08):
+    """Chamfered-octagon tube along the bone a -> b; secs: [(fraction, wt, wm, hu, hd)], normal toward hint."""
+    B = bone_basis(a, b, hint)
+    x, z = Vector(B.col[0][:3]), Vector(B.col[2][:3])
+    a, b = Vector(a), Vector(b)
+    return P.loft([(a.lerp(b, f), x, z, prof8(wt, wm, hu, hd, min(0.35, 0.3 * wm))) for f, wt, wm, hu, hd in secs],
+                  mat, bevel)
+
+
+def hinge(P, c, axis, r, half, mat='boss_metal_dark'):
+    """Cylinder joint: hub along axis with trim rings and bolt caps at both ends."""
+    c, ax = Vector(c), Vector(axis).normalized()
+    P.seg(c - ax * half, c + ax * half, r, mat, n=12, bevel=0.04)
+    for sd in (-1, 1):
+        P.seg(c + ax * sd * (half - 0.1), c + ax * sd * (half + 0.15), r * 1.12, 'boss_trim', n=12, bevel=0.03)
+        P.seg(c + ax * sd * (half + 0.15), c + ax * sd * (half + 0.25), r * 0.4, 'boss_trim_worn', n=8)
+
+
+def piston(P, a, b, r=0.26):
+    """Hydraulic ram a -> b: barrel, rod, ball mounts."""
+    a, b = Vector(a), Vector(b)
+    P.seg(a, a.lerp(b, 0.55), r, 'boss_metal_dark', n=10, bevel=0.02)
+    P.seg(a.lerp(b, 0.5), b, r * 0.5, 'boss_trim_worn', n=8)
+    P.ball(a, r * 1.3, 'boss_trim', u=8, v=5)
+    P.ball(b, r * 1.15, 'boss_trim', u=8, v=5)
+
+
+def hose(P, a, b, sag, n=6, r=0.12):
+    """Cable/hose a -> b sagging by the vector sag at the middle."""
+    a, b, sag = Vector(a), Vector(b), Vector(sag)
+    pts = [a.lerp(b, k / n) + sag * math.sin(math.pi * k / n) for k in range(n + 1)]
+    for p, q in zip(pts, pts[1:]):
+        P.seg(p, q, r, 'boss_metal_dark', n=6)
+
+
 def surfaces(part):
     return [s for s in R.walk_surfaces() if s['part'] == part]
 
@@ -208,6 +243,10 @@ def build_pelvis(scn):
         P.boxw((1.6, 1.2, 0.3), (1.6 * s, 7.4, -4.3), 'vent_grille', 0.04)  # rear exhaust
     for i in range(4):
         P.boxw((3.6, 0.08, 0.12), (0, 6.9 + i * 0.25, -4.45), 'boss_metal_dark')
+    for s in (1, -1):
+        hinge(P, (2.3 * s, 7.2, -2.4), (1, 0, 0), 1.05, 0.75)                     # hip axle
+        piston(P, (2.4 * s, 8.4, -3.9), (2.0 * s, 9.6, -3.6), 0.22)                # hip-to-spine ram
+        P.boxw((1.2, 0.9, 0.7), (1.9 * s, 6.3, -0.5), 'boss_trim', 0.08)          # belt pouches
     return [P.to_object(A.coll(scn))]
 
 
@@ -278,6 +317,13 @@ def build_torso(scn):
             P.minmax((x - 0.75, R.DECK_TOP - 0.02, R.VENT_STAND_Z + dz - 0.05),
                      (x + 0.75, R.DECK_TOP + 0.005, R.VENT_STAND_Z + dz + 0.05), 'warning_emissive')
     P.boxw((5.2, 0.9, 0.9), (0, 17.2, 0.25), 'boss_metal', 0.1)                  # collar guard
+    for s in (1, -1):
+        piston(P, at(0.6, 0.4, 2.2 * s), at(3.0, 0.9, 3.8 * s), 0.24)              # waist-to-chest rams
+        piston(P, at(0.4, -1.4, 2.0 * s), at(2.9, -1.6, 3.6 * s), 0.24)
+        hose(P, (3.6 * s, 13.2, -5.7), (5.6 * s, 13.4, -0.4), (0.5 * s, -0.8, 0))   # back to shoulder hoses
+        hose(P, (2.6 * s, 12.6, -5.6), (5.0 * s, 12.6, 0.2), (0.4 * s, -1.0, 0))
+        P.seg((1.6 * s, 17.65, 0.25), (1.6 * s, 18.15, 0.25), 0.3, 'boss_metal_dark', n=8)  # collar exhausts
+        P.seg((1.6 * s, 18.05, 0.25), (1.6 * s, 18.12, 0.25), 0.33, 'warning_emissive', n=8)
     body = P.to_object(A.coll(scn))
     # chest core housing + core (own mesh/material for recolour)
     c = Vector(R.chest_core_world_kneel())
@@ -324,6 +370,11 @@ def build_head(scn):
     for k in range(4):
         P.boxw((2.6, 0.1, 0.08), (0, 17.4 + k * 0.3, 4.72), 'vent_grille')      # mouth grille
     P.seg((0, 21.9, 1.8), (0, 22.2, 1.8), 0.8, 'boss_metal_dark', n=12)         # core socket
+    for s in (1, -1):
+        hinge(P, (2.35 * s, 18.2, 2.2), (1, 0, 0), 0.55, 0.2)                      # jaw hinge
+        piston(P, (1.3 * s, 16.7, 1.0), (1.5 * s, 17.6, 2.6), 0.16)                # jaw rams
+        hose(P, (0.7 * s, 16.5, 0.6), (1.6 * s, 18.4, 0.6), (0.3 * s, 0, -0.3), n=4, r=0.1)
+        P.boxw((0.5, 0.7, 3.4), (1.05 * s, 22.0, 2.0), 'boss_metal_dark', 0.05)    # layered crest base
     body = P.to_object(A.coll(scn))
     K = TP('core_head', 'head')
     K.ball(R.to_world(R.kneel_pose(), 'head', R.HEAD_CORE_LOCAL), R.HEAD_CORE_R, 'core_head_emissive', u=12, v=8)
@@ -336,7 +387,9 @@ def arm_upper(scn, side):
     s = -1 if side == 'r' else 1
     P = TP('boss_' + part, part)
     P.ball(S, 1.35)
-    P.seg(S, E, 1.15, 'boss_metal', n=12)
+    bone_loft(P, S, E, (s, 0.4, 0), [(-0.05, 0.8, 1.1, 1.05, 1.05), (0.45, 0.85, 1.25, 1.15, 1.2),
+                                     (1.05, 0.75, 1.05, 1.0, 1.0)])
+    hose(P, S + Vector((0, 0.2, -1.2)), E + Vector((0, 0.4, -1.1)), (0, -0.4, -0.3))
     P.plate_along(S, E, 1.9, 0.3, 1.15, (s, 0.4, 0), 'boss_trim', frac=(0.2, 0.8))      # outer plate
     P.plate_along(S, E, 0.1, 0.06, 1.32, (s, 0.4, 0), 'boss_trim_worn', frac=(0.22, 0.78))
     for f in (0.3, 0.55, 0.8):
@@ -472,7 +525,10 @@ def build_forearm_l(scn):
     P = TP('boss_forearm_l', 'forearm_l')
     E, W = Vector(R.J['elbow_l']), Vector(R.J['wrist_l'])
     P.ball(E, 1.3)
-    P.seg(E, W, 1.4, 'boss_metal', n=8, r2=1.75, spin=22.5)
+    bone_loft(P, E, W, (1, 0, 0), [(-0.05, 1.0, 1.35, 1.25, 1.3), (0.5, 1.15, 1.65, 1.5, 1.6),
+                                   (1.0, 1.1, 1.6, 1.45, 1.5)])
+    hinge(P, E, (E - Vector(R.J['shoulder_l'])).cross(W - E), 1.15, 1.25)
+    piston(P, E.lerp(W, 0.12) + Vector((-1.3, 0, 0)), E.lerp(W, 0.75) + Vector((-1.4, 0, 0)), 0.25)
     for f in (0.2, 0.5, 0.8):
         P.seg(E.lerp(W, f), E.lerp(W, f + 0.03), 1.55 + 0.3 * f, 'boss_metal_dark', n=8, spin=22.5)
     P.plate_along(E, W, 2.0, 0.35, 1.6, (1, 0, 0), 'boss_trim', frac=(0.1, 0.9))
@@ -481,6 +537,9 @@ def build_forearm_l(scn):
     P.boxw((2.6, 2.0, 2.8), fist, 'boss_metal', 0.15)
     for k in range(4):
         P.boxw((0.6, 0.6, 0.5), fist + Vector((-0.95 + k * 0.63, -0.6, 1.4)), 'boss_trim', 0.05)
+        kc = fist + Vector((-0.95 + k * 0.63, 0.5, 1.25))
+        P.seg(kc - Vector((0.27, 0, 0)), kc + Vector((0.27, 0, 0)), 0.3, 'boss_metal_dark', n=8)  # knuckles
+    P.boxw((0.8, 0.9, 1.6), fist + Vector((-1.45, -0.4, 0.4)), 'boss_metal', 0.1)  # thumb
     return [P.to_object(A.coll(scn))]
 
 
@@ -488,8 +547,12 @@ def leg(part, a, b, r0, r1, side):
     s = -1 if side == 'r' else 1
     a, b = Vector(a), Vector(b)
     P = TP('boss_' + part, part)
-    P.seg(a, b, r0, 'boss_metal', n=10, r2=r1)
-    P.plate_along(a, b, 1.9, 0.35, r0 * 0.95, (0, 0.3, 1), 'boss_trim', frac=(0.12, 0.88))
+    bone_loft(P, a, b, (0, 0.3, 1), [(-0.03, r0 * 0.7, r0, r0 * 0.95, r0), (0.45, r0 * 0.75, r0 * 1.05, r0, r0 * 1.05),
+                                     (1.03, r1 * 0.7, r1, r1 * 0.95, r1)])
+    for k, fr in enumerate(((0.1, 0.42), (0.36, 0.68), (0.62, 0.92))):            # layered front lames
+        P.plate_along(a, b, 1.9 - 0.15 * k, 0.24, r0 * 0.95 + 0.1 * k, (0, 0.3, 1),
+                      'boss_trim' if k % 2 == 0 else 'boss_trim_worn', frac=fr)
+    hose(P, a.lerp(b, 0.1) + Vector((0.5 * s, 0, -0.9)), a.lerp(b, 0.9) + Vector((0.5 * s, 0, -0.8)), (0.3 * s, -0.2, -0.2))
     P.plate_along(a, b, 0.1, 0.06, r0 * 0.95 + 0.2, (0, 0.3, 1), 'boss_trim_worn', frac=(0.15, 0.85))
     P.plate_along(a, b, 1.2, 0.3, r0 * 0.9, (s, 0, 0), 'boss_metal_dark', frac=(0.2, 0.8))
     for dx in (-0.7, 0.7):
@@ -509,7 +572,9 @@ def build_thigh_l(scn):
 def build_shin_r(scn):
     K, An = R.J['knee_r'], R.J['ankle_r']
     P = leg('shin_r', K, An, 1.1, 0.85, 'r')
-    P.ball(K, 1.3)
+    P.ball(K, 1.15)
+    hinge(P, K, (1, 0, 0), 1.1, 1.15)
+    hinge(P, An, (1, 0, 0), 0.6, 0.85)
     P.boxw((2.0, 1.4, 1.2), (K[0], K[1] + 0.2, K[2] + 0.9), 'boss_trim', 0.1)   # knee guard
     P.boxw((2.0, 1.0, 2.6), (An[0], 0.5, An[2] - 1.2), 'boss_metal', 0.1)       # foot, toes behind
     P.boxw((1.8, 0.3, 0.6), (An[0], 0.7, An[2] - 2.6), 'boss_trim', 0.05)
@@ -519,7 +584,9 @@ def build_shin_r(scn):
 def build_shin_l(scn):
     K, An = R.J['knee_l'], R.J['ankle_l']
     P = leg('shin_l', K, An, 1.1, 0.85, 'l')
-    P.ball(K, 1.3)
+    P.ball(K, 1.15)
+    hinge(P, K, (1, 0, 0), 1.1, 1.15)
+    hinge(P, An, (1, 0, 0), 0.6, 0.85)
     P.boxw((2.0, 1.2, 1.4), (K[0], K[1] + 0.9, K[2] + 0.4), 'boss_trim', 0.1)   # knee guard
     P.boxw((2.2, 1.0, 3.2), (An[0], 0.5, An[2] + 1.3), 'boss_metal', 0.1)       # foot
     for k in range(3):

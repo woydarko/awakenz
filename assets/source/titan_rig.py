@@ -154,23 +154,41 @@ def glb(part):
 SEATED_PELVIS_POS = (0.0, 4.4, -1.6)
 SEATED_ROT = {
     'pelvis': QI,
-    'torso': q_axis((1, 0, 0), -20),                       # sit up: undo part of the 35 degree forward lean
+    'torso': q_axis((1, 0, 0), -15),                       # hunched: keeps 20 of the 35 degree forward lean
     'head': q_axis((1, 0, 0), 0),                          # -20 torso + 20 bow
 }
 # Dormant: the head is retracted 5.2 m into the collar along the torso axis (only crown and visor show);
 # the transform slides it out. Needed for a 14-16 m seated silhouette with a 6.6 m head.
 SEATED_HEAD_SINK = 5.2
 HEAD_TOP_LOCAL = 6.6
-SEATED_DIR = {  # cross-legged, knuckles down beside the body
-    'thigh_r': (-0.66, -0.2, 0.72), 'shin_r': (0.93, 0.08, 0.1),
-    'thigh_l': (0.66, -0.2, 0.72), 'shin_l': (-0.93, 0.1, 0.12),
-    'upperarm_r': (-0.416, -0.239, -0.878), 'forearm_r': (0.919, -0.394, 0.01),  # hand stays planted, elbow lower
-    'upperarm_l': (0.75, 0.12, 0.64), 'forearm_l': (0.0, -1.0, 0.0),
+SEATED_DIR = {  # dormant kneel-sit: knees forward on the floor, shins folded back under the hips, knuckles down
+    'thigh_r': (-0.1, -0.38, 0.92), 'shin_r': (-0.02, -0.03, -1.0),
+    'thigh_l': (0.1, -0.38, 0.92), 'shin_l': (0.02, 0.15, -1.0),
+    # upperarm_r / forearm_r: solved in planted_arm() so the right hand stays where it is planted when kneeling
+    'upperarm_l': (0.62, -0.7, 0.36), 'forearm_l': (0.3, -0.66, 0.69),
 }
 
 
 FOOT_TIP = {'shin_r': (-3.0, 0.5, -8.2), 'shin_l': (3.2, 0.5, 7.4)}
 UP_REF = {'upperarm_r': (0.0, 1.0, 0.0), 'forearm_r': (0.0, 1.0, 0.0)}  # kneel-world up (plate normals ~ up)
+
+
+def planted_arm(shoulder):
+    """Seated right-arm bone directions: the elbow is the point closest to the kneel elbow that keeps both bone
+    lengths with the wrist at its kneel position (the planted hand does not move in the transform)."""
+    S, E, W = J['shoulder_r'], J['elbow_r'], J['wrist_r']
+    r1, r2 = norm(sub(E, S)), norm(sub(W, E))
+    ax = unit(sub(W, shoulder))
+    d = norm(sub(W, shoulder))
+    a = (r1 * r1 - r2 * r2 + d * d) / (2 * d)
+    h = math.sqrt(max(0.0, r1 * r1 - a * a))
+    c = add(shoulder, mul(ax, a))
+    t = unit(cross(ax, (0.0, 1.0, 0.0)))
+    b = cross(ax, t)
+    ring = [add(c, add(mul(t, h * math.cos(math.radians(k))), mul(b, h * math.sin(math.radians(k)))))
+            for k in range(360)]
+    e = min(ring, key=lambda p: norm(sub(p, E)))
+    return {'upperarm_r': unit(sub(e, shoulder)), 'forearm_r': unit(sub(W, e))}
 
 
 def seated_pose():
@@ -182,14 +200,16 @@ def seated_pose():
             continue
         ppos, prot = out[parent]
         pos = add(ppos, q_rot(prot, sub(J[joint], J[PARTS[parent][0]])))
+        if p == 'upperarm_r':
+            SEATED_DIR.update(planted_arm(pos))
         if p in SEATED_ROT:
             rot = SEATED_ROT[p]
         else:
             rot = q_between(sub(J[end], J[joint]), SEATED_DIR[p])
-            if p in FOOT_TIP:  # twist about the bone so the foot points down, not up
+            if p in FOOT_TIP:  # twist about the bone so the foot lies on the floor (sole down)
                 tip = sub(FOOT_TIP[p], J[joint])
-                rot = min((q_mul(q_axis(SEATED_DIR[p], a), rot) for a in range(0, 360, 10)),
-                          key=lambda q: q_rot(q, tip)[1])
+                rot = min((q_mul(q_axis(SEATED_DIR[p], a), rot) for a in range(0, 360, 5)),
+                          key=lambda q: abs(pos[1] + q_rot(q, tip)[1] - 0.5))
             elif p in UP_REF:  # twist about the bone so the armour plates face up
                 rot = max((q_mul(q_axis(SEATED_DIR[p], a), rot) for a in range(0, 360, 5)),
                           key=lambda q: q_rot(q, UP_REF[p])[1])
