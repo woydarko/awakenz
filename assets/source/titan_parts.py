@@ -306,6 +306,13 @@ def build_torso(scn):
                 P.boxw((0.1, 0.03, 0.75), q + ac * sd * 0.3 - al * 0.15, 'seam_emissive', 0,
                        basis(ac, n, al) @ Matrix.Rotation(math.radians(35 * sd), 4, 'Y'))
         P.boxw((s['w'] - 0.2, 0.06, 0.1), p0 + al * 0.1 + n * 0.01, 'warning_emissive', 0, basis(ac, n, al))
+    for mn, mx in R.deck_rails():  # deck railing, visible between the vents (vent boxes cover the back rail there)
+        xs = [(mn[0], mx[0])]
+        if mx[2] - R.DECK['min'][2] < 1e-6:
+            xs = [(mn[0], -R.VENT_X - 1.1), (-R.VENT_X + 1.1, R.VENT_X - 1.1), (R.VENT_X + 1.1, mx[0])]
+        for a, b in xs:
+            P.minmax((a, mn[1], mn[2]), (b, mx[1], mx[2]), 'boss_trim', 0.04)
+            P.minmax((a + 0.03, mx[1] - 0.02, mn[2] - 0.02), (b - 0.03, mx[1] + 0.06, mx[2] + 0.02), 'warning_emissive')
     for sd in (-1, 1):  # shoulder-blade shelves between the upper arms and the body (right one is a collider)
         P.minmax((min(4.6 * sd, 5.6 * sd), 13.2, -5.5), (max(4.6 * sd, 5.6 * sd), R.PAD_TOP, -0.4), 'boss_metal', 0.12)
         for k in range(3):
@@ -472,6 +479,13 @@ def build_upperarm_r(scn):
     for side in (-1, 1):                                                             # hoses along the sides
         _hose(P, [Vector(at(s)) - n * (R.PLATE_T + 0.55 + 0.25 * math.sin(math.pi * s / L)) +
                   ac * side * 1.78 for s in [L * k / 6 for k in range(7)]])
+    js = R.upper_s(R.UPPER_JET)                                                      # steam-jet grille (flush)
+    q = Vector(at(js)) + n * 0.005
+    P.boxw((1.0, 0.02, 1.0), q, 'vent_grille', 0, basis(ac, n, al))
+    for k in range(4):
+        P.boxw((1.0, 0.03, 0.06), q + al * (-0.36 + k * 0.24), 'boss_metal_dark', 0, basis(ac, n, al))
+    for sd in (-1, 1):
+        P.boxw((1.1, 0.03, 0.06), q + al * sd * 0.53, 'warning_emissive', 0, basis(ac, n, al))
     walk_plates(P, 'upperarm_r')
     return [P.to_object(A.coll(scn))]
 
