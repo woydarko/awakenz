@@ -12,17 +12,17 @@ Built by `assets/source/titan_parts.py` from the pose, route and anchors in `ass
 
 | Path | Part | Meshes | Triangles | Size |
 |---|---|---|---|---|
-| `boss_pelvis.glb` | hips, belt, hip balls, rear exhausts | `boss_pelvis` | 672 | 43 KB |
-| `boss_torso.glb` | hunched chest, back carapace, **back deck**, both pauldrons (thick shell + two-layer skirts), pad steps | `boss_torso`, `core_chest_housing`, `core_chest`, `vent_l`, `vent_r`, `torso_collider` | 2,964 (+48) | 175 KB |
-| `boss_head.glb` | helm, visor, crest fins, horns, crown core | `boss_head`, `core_head` | 800 | 50 KB |
-| `boss_upperarm_r.glb` | right upper arm: second ramp (5 armour plates) from the elbow cap to the pad, shoulder piston, hoses | `boss_upperarm_r`, `upperarm_r_collider` | 2,260 (+60) | 135 KB |
-| `boss_forearm_r.glb` | right forearm ramp (9 armour plates), planted hand + 4 fingers, wrist cuff, elbow hinge + octagon cap, twin pistons, hoses | `boss_forearm_r`, `forearm_r_collider` | 5,068 (+160) | 297 KB |
-| `boss_upperarm_l.glb` | left upper arm (sweeps) | `boss_upperarm_l` | 404 | 25 KB |
-| `boss_forearm_l.glb` | left forearm + fist (sweeps) | `boss_forearm_l` | 520 | 33 KB |
-| `boss_thigh_r.glb` / `boss_thigh_l.glb` | thighs with plates and pistons | one mesh each | 208 / 208 | 15 / 15 KB |
-| `boss_shin_r.glb` / `boss_shin_l.glb` | shins, knee guards, feet | one mesh each | 440 / 528 | 28 / 34 KB |
+| `boss_pelvis.glb` | hips, belt + pouches, hip axles, hip-to-spine rams, rear exhausts | `boss_pelvis` | 2,256 | 128 KB |
+| `boss_torso.glb` | hunched chest, back carapace, **back deck**, both pauldrons (thick shell + two-layer skirts), pad steps, waist rams, back hoses, collar exhausts | `boss_torso`, `core_chest_housing`, `core_chest`, `vent_l`, `vent_r`, `torso_collider` | 4,644 (+48) | 259 KB |
+| `boss_head.glb` | helm, visor, layered crest, horns, jaw hinges + rams, neck hoses, crown core | `boss_head`, `core_head` | 2,544 | 142 KB |
+| `boss_upperarm_r.glb` | right upper arm: second ramp (5 armour plates) from the elbow cap to the pad, shoulder piston, hoses | `boss_upperarm_r`, `upperarm_r_collider` | 2,260 (+60) | 132 KB |
+| `boss_forearm_r.glb` | right forearm ramp (9 armour plates), planted hand + 4 fingers, wrist cuff, elbow hinge + octagon cap, twin pistons, hoses | `boss_forearm_r`, `forearm_r_collider` | 5,068 (+160) | 290 KB |
+| `boss_upperarm_l.glb` | left upper arm (sweeps), octagon shell, hose | `boss_upperarm_l` | 636 | 36 KB |
+| `boss_forearm_l.glb` | left forearm + fist (sweeps), elbow hinge, piston, knuckles, thumb | `boss_forearm_l` | 1,552 | 87 KB |
+| `boss_thigh_r.glb` / `boss_thigh_l.glb` | thighs: octagon shells, layered front lames, pistons, hoses | one mesh each | 536 / 536 | 32 / 32 KB |
+| `boss_shin_r.glb` / `boss_shin_l.glb` | shins, knee and ankle hinges, knee guards, feet | one mesh each | 1,720 / 1,808 | 95 / 100 KB |
 
-**Boss total: 14,072 triangles** (budget 40,000) + 268 collider triangles, 852 KB. The old `boss_legs`, `boss_arm_l`, `boss_arm_r` GLBs and the old part scripts are deleted; `boss_torso` and `boss_head` keep their names with new content. `src/scene/boss.ts` still loads the old files until the scene is moved to the new rig.
+**Boss total: 23,560 triangles** (budget 40,000) + 268 collider triangles, 1.34 MB. Shapes: chamfered-octagon lofted limbs, cylinder hinges at elbows, knees, ankles, hips and jaw, hydraulic rams, sagging hoses, layered (overlapping) lames and skirts, bevelled edges. The old `boss_legs`, `boss_arm_l`, `boss_arm_r` GLBs and the old part scripts are deleted; `boss_torso` and `boss_head` keep their names with new content. `src/scene/boss.ts` still loads the old files until the scene is moved to the new rig.
 
 Materials (stable names): `boss_metal` `#2B3440`, `boss_metal_dark` `#1A2129`, `boss_trim` `#4A5664`, `boss_trim_worn` `#6B7785` (edge wear strips), `vent_grille` `#11161C`, `core_emissive` (chest core only), `core_head_emissive` (head core only), `eye_emissive` (visor), `seam_emissive` (cyan `#22D3EE`: riser seam on every climb step, chest seams, deck edge, elbow cap), `warning_emissive` (red `#FF5A36`: pad lips, vent tops, vent stand-spot marks), `collider` (only on `_collider` meshes). Emission strength 2.5-4 (`KHR_materials_emissive_strength`).
 
@@ -33,7 +33,7 @@ Colliders: `forearm_r_collider` (fingers ramp, hand ramp, 9 forearm ramp plates,
 Boss-local DCL axes (x right, y up, z forward; boss faces +Z; boss right = -X), metres, degrees, origin on the floor under the pelvis. Parts are flat: set each entity to `parts.<p>.seated` or `.kneel` and tween between them. `rot` is for `Quaternion.fromEulerDegrees(x, y, z)` (checked against the ecs-math formula, max 1-|dot| 5e-6); `quat` is the same rotation as (x, y, z, w).
 
 - **Kneel** (end of transform): right knee down, left knee up, left arm hanging with the fist on the ground. The **right arm is a long crane arm** (upper arm 12.4 m, forearm 18.4 m + hand): its hand is planted palm-down on the floor **behind-left** of the body (fingertips about (10.9, 0, -10.8)), the forearm rises from it as a 29 degree ramp to the elbow behind-right (joint (-10, 9.37, -9), cap top 11.17), and the upper arm rises again at 29 degrees to the back edge of the right shoulder pad. Back deck top y 17.0, head top 23.2 (head core 22.6). Ground footprint below y 3 stays within 11 m of the origin except the right forearm/hand (vertex scan of the assembled pose: 0 violations).
-- **Seated** (dormant): 15.9 m tall, cross-legged, left forearm standing as a pillar, torso pitched -20 degrees, **head retracted 5.2 m into the collar** (slides out during the transform). The right hand stays planted at the same spot; the elbow sits 0.6 m lower and 1.6 m further back (arm propped behind the body), so the plates read as forearm armour, not a stair. Chest core centre y 8.44.
+- **Seated** (dormant): a hunched **kneel-sit**: knees forward on the floor, shins folded back under the hips, torso pitched -15 degrees (keeps 20 of the 35 degree forward lean), left fist knuckles-down in front-left, **head retracted 5.2 m into the collar** (slides out during the transform). Top 15.9 m, chest core centre y 8.13. The right hand stays planted at the same spot; the elbow is solved so both arm bones keep their length (about 1.3 m lower, 1.2 m further back), so the plates read as forearm armour, not a stair. Lowest points: left foot sole 0.32 m and right palm edge 0.05 m into the floor (hidden). Sightlines to the chest core from eye height at 6/9/12/18 m: clear at 0 and ±20 degrees everywhere and at ±40 degrees; blocked at 6 m / -60 (right thigh) and from +60 degrees at 12 m and beyond (left arm).
 - **Sweep:** `upperarm_l` + `forearm_l` rotate about pivot (5.2, 14.0, 1.4), axis (1, 1, 1)/sqrt(3): 0 -> -150 degrees raises the arm (telegraph), -150 -> -200 degrees sweeps it across the back deck (forearm centre from (0.5, 18.7, -3.6) to (-1.9, 17.9, -0.4), clear of the head). Tuned on joint positions in Python; not yet watched in-world.
 - **Anchors** (kneel unless noted): `safeStart` (7.93, 2.01, -10.57) r 1.5 on the back of the planted hand; `shoulderCheckpoint` (-6.0, 15.6, 1.8) on the pad; `shoulderZone` (-7.8, 15.0, -5.6)..(4.8, 21.0, 3.4); `ventPlates` (±2.2, 17.0, -4.6); `steamZones` x ±(1.1..3.3), y 16.6..20.5, z -5.5..-3.5; `armZone` = the deck (-4.6, 16.6, -5.5)..(4.6, 20.0, -0.3); `headCore` (0, 22.6, 1.8) r 0.6; `chestCore` kneel (0, 10.31, 1.95), seated (0, 8.44, 1.98), r 0.75; `climbPath` from the fingertips (10.62, 0.52, -10.80) over the forearm, the elbow cap (-10, 11.17, -9) and the upper arm to the pad.
 - **Arena fit:** the planted hand is about 16 m from the arena centre and 4.8 m from the left-back pylon at boss-local (13, 0, -6.5); the elbow (underside about 7.9 m up) is 3.9 m in plan from the right-back pylon at (-13, 0, -6.5).
@@ -70,7 +70,8 @@ Fingers (start, on the floor) -> back of the hand -> 9 armour plates lying on th
 
 - Kneel, back-right view: the long right arm reads as one continuous ramp: lit armour plates with cyan low edges run from the hand on the floor up the forearm to the octagon cap over the elbow hinge, then up the upper arm to the shoulder pad; twin pistons and hoses under the forearm.
 - Kneel, front-right view: the forearm ramp crosses behind the body; the upper arm rises from the elbow behind the right shoulder into the pauldron, whose skirts now hang over the shoulder hub.
-- Seated, front-right: hunched, chest core visible, the right arm propped behind with the hand still planted, left forearm as a pillar.
+- Seated, front-right: a hunched machine sitting on its heels, left fist on the ground like a gorilla, chest core clear between the knees, the long right arm propped behind with the hand still planted.
+- Seated, side: knee and ankle hinges read as joints; the right forearm lies behind the body as a sloped armoured limb.
 
 ### Arena (unchanged, detail pass not done)
 
@@ -154,4 +155,4 @@ Checks (ffmpeg 9.0.1, 2026-11-26, on the encoded `.ogg`): EBU R128 integrated lo
 
 VO checks (same ffmpeg method): -16.0 to -16.4 LUFS, true peak -2.4 to -3.1 dBTP, lead 3.7-8.3 ms (limit 30 ms), every file under 40 KB, spectrograms of raw vs processed looked at (word gaps kept). Words were not checked by speech recognition and **no one has listened yet**.
 
-Total `assets/`: about 1.7 MB.
+Total `assets/`: about 2.9 MB.
