@@ -211,9 +211,12 @@ def surf_basis(s):
 def add_colliders(scn, part):
     """Invisible collider mesh: the same boxes (and octagon) as the visible walk surfaces."""
     S = surfaces(part)
-    if not S:
+    K = [b for b in R.blockers() if b['part'] == part]
+    if not S and not K:
         return None
     C = TP('%s_collider' % part, part)
+    for b in K:  # solid blockers: torso body, shoulder shelf, elbow railing
+        C.boxw(b['size'], b['c'], 'collider', 0.0, basis(*b['axes']))
     for s in S:
         c = s.get('c')
         if 'ramp' in s:
@@ -286,11 +289,28 @@ def build_torso(scn):
         P.seg((x, 12.0, -4.4), (x * 0.9, 16.2, -5.9), 0.18, 'boss_metal_dark', n=6)
     # walk surfaces: shoulder pad, its steps, back deck (+ the left pad, decorative)
     for s in surfaces('torso'):
-        P.boxw(s['size'], s['c'], 'boss_trim', 0.04)
-        if s['name'].startswith('pad_step'):  # glowing riser edge (steps are climbed toward -Z)
-            c, sz = s['c'], s['size']
-            P.boxw((sz[0] - 0.2, 0.06, 0.06), (c[0], c[1] + sz[1] / 2 - 0.08, c[2] + sz[2] / 2 + 0.02),
-                   'seam_emissive')
+        if 'ramp' not in s:
+            P.boxw(s['size'], s['c'], 'boss_trim', 0.04)
+            continue
+        # pad -> deck ramp: wedge on the pad along the deck front edge, plate on top, chevrons, glowing edge
+        (x0, y0, zc), (x1, y1, _) = s['ramp']
+        z0, z1 = R.PAD_RAMP['z']
+        P.hull([(x, y, z) for z in (z0, z1) for x, y in ((x0, y0 - 0.02), (x1, y1 - 0.3), (x1, y0 - 0.02))],
+               'boss_metal', 0.05)
+        ramp_plate(P, s, 'boss_trim', 0.05, shrink=0.05)
+        ac, n, al, c = (Vector(v) for v in R.ramp_frame(s))
+        p0, p1 = Vector(s['ramp'][0]), Vector(s['ramp'][1])
+        for f in (0.25, 0.5, 0.75):
+            q = p0.lerp(p1, f) + n * 0.01
+            for sd in (-1, 1):
+                P.boxw((0.1, 0.03, 0.75), q + ac * sd * 0.3 - al * 0.15, 'seam_emissive', 0,
+                       basis(ac, n, al) @ Matrix.Rotation(math.radians(35 * sd), 4, 'Y'))
+        P.boxw((s['w'] - 0.2, 0.06, 0.1), p0 + al * 0.1 + n * 0.01, 'warning_emissive', 0, basis(ac, n, al))
+    for sd in (-1, 1):  # shoulder-blade shelves between the upper arms and the body (right one is a collider)
+        P.minmax((min(4.6 * sd, 5.6 * sd), 13.2, -5.5), (max(4.6 * sd, 5.6 * sd), R.PAD_TOP, -0.4), 'boss_metal', 0.12)
+        for k in range(3):
+            P.minmax((min(4.6 * sd, 5.62 * sd), 13.6 + k * 0.6, -5.3), (max(4.6 * sd, 5.62 * sd), 13.75 + k * 0.6, -0.6),
+                     'boss_metal_dark')
     lp = R.PAD
     P.minmax((-lp['max'][0], lp['min'][1], lp['min'][2]), (-lp['min'][0], lp['max'][1], lp['max'][2]), 'boss_trim', 0.04)
     for sd in (-1, 1):  # pauldrons: thick shell, outer and front skirts in two layers, down over the shoulder hub
@@ -425,8 +445,14 @@ def build_upperarm_r(scn):
     at, L = R.upper_at, R.UPPER_LEN
     ac, n, al = line_frame(at(0), at(1))
     st = lambda s, *d, **k: _shell_st(at, ac, n, s, *d, **k)  # noqa: E731
-    P.loft([st(-1.0, 1.0, 1.35, 0.85, 1.5), st(1.6, 1.05, 1.6, 0.9, 1.95), st(L - 2.2, 1.05, 1.5, 0.9, 1.75),
-            st(L + 0.25, 1.0, 1.35, 0.85, 1.4)], 'boss_metal', 0.08)
+    nar = [x for x in surfaces('upperarm_r') if x['name'] in R.NARROW]                 # narrow ridge section
+    plan = lambda p: math.hypot(p[0] - R.C_PT[0], p[2] - R.C_PT[2])  # noqa: E731
+    n0 = plan(nar[0]['ramp'][0]) if nar else L
+    n1 = plan(nar[-1]['ramp'][1]) if nar else L
+    wn = (R.NARROW[nar[0]['name']] / 2 - 0.02) if nar else 1.05
+    P.loft([st(-1.0, 1.0, 1.35, 0.85, 1.5), st(1.6, 1.05, 1.6, 0.9, 1.95), st(n0 - 0.25, 1.05, 1.55, 0.9, 1.85),
+            st(n0 + 0.05, wn, 1.5, 0.9, 1.8, ch=0.7), st(n1 - 0.05, wn, 1.45, 0.9, 1.7, ch=0.7),
+            st(n1 + 0.25, 1.05, 1.45, 0.9, 1.65), st(L + 0.25, 1.0, 1.35, 0.85, 1.4)], 'boss_metal', 0.08)
     for s in (0.8, L - 1.4):                                                         # armour bands
         P.loft([st(s, 1.08, 1.68, 0.9, 2.05, dy=-0.02), st(s + 0.35, 1.08, 1.68, 0.9, 2.05, dy=-0.02)],
                'boss_metal_dark', 0.04)
@@ -457,8 +483,27 @@ def build_forearm_r(scn):
     ac, n, al = line_frame(at(0), at(1))
     B = basis(ac, n, al)
     st = lambda s, *d, **k: _shell_st(at, ac, n, s, *d, **k)  # noqa: E731
-    P.loft([st(WS - 0.3, 1.2, 1.4, 0.85, 1.25), st(WS + 5.0, 1.3, 1.75, 0.95, 1.7),
-            st(L - 3.0, 1.3, 1.8, 1.0, 1.9), st(L + 0.8, 1.25, 1.55, 0.95, 1.6)], 'boss_metal', 0.08)
+    # gauntlet shell in segments split by the jump gaps (open slots), dims interpolated wrist -> elbow
+    def dims(s):
+        t = min(1.0, max(0.0, (s - WS) / (L - WS)))
+        return (1.2 + 0.1 * t, 1.4 + 0.4 * t, 0.85 + 0.15 * t, 1.25 + 0.65 * t)
+    segs = R.fore_segments()
+    for k, (a, b) in enumerate(segs):
+        a = WS - 0.3 if k == 0 else a
+        b = L + 0.8 if k == len(segs) - 1 else b
+        P.loft([st(x, *dims(x)) for x in (a, (a + b) / 2, b)], 'boss_metal', 0.08)
+    for g0, gl in R.FORE_GAPS:                                                       # gap: side spars, warning edge
+        for sd in (-1, 1):
+            p, q = Vector(at(g0 - 0.3)), Vector(at(g0 + gl + 0.3))
+            P.seg(p - n * 1.3 + ac * sd * 1.5, q - n * 1.3 + ac * sd * 1.5, 0.35, 'boss_metal_dark', n=8)
+        P.boxw((R.W_FORE - 0.2, 0.06, 0.1), Vector(at(g0)) - al * 0.08 + n * 0.01, 'warning_emissive', 0, B)
+    for js in R.JET_S:                                                               # steam-jet grilles (flush)
+        q = Vector(at(js)) + n * 0.005
+        P.boxw((1.5, 0.02, 1.0), q, 'vent_grille', 0, B)
+        for k in range(4):
+            P.boxw((1.5, 0.03, 0.06), q + al * (-0.36 + k * 0.24), 'boss_metal_dark', 0, B)
+        P.boxw((1.6, 0.03, 0.06), q + al * 0.53, 'warning_emissive', 0, B)
+        P.boxw((1.6, 0.03, 0.06), q - al * 0.53, 'warning_emissive', 0, B)
     # wrist cuff overlapping hand and gauntlet (no gap at the wrist), glowing seam ring
     P.loft([st(WS - 0.8, 1.5, 1.7, 0.85, 1.45, dy=0.05), st(WS + 0.5, 1.5, 1.75, 0.85, 1.55, dy=0.05)],
            'boss_metal_dark', 0.06)
@@ -517,6 +562,12 @@ def build_forearm_r(scn):
     P.seg((cx, E.y, cz), (cx, R.CAP_TOP - R.CAP_T, cz), 1.1, 'boss_metal_dark', n=8, spin=22.5)
     P.seg((cx, R.CAP_TOP - R.CAP_T, cz), (cx, R.CAP_TOP, cz), R.CAP_R, 'boss_trim', n=8, spin=22.5)
     P.seg((cx, R.CAP_TOP - 0.12, cz), (cx, R.CAP_TOP - 0.05, cz), R.CAP_R + 0.03, 'seam_emissive', n=8, spin=22.5)
+    for b in R.blockers():                                                           # elbow-cap railing
+        if b['part'] == 'forearm_r':
+            Bb = basis(*b['axes'])
+            P.boxw(b['size'], b['c'], 'boss_trim', 0.05, Bb)
+            P.boxw((b['size'][0] - 0.1, 0.08, b['size'][2] + 0.04), Vector(b['c']) + Vector((0, b['size'][1] / 2, 0)),
+                   'warning_emissive', 0, Bb)
     walk_plates(P, 'forearm_r')
     return [P.to_object(A.coll(scn))]
 

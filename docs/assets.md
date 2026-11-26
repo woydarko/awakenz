@@ -13,58 +13,56 @@ Built by `assets/source/titan_parts.py` from the pose, route and anchors in `ass
 | Path | Part | Meshes | Triangles | Size |
 |---|---|---|---|---|
 | `boss_pelvis.glb` | hips, belt + pouches, hip axles, hip-to-spine rams, rear exhausts | `boss_pelvis` | 2,256 | 128 KB |
-| `boss_torso.glb` | hunched chest, back carapace, **back deck**, both pauldrons (thick shell + two-layer skirts), pad steps, waist rams, back hoses, collar exhausts | `boss_torso`, `core_chest_housing`, `core_chest`, `vent_l`, `vent_r`, `torso_collider` | 4,644 (+48) | 259 KB |
+| `boss_torso.glb` | hunched chest, back carapace, **back deck**, both pauldrons, **pad-to-deck ramp** (27 degrees, chevrons), shoulder-blade shelves, waist rams, back hoses, collar exhausts | `boss_torso`, `core_chest_housing`, `core_chest`, `vent_l`, `vent_r`, `torso_collider` | 4,852 (+60) | 271 KB |
 | `boss_head.glb` | helm, visor, layered crest, horns, jaw hinges + rams, neck hoses, crown core | `boss_head`, `core_head` | 2,544 | 142 KB |
-| `boss_upperarm_r.glb` | right upper arm: second ramp (5 armour plates) from the elbow cap to the pad, shoulder piston, hoses | `boss_upperarm_r`, `upperarm_r_collider` | 2,260 (+60) | 132 KB |
-| `boss_forearm_r.glb` | right forearm ramp (9 armour plates), planted hand + 4 fingers, wrist cuff, elbow hinge + octagon cap, twin pistons, hoses | `boss_forearm_r`, `forearm_r_collider` | 5,068 (+160) | 290 KB |
+| `boss_upperarm_r.glb` | right upper arm: second ramp (5 armour plates, 2 of them a 1.3 m narrow ridge) from the elbow cap to the pad, shoulder piston, hoses | `boss_upperarm_r`, `upperarm_r_collider` | 2,452 (+60) | 142 KB |
+| `boss_forearm_r.glb` | right forearm ramp (8 armour plates in 3 runs split by 2 jump gaps), 2 steam-jet grilles, planted hand + 4 fingers, wrist cuff, elbow hinge + octagon cap with railing, twin pistons, hoses | `boss_forearm_r`, `forearm_r_collider` | 5,676 (+196) | 325 KB |
 | `boss_upperarm_l.glb` | left upper arm (sweeps), octagon shell, hose | `boss_upperarm_l` | 636 | 36 KB |
 | `boss_forearm_l.glb` | left forearm + fist (sweeps), elbow hinge, piston, knuckles, thumb | `boss_forearm_l` | 1,552 | 87 KB |
 | `boss_thigh_r.glb` / `boss_thigh_l.glb` | thighs: octagon shells, layered front lames, pistons, hoses | one mesh each | 536 / 536 | 32 / 32 KB |
 | `boss_shin_r.glb` / `boss_shin_l.glb` | shins, knee and ankle hinges, knee guards, feet | one mesh each | 1,720 / 1,808 | 95 / 100 KB |
 
-**Boss total: 23,560 triangles** (budget 40,000) + 268 collider triangles, 1.34 MB. Shapes: chamfered-octagon lofted limbs, cylinder hinges at elbows, knees, ankles, hips and jaw, hydraulic rams, sagging hoses, layered (overlapping) lames and skirts, bevelled edges. The old `boss_legs`, `boss_arm_l`, `boss_arm_r` GLBs and the old part scripts are deleted; `boss_torso` and `boss_head` keep their names with new content. `src/scene/boss.ts` still loads the old files until the scene is moved to the new rig.
+**Boss total: 24,568 triangles** (budget 40,000) + 316 collider triangles, 1.36 MB. Shapes: chamfered-octagon lofted limbs, cylinder hinges at elbows, knees, ankles, hips and jaw, hydraulic rams, sagging hoses, layered (overlapping) lames and skirts, bevelled edges. The old `boss_legs`, `boss_arm_l`, `boss_arm_r` GLBs and the old part scripts are deleted; `boss_torso` and `boss_head` keep their names with new content. `src/scene/boss.ts` still loads the old files until the scene is moved to the new rig.
 
 Materials (stable names): `boss_metal` `#2B3440`, `boss_metal_dark` `#1A2129`, `boss_trim` `#4A5664`, `boss_trim_worn` `#6B7785` (edge wear strips), `vent_grille` `#11161C`, `core_emissive` (chest core only), `core_head_emissive` (head core only), `eye_emissive` (visor), `seam_emissive` (cyan `#22D3EE`: riser seam on every climb step, chest seams, deck edge, elbow cap), `warning_emissive` (red `#FF5A36`: pad lips, vent tops, vent stand-spot marks), `collider` (only on `_collider` meshes). Emission strength 2.5-4 (`KHR_materials_emissive_strength`).
 
-Colliders: `forearm_r_collider` (fingers ramp, hand ramp, 9 forearm ramp plates, octagonal elbow cap), `upperarm_r_collider` (5 ramp plates), `torso_collider` (shoulder pad, 2 steps, back deck). Ramp colliders are tilted boxes that abut end to end (one continuous slope); the visible plates are the same boxes bevelled and 0.1 m shorter, with side rails and grip bars. Set `invisibleMeshesCollisionMask` to physics. The rest of the body has no collider: use `visibleMeshesCollisionMask` or primitives where the player must not pass through a limb.
+Colliders: `forearm_r_collider` (fingers ramp, hand ramp, 8 forearm ramp plates, octagonal elbow cap, 4-sided cap railing 1.1 m high), `upperarm_r_collider` (5 ramp plates), `torso_collider` (shoulder pad, pad-to-deck ramp, back deck, **solid torso block** under the deck x -4.8..4.8, y 9..16.6, z -5.9..-0.4, and a **shoulder shelf** x -5.6..-4.6, y 9..15.6, z -5.5..-0.4 that closes the gap between the upper arm and the body). Ramp colliders are tilted boxes that abut end to end; the visible plates are the same boxes bevelled and 0.1 m shorter. Nothing inside the body is reachable: the deck sits on the torso block and the shelf top is flush with the pad. Set `invisibleMeshesCollisionMask` to physics. The rest of the body has no collider.
 
 ### Rig (`assets/models/boss_rig.json`)
 
 Boss-local DCL axes (x right, y up, z forward; boss faces +Z; boss right = -X), metres, degrees, origin on the floor under the pelvis. Parts are flat: set each entity to `parts.<p>.seated` or `.kneel` and tween between them. `rot` is for `Quaternion.fromEulerDegrees(x, y, z)` (checked against the ecs-math formula, max 1-|dot| 5e-6); `quat` is the same rotation as (x, y, z, w).
 
-- **Kneel** (end of transform): right knee down, left knee up, left arm hanging with the fist on the ground. The **right arm is a long crane arm** (upper arm 12.4 m, forearm 18.4 m + hand): its hand is planted palm-down on the floor **behind-left** of the body (fingertips about (10.9, 0, -10.8)), the forearm rises from it as a 29 degree ramp to the elbow behind-right (joint (-10, 9.37, -9), cap top 11.17), and the upper arm rises again at 29 degrees to the back edge of the right shoulder pad. Back deck top y 17.0, head top 23.2 (head core 22.6). Ground footprint below y 3 stays within 11 m of the origin except the right forearm/hand (vertex scan of the assembled pose: 0 violations).
+- **Kneel** (end of transform): right knee down, left knee up, left arm hanging with the fist on the ground. The **right arm is a long crane arm** (upper arm 12.4 m, forearm 18.4 m + hand): its hand is planted palm-down on the floor **behind-left** of the body (fingertips about (10.9, 0, -10.8)), the forearm rises from it as a 29 degree ramp to the elbow behind-right (joint (-10, 9.37, -9), cap top 11.17), and the upper arm rises again at 29 degrees to the back edge of the right shoulder pad. From there a 27 degree ramp on the pad, along the deck's front edge, rises toward +X onto the back deck. Back deck top y 17.0, head top 23.2 (head core 22.6). Ground footprint below y 3 stays within 11 m of the origin except the right forearm/hand (vertex scan of the assembled pose: 0 violations).
 - **Seated** (dormant): a hunched **kneel-sit**: knees forward on the floor, shins folded back under the hips, torso pitched -15 degrees (keeps 20 of the 35 degree forward lean), left fist knuckles-down in front-left, **head retracted 5.2 m into the collar** (slides out during the transform). Top 15.9 m, chest core centre y 8.13. The right hand stays planted at the same spot; the elbow is solved so both arm bones keep their length (about 1.3 m lower, 1.2 m further back), so the plates read as forearm armour, not a stair. Lowest points: left foot sole 0.32 m and right palm edge 0.05 m into the floor (hidden). Sightlines to the chest core from eye height at 6/9/12/18 m: clear at 0 and ±20 degrees everywhere and at ±40 degrees; blocked at 6 m / -60 (right thigh) and from +60 degrees at 12 m and beyond (left arm).
 - **Sweep:** `upperarm_l` + `forearm_l` rotate about pivot (5.2, 14.0, 1.4), axis (1, 1, 1)/sqrt(3): 0 -> -150 degrees raises the arm (telegraph), -150 -> -200 degrees sweeps it across the back deck (forearm centre from (0.5, 18.7, -3.6) to (-1.9, 17.9, -0.4), clear of the head). Tuned on joint positions in Python; not yet watched in-world.
-- **Anchors** (kneel unless noted): `safeStart` (7.93, 2.01, -10.57) r 1.5 on the back of the planted hand; `shoulderCheckpoint` (-6.0, 15.6, 1.8) on the pad; `shoulderZone` (-7.8, 15.0, -5.6)..(4.8, 21.0, 3.4); `ventPlates` (±2.2, 17.0, -4.6); `steamZones` x ±(1.1..3.3), y 16.6..20.5, z -5.5..-3.5; `armZone` = the deck (-4.6, 16.6, -5.5)..(4.6, 20.0, -0.3); `headCore` (0, 22.6, 1.8) r 0.6; `chestCore` kneel (0, 10.31, 1.95), seated (0, 8.44, 1.98), r 0.75; `climbPath` from the fingertips (10.62, 0.52, -10.80) over the forearm, the elbow cap (-10, 11.17, -9) and the upper arm to the pad.
+- **Anchors** (kneel unless noted): `safeStart` (7.93, 2.01, -10.57) r 1.5 on the back of the planted hand; `shoulderCheckpoint` (-6.0, 15.6, 1.8) on the pad; `shoulderZone` (-7.8, 15.0, -5.6)..(4.8, 21.0, 3.4); `ventPlates` (±2.2, 17.0, -4.6); `steamZones` x ±(1.1..3.3), y 16.6..20.5, z -5.5..-3.5; `armZone` = the deck (-4.6, 16.6, -5.5)..(4.6, 20.0, -0.3); `headCore` (0, 22.6, 1.8) r 0.6; `chestCore` kneel (0, 10.31, 1.95), seated (0, 8.44, 1.98), r 0.75; `climbPath` = one point per walk surface (19), fingertips (10.62, 0.52, -10.80) -> elbow cap (-10, 11.17, -9) -> pad (-6.2, 15.6, 0.9) -> pad ramp (-4.35, 16.3, 0.55) -> deck (-3.0, 17.0, -1.0); `jumpGaps` takeoff/landing points; `padRamp` from/to/width.
 - **Arena fit:** the planted hand is about 16 m from the arena centre and 4.8 m from the left-back pylon at boss-local (13, 0, -6.5); the elbow (underside about 7.9 m up) is 3.9 m in plan from the right-back pylon at (-13, 0, -6.5).
 
 ### Climb route (kneel pose, measured)
 
-Fingers (start, on the floor) -> back of the hand -> 9 armour plates lying on the forearm (a straight 29 degree ramp, walking from behind-left toward behind-right) -> elbow cap (flat octagon, turn about 110 degrees) -> 5 plates on the upper arm (29 degree ramp) -> back edge of the shoulder pad (checkpoint) -> 2 steps on the pad's inner strip (climbed toward -Z) -> back deck. Ramp plates abut with no lip; flat tops are the cap, pad, steps and deck. Rise = step up where the walk crosses onto the surface; tread = path length walked on it (route polyline sampled every 2 cm; on ramps any tread is fine); gap = path length on neither; width = standing width across the path; slope = ramp angle. Rules: slope <= 30 degrees, or flat with tread >= 1.0 m; rise <= 0.5 m; gap <= 1.5 m; width >= 1.2 m. **All 21 surfaces pass.** Headroom (ray straight up from each route point, assembled kneel pose in Blender): nothing within 9.9 m over any route point. Surface check (ray down every 0.25 m along the route): the first visible mesh is the walk top everywhere except the 0.02 m gaps between fingers. Not yet walked in the Explorer.
+Fingers (start, on the floor) -> back of the hand -> forearm: 29 degree ramp of armour plates in 3 runs separated by **2 jump gaps** (0.84 m horizontal, landing 0.48 m higher, warning-red takeoff edge, open slot down to the floor) with **steam-jet grilles** (flush, walkable) at boss-local (3.15, 4.67, -10.15) and (-5.32, 9.39, -9.41) -> elbow cap (flat octagon with a 1.1 m **railing** on the 4 edges away from both ramps; open toward the forearm and the upper arm) -> upper arm: 29 degree ramp, plates 2 and 3 a **1.3 m narrow ridge** -> back edge of the shoulder pad (checkpoint) -> **pad-to-deck ramp** (27.4 degrees, 1.7 m wide, x -5.7..-3.0 along the deck front edge z -0.3..1.4) -> back deck. Rise = step up from the last supported point (so a jump gap counts its real height); tread = path length walked on it (route polyline sampled every 2 cm; on ramps any tread is fine); gap = path length with nothing underfoot; width = standing width across the path; slope = ramp angle. Rules: slope <= 30 degrees, or flat with tread >= 1.0 m; rise <= 0.5 m; gap <= 1.5 m with a landing >= 1.2 m; width >= 1.2 m. **All 19 surfaces pass.** Checked in Blender on the assembled kneel pose: ray down every 0.25 m along the route hits the collider exactly at the walk top and the first visible mesh within 0.15 m (except the 0.02 m slots between fingers); nothing within 9.9 m above any route point; the reported hole at (-5.3, 15.9, -2.8) now hits the shelf collider at 15.6. Not yet re-walked in the Explorer.
 
 | # | Surface | Part | Top y | Rise | Tread | Gap | Width | Slope | Result |
 |---|---|---|---|---|---|---|---|---|---|
 | 0 | fingers | forearm_r | 1.46 | 0.36 | 1.98 | 0.00 | 3.20 | 29.0 | pass |
-| 1 | hand | forearm_r | 2.79 | 0.00 | 2.39 | 0.00 | 3.40 | 29.0 | pass |
-| 2 | fore_00 | forearm_r | 3.72 | -0.00 | 1.68 | 0.00 | 2.60 | 29.0 | pass |
-| 3 | fore_01 | forearm_r | 4.65 | -0.00 | 1.68 | 0.00 | 2.60 | 29.0 | pass |
-| 4 | fore_02 | forearm_r | 5.58 | 0.00 | 1.68 | 0.00 | 2.60 | 29.0 | pass |
-| 5 | fore_03 | forearm_r | 6.51 | 0.00 | 1.68 | 0.00 | 2.60 | 29.0 | pass |
-| 6 | fore_04 | forearm_r | 7.45 | 0.00 | 1.70 | 0.00 | 2.60 | 29.0 | pass |
-| 7 | fore_05 | forearm_r | 8.38 | 0.00 | 1.66 | 0.00 | 2.60 | 29.0 | pass |
-| 8 | fore_06 | forearm_r | 9.31 | 0.00 | 1.70 | 0.00 | 2.60 | 29.0 | pass |
-| 9 | fore_07 | forearm_r | 10.24 | 0.00 | 1.66 | 0.00 | 2.60 | 29.0 | pass |
-| 10 | fore_08 | forearm_r | 11.17 | 0.00 | 1.68 | 0.00 | 2.60 | 29.0 | pass |
-| 11 | elbow_cap | forearm_r | 11.17 | 0.00 | 2.96 | 0.00 | 3.20 | 0.0 | pass |
-| 12 | upper_00 | upperarm_r | 12.05 | 0.00 | 1.60 | 0.00 | 2.20 | 29.0 | pass |
-| 13 | upper_01 | upperarm_r | 12.94 | 0.00 | 1.60 | 0.00 | 2.20 | 29.0 | pass |
-| 14 | upper_02 | upperarm_r | 13.83 | 0.00 | 1.60 | 0.00 | 2.20 | 29.0 | pass |
-| 15 | upper_03 | upperarm_r | 14.71 | 0.00 | 1.60 | 0.00 | 2.20 | 29.0 | pass |
-| 16 | upper_04 | upperarm_r | 15.60 | 0.00 | 1.57 | 0.00 | 2.20 | 29.0 | pass |
-| 17 | shoulder_pad | torso | 15.60 | 0.02 | 3.58 | 0.00 | 3.60 | 0.0 | pass |
-| 18 | pad_step_1 | torso | 16.07 | 0.47 | 1.51 | 0.00 | 1.60 | 0.0 | pass |
-| 19 | pad_step_2 | torso | 16.53 | 0.47 | 1.10 | 0.00 | 1.60 | 0.0 | pass |
-| 20 | back_deck | torso | 17.00 | 0.47 | - | 0.00 | 5.20 | 0.0 | pass |
+| 1 | hand | forearm_r | 2.79 | 0.01 | 2.41 | 0.00 | 3.40 | 29.0 | pass |
+| 2 | fore_00 | forearm_r | 3.82 | 0.01 | 1.85 | 0.00 | 2.60 | 29.0 | pass |
+| 3 | fore_01 | forearm_r | 4.86 | 0.01 | 1.87 | 0.00 | 2.60 | 29.0 | pass |
+| 4 | fore_02 | forearm_r | 5.89 | 0.01 | 1.87 | 0.00 | 2.60 | 29.0 | pass |
+| 5 | fore_03 | forearm_r | 7.29 | 0.48 | 1.68 | 0.84 | 2.60 | 29.0 | pass |
+| 6 | fore_04 | forearm_r | 8.22 | 0.01 | 1.68 | 0.00 | 2.60 | 29.0 | pass |
+| 7 | fore_05 | forearm_r | 9.51 | 0.48 | 1.49 | 0.84 | 2.60 | 29.0 | pass |
+| 8 | fore_06 | forearm_r | 10.34 | 0.01 | 1.49 | 0.00 | 2.60 | 29.0 | pass |
+| 9 | fore_07 | forearm_r | 11.17 | 0.01 | 1.49 | 0.00 | 2.60 | 29.0 | pass |
+| 10 | elbow_cap | forearm_r | 11.17 | 0.01 | 2.95 | 0.00 | 3.20 | 0.0 | pass |
+| 11 | upper_00 | upperarm_r | 12.05 | 0.00 | 1.60 | 0.00 | 2.20 | 29.0 | pass |
+| 12 | upper_01 | upperarm_r | 12.94 | 0.01 | 1.60 | 0.00 | 2.20 | 29.0 | pass |
+| 13 | upper_02 | upperarm_r | 13.83 | 0.01 | 1.60 | 0.00 | 1.30 | 29.0 | pass |
+| 14 | upper_03 | upperarm_r | 14.71 | 0.01 | 1.60 | 0.00 | 1.30 | 29.0 | pass |
+| 15 | upper_04 | upperarm_r | 15.60 | 0.01 | 1.53 | 0.00 | 2.20 | 29.0 | pass |
+| 16 | shoulder_pad | torso | 15.60 | 0.07 | 1.81 | 0.00 | 3.60 | 0.0 | pass |
+| 17 | pad_ramp | torso | 17.00 | 0.00 | 2.51 | 0.00 | 1.70 | 27.4 | pass |
+| 18 | back_deck | torso | 17.00 | 0.32 | - | 0.00 | 5.20 | 0.0 | pass |
 
 ### Renders (scratch dir, not in the repo)
 
