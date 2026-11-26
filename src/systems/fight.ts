@@ -7,7 +7,8 @@ import { ARENA_CENTER, ARENA_RADIUS_M, CONTROLS_CARD_MS, TRANSFORM_MS } from '..
 import { ArenaRefs, buildArena, COLOR, paint, show } from '../scene/arena.ts'
 import { BossRefs, buildBoss, collapseBoss, poseBoss, setPlatforms, setShield, sweepArm } from '../scene/boss.ts'
 import { buildEffects, EffectRefs, setRing, setSlam, setSteam } from '../scene/effects.ts'
-import { music, sfx } from '../scene/audio.ts'
+import { music, sfx, voice } from '../scene/audio.ts'
+import { LINES, type LineId } from '../logic/lines.ts'
 
 let state: FightState = initialState()
 let arena: ArenaRefs
@@ -25,6 +26,11 @@ let inArena = false
 let bannerText = ''
 let bannerUntilMs = 0
 let hitUntilMs = 0
+let subtitle = ''
+let subtitleUntilMs = 0
+let shieldLineDone = false
+let hitLines = 0
+let deathLines = 0
 
 export function getState(): FightState {
   return state
@@ -43,6 +49,17 @@ export function getControlsVisible(): boolean {
 // One big call at a time (DESIGN_SYSTEM: never more than one banner); a newer one replaces it.
 export function getBanner(): string {
   return nowMs < bannerUntilMs ? bannerText : ''
+}
+
+// Subtitle for the boss line playing now.
+export function getSubtitle(): string {
+  return nowMs < subtitleUntilMs ? subtitle : ''
+}
+
+function say(id: LineId): void {
+  voice(id)
+  subtitle = LINES[id].text
+  subtitleUntilMs = nowMs + LINES[id].ms + 600
 }
 
 export function getInArena(): boolean {
@@ -123,12 +140,15 @@ function applyEvents(events: FightEvent[]): void {
         controlsDone = true
         music(true)
         sfx('rumble')
+        say('intro')
         break
       case 'PylonCharged':
         sfx('charge')
         break
       case 'ShieldBroken':
         sfx('shield_break')
+        if (!shieldLineDone) say('shield')
+        shieldLineDone = true
         banner('SHIELD DOWN')
         break
       case 'Shielded':
@@ -138,15 +158,19 @@ function applyEvents(events: FightEvent[]): void {
         sfx('rumble')
         break
       case 'VentBroken':
-        sfx('shield_break')
+        sfx('vent_break')
         paint(boss.vents[e.index], COLOR.dark)
         break
       case 'BossHit':
-        sfx('hit')
+        sfx('boss_hit')
+        say(hitLines++ % 2 === 0 ? 'hit_1' : 'hit_2')
         break
       case 'PlayerHit':
         hitUntilMs = nowMs + 300
         sfx('hit')
+        break
+      case 'PlayerDied':
+        say((['death_1', 'death_2', 'death_3'] as const)[deathLines++ % 3])
         break
       case 'Respawn':
         teleport(e.at)
@@ -160,9 +184,11 @@ function applyEvents(events: FightEvent[]): void {
         show(arena.safeRing, true)
         paint(boss.chestCore, COLOR.red, 2)
         paint(boss.headCore, COLOR.red, 2)
-        sfx('rumble')
+        sfx('transform')
+        say('rise')
         break
       case 'SteamTelegraph':
+        sfx('steam_warn')
         // Vents flash white just before the burst.
         state.vents.forEach((v, i) => !v.broken && paint(boss.vents[i], COLOR.white, 4))
         break
@@ -175,18 +201,22 @@ function applyEvents(events: FightEvent[]): void {
         break
       case 'CheckpointReached':
         flash('Checkpoint: shoulder')
+        say('shoulder')
         break
       case 'ArmTelegraph':
         sfx('rumble')
         break
       case 'ArmSweep':
+        sfx('arm_sweep')
         sweepArm(boss, true)
         break
       case 'FinalStarted':
         paint(boss.headCore, COLOR.red, 8)
         banner('HEAD CORE EXPOSED', 3000)
+        say('final')
         break
       case 'CollapseStarted':
+        say('defeat')
         collapseBoss(boss)
         sfx('rumble')
         break
@@ -196,6 +226,7 @@ function applyEvents(events: FightEvent[]): void {
         break
       case 'Reset':
         music(false)
+        shieldLineDone = false
         resetVisuals()
         break
     }

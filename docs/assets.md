@@ -1,6 +1,6 @@
 # Assets
 
-All models and audio in this repo are original work made for Awakenz (no AI 3D generation, no ForgeGUI, no third-party packs). License: MIT with the repo.
+Models and the music loop are original work made for Awakenz (no AI 3D generation, no ForgeGUI, no third-party packs), MIT with the repo. Sound effects and the boss voice are AI-generated with ElevenLabs (Starter plan, commercial license; details in the Audio section); the boss voice is an original designed voice, not a clone.
 
 ## Models (`assets/models/`)
 

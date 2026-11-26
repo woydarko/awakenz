@@ -153,3 +153,12 @@ test('HUD objective copy per state (plan Task 10)', () => {
   assert.equal(objectiveText(s({ phase: 'final' }), true), 'Click the head core')
   assert.equal(objectiveText(s({ phase: 'victory' }), true), '')
 })
+
+test('every boss line has its audio file and fits 4.5 s', async () => {
+  const { existsSync } = await import('node:fs')
+  const { LINES } = await import('../src/logic/lines.ts')
+  for (const [id, l] of Object.entries(LINES)) {
+    assert.ok(existsSync(`assets/audio/vo_${id}.ogg`), `missing vo_${id}.ogg`)
+    assert.ok(l.ms <= 4500 && !/[!—]/.test(l.text), id)
+  }
+})

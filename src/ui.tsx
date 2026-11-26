@@ -10,6 +10,7 @@ import {
   getHitFlash,
   getInArena,
   getState,
+  getSubtitle,
   requestPlayAgain
 } from './systems/fight.ts'
 import { C, EDGE, RADIUS, SPACE, TYPE } from './ui/tokens.ts'
@@ -225,6 +226,18 @@ export function Hud() {
         {progress > 0 && <ChargeRing progress={progress} />}
         {s.phase === 'victory' && <VictoryPanel s={s} />}
       </UiEntity>
+      {getSubtitle() !== '' && (
+        <UiEntity
+          uiTransform={{
+            margin: { bottom: 2 * SPACE },
+            padding: { left: 2 * SPACE, right: 2 * SPACE },
+            borderRadius: RADIUS
+          }}
+          uiBackground={{ color: C.surface }}
+        >
+          <Text value={getSubtitle()} size={TYPE.body} width={1100} />
+        </UiEntity>
+      )}
       {!preFight && s.phase !== 'victory' && <Hearts hearts={s.hearts} flash={getHitFlash()} />}
       {fighting && (
         <UiEntity uiTransform={{ positionType: 'absolute', position: { bottom: EDGE, right: EDGE } }}>

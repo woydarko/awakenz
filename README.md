@@ -35,9 +35,10 @@ npm run start     # local preview
 - Design, direction and playtesting: Darko.
 - Code: written with AI coding assistance (Claude, Anthropic, via Claude Code).
 - 3D models: original, built procedurally in Blender 5.1 by Python (`bpy`) scripts in `assets/source/`, written and run by an AI coding agent (Claude) through BlenderMCP. No AI 3D-generation models and no third-party asset packs. Details and triangle counts: `docs/assets.md`.
-- Audio: original, synthesized in code (`assets/source/audio_synth.py`, numpy) by the same AI coding agent. No recorded samples or third-party packs.
+- Music: original, synthesized in code (`assets/source/audio_synth.py`, numpy) by the same AI coding agent.
+- Sound effects and boss voice: AI-generated with ElevenLabs (sound effects model and an original designed voice, no cloning; Starter plan with commercial license). Boss lines written for this game. Details: `docs/assets.md`.
 - Decentraland SDK7 (`@dcl/sdk`).
 
 ## License
 
-MIT, see `LICENSE`. Covers the code, models and audio in this repository.
+MIT, see `LICENSE`. Covers the code, models and music. ElevenLabs-generated audio is used under the ElevenLabs terms for the owner's plan.
