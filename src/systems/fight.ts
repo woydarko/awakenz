@@ -248,7 +248,7 @@ function applyEvents(events: FightEvent[]): void {
         break
       case 'SlapTelegraph':
         // Hand rises over the ramp, red circle marks the spot, then it comes down at the Slap event.
-        setSlapMark(fx, true)
+        setSlapMark(fx, e.at)
         sfx('rumble')
         armSlapKneel(boss, e.at, 'raise', SLAP_TELEGRAPH_MS - SLAM_LEAD_MS)
         later(
@@ -257,7 +257,7 @@ function applyEvents(events: FightEvent[]): void {
         )
         break
       case 'Slap':
-        setSlapMark(fx, false)
+        setSlapMark(fx, null)
         sfx('arm_sweep')
         later(600, () => state.phase === 'p2' && sweepArm(boss, 'rest', 700))
         break
@@ -286,8 +286,8 @@ function applyEvents(events: FightEvent[]): void {
         sweepArm(boss, 'sweep', ARM_SWEEP_MS)
         break
       case 'FinalStarted':
-        setSlapMark(fx, false)
-        ;[0, 1].forEach((i) => setJet(fx, i, 'off'))
+        setSlapMark(fx, null)
+        fx.jets.forEach((_, i) => setJet(fx, i, 'off'))
         paint(boss.headCore, COLOR.red, 8)
         banner('HEAD CORE EXPOSED', 3000)
         say('final')
@@ -335,8 +335,8 @@ function sync(prev: FightState, s: FightState): void {
 }
 
 function resetVisuals(): void {
-  setSlapMark(fx, false)
-  ;[0, 1].forEach((i) => setJet(fx, i, 'off'))
+  setSlapMark(fx, null)
+  fx.jets.forEach((_, i) => setJet(fx, i, 'off'))
   poseBoss(boss, 'seated', 0)
   paint(arena.floor, COLOR.floor)
   show(arena.safeRing, false)

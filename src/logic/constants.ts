@@ -88,16 +88,21 @@ export const SHOULDER_ZONE: { min: Vec3; max: Vec3 } = {
 // Steam jets: each is on for JET_ON_MS out of every JET_PERIOD_MS (offsets differ), hissing JET_TELEGRAPH_MS first.
 export const ARM_JET_ZONES: { min: Vec3; max: Vec3 }[] = [
   { min: { x: 19.9, y: 3.7, z: 33.4 }, max: { x: 21.9, y: 8.2, z: 36.9 } },
-  { min: { x: 28.4, y: 8.4, z: 32.6 }, max: { x: 30.4, y: 12.9, z: 36.2 } }
+  { min: { x: 28.4, y: 8.4, z: 32.6 }, max: { x: 30.4, y: 12.9, z: 36.2 } },
+  // Upper arm, on the narrow ridge between the elbow cap and the shoulder pad.
+  { min: { x: 31.0, y: 12.5, z: 28.7 }, max: { x: 33.0, y: 17, z: 30.7 } }
 ]
 export const JET_PERIOD_MS = 3000
 export const JET_ON_MS = 1200
 export const JET_TELEGRAPH_MS = 500
-export const JET_OFFSET_MS = [0, 1500]
+export const JET_OFFSET_MS = [0, 1500, 750]
 // Left-hand slap on the ramp, once per arm cycle (well before the deck sweep at the end of the cycle).
 export const SLAP_POS: Vec3 = { x: 25.2, y: 7.1, z: 34.77 }
 export const SLAP_RADIUS_M = 2.2
-export const SLAP_AT_MS = 3200
+export const SLAP_AT_MS = 2400
+// Second slap on the upper arm, later in the same arm cycle (review 2026-11-26: read the pattern, then go).
+export const SLAP2_POS: Vec3 = { x: 31.4, y: 13.8, z: 28.3 }
+export const SLAP2_AT_MS = 5000
 export const SLAP_TELEGRAPH_MS = 1200
 export const SLAP_IMPACT_MS = 300
 export const ARM_PERIOD_MS = 8000

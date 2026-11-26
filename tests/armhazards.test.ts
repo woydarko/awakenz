@@ -12,6 +12,8 @@ import {
   JET_PERIOD_MS,
   JET_TELEGRAPH_MS,
   SLAP_AT_MS,
+  SLAP2_AT_MS,
+  SLAP2_POS,
   SLAP_IMPACT_MS,
   SLAP_POS,
   SLAP_RADIUS_M,
@@ -50,7 +52,7 @@ function stepLog(s: FightState, pos: Vec3, ms: number, frame = 50) {
 
 test('each forearm jet: telegraph, then on for JET_ON_MS, every JET_PERIOD_MS', () => {
   const { log } = stepLog(p2({ invulnMs: Number.POSITIVE_INFINITY }), FOOT_SAFE_POS, JET_PERIOD_MS * 2 + 1500)
-  for (const i of [0, 1]) {
+  for (const i of ARM_JET_ZONES.map((_, k) => k)) {
     const mine = log.filter((l) => 'index' in l.e && l.e.index === i && l.e.type.startsWith('Jet'))
     const tele = mine.filter((l) => l.e.type === 'JetTelegraph').map((l) => l.t)
     const on = mine.filter((l) => l.e.type === 'JetOn').map((l) => l.t)
@@ -85,11 +87,24 @@ test('the slap is telegraphed and hits only near its spot during the impact', ()
 test('arm hazards never cover a checkpoint or the safe start', () => {
   for (const c of [CHECKPOINT_POS.foot, CHECKPOINT_POS.shoulder, FOOT_SAFE_POS]) {
     for (const z of ARM_JET_ZONES) assert.ok(!inBox(c, z))
-    assert.ok(dist2d(c, SLAP_POS) > SLAP_RADIUS_M)
+    for (const p of [SLAP_POS, SLAP2_POS]) assert.ok(dist2d(c, p) > SLAP_RADIUS_M)
   }
 })
 
 test('arm hazards stop in the final phase', () => {
   const r = run({ ...p2(), phase: 'final' }, at(centre(ARM_JET_ZONES[0])), JET_PERIOD_MS * 2)
   assert.ok(!r.events.some((e) => e.type.startsWith('Jet') || e.type.startsWith('Slap') || e.type === 'PlayerHit'))
+})
+
+test('three jets (two on the forearm, one on the upper arm) and a second slap on the upper arm', () => {
+  assert.equal(ARM_JET_ZONES.length, 3)
+  // The upper-arm jet is above the elbow cap (y 11.2) and below the shoulder pad (15.6).
+  assert.ok(ARM_JET_ZONES[2].min.y > 11 && ARM_JET_ZONES[2].min.y < 15.6)
+  const s = p2({ armCycleMs: SLAP2_AT_MS - SLAP_TELEGRAPH_MS - 100 })
+  const { log } = stepLog(s, SLAP2_POS, SLAP_TELEGRAPH_MS + 100 + SLAP_IMPACT_MS + 100)
+  const slap = log.find((l) => l.e.type === 'Slap')
+  assert.ok(slap && slap.e.type === 'Slap' && slap.e.at === SLAP2_POS)
+  assert.ok(log.some((l) => l.e.type === 'PlayerHit'))
+  // The two slaps and the deck sweep never overlap within one arm cycle (rest tween ~1.3 s after each slap).
+  assert.ok(SLAP_AT_MS + 1300 < SLAP2_AT_MS - SLAP_TELEGRAPH_MS)
 })

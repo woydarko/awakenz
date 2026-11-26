@@ -12,6 +12,8 @@ import {
   JET_PERIOD_MS,
   JET_TELEGRAPH_MS,
   SLAP_AT_MS,
+  SLAP2_AT_MS,
+  SLAP2_POS,
   SLAP_IMPACT_MS,
   SLAP_POS,
   SLAP_RADIUS_M,
@@ -82,7 +84,7 @@ export function initialState(): FightState {
     fallPending: false,
     steamHit: false,
     jetCycleMs: 0,
-    jetHit: [false, false],
+    jetHit: [false, false, false],
     steamCycleMs: 0,
     armCycleMs: 0,
     armState: 'idle'
@@ -299,10 +301,16 @@ function stepArmHazards(s: FightState, pos: Vec3, dt: number, armBefore: number,
   })
   const now = s.armCycleMs
   const crossedArm = (x: number) => armBefore < x && now >= x
-  if (crossedArm(SLAP_AT_MS - SLAP_TELEGRAPH_MS)) events.push({ type: 'SlapTelegraph', at: SLAP_POS })
-  if (crossedArm(SLAP_AT_MS)) events.push({ type: 'Slap', at: SLAP_POS })
-  const impact = now >= SLAP_AT_MS && now < SLAP_AT_MS + SLAP_IMPACT_MS
-  if (impact && dist2d(pos, SLAP_POS) <= SLAP_RADIUS_M && Math.abs(pos.y - SLAP_POS.y) < 3) applyHit(s, events)
+  for (const slap of [
+    { pos: SLAP_POS, at: SLAP_AT_MS },
+    { pos: SLAP2_POS, at: SLAP2_AT_MS }
+  ]) {
+    if (crossedArm(slap.at - SLAP_TELEGRAPH_MS)) events.push({ type: 'SlapTelegraph', at: slap.pos })
+    if (crossedArm(slap.at)) events.push({ type: 'Slap', at: slap.pos })
+    const impact = now >= slap.at && now < slap.at + SLAP_IMPACT_MS
+    const near = dist2d(pos, slap.pos) <= SLAP_RADIUS_M && Math.abs(pos.y - slap.pos.y) < 3
+    if (impact && near) applyHit(s, events)
+  }
 }
 
 function onFloor(p: Vec3): boolean {
@@ -404,7 +412,7 @@ export function step(prev: FightState, input: FrameInput, dtMs: number): StepRes
       s.armCycleMs = 0
       s.armState = 'idle'
       s.jetCycleMs = 0
-      s.jetHit = [false, false]
+      s.jetHit = [false, false, false]
       events.push({ type: 'TransformEnded' })
     }
   } else if (s.phase === 'final') {

@@ -12,7 +12,7 @@ export interface EffectRefs {
   steam: Entity[]
   jets: Entity[] // forearm steam jets
   jetWarn: Entity[] // red glow at each jet base during its telegraph
-  slap: Entity // red circle on the ramp while the slap is telegraphed
+  slap: Entity // red circle on the climb while a slap is telegraphed
 }
 
 export function buildEffects(): EffectRefs {
@@ -92,6 +92,8 @@ export function setJet(fx: EffectRefs, i: number, state: 'warn' | 'on' | 'off'):
   show(fx.jets[i], state === 'on')
 }
 
-export function setSlapMark(fx: EffectRefs, on: boolean): void {
-  show(fx.slap, on)
+// Red circle on the climb where the next slap lands; null hides it.
+export function setSlapMark(fx: EffectRefs, at: Vec3 | null): void {
+  show(fx.slap, at !== null)
+  if (at) Transform.getMutable(fx.slap).position = Vector3.create(at.x, at.y + 0.1, at.z)
 }
