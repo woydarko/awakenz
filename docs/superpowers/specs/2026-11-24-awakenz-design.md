@@ -49,7 +49,7 @@ Times are targets for a first-time player with one death.
 | Time | Beat | What happens |
 | --- | --- | --- |
 | 0:00 | Spawn | Player spawns on a platform outside the arena, facing the seated titan. HUD shows controls (Run Shift, Jump Space, Charge hold E, Strike click). |
-| 0:20 | Intro | Entering the arena gate trigger plays the boss name card ("TITAN, the Sleeping Core") for 3 s, music starts, the titan's eyes light up. |
+| 0:20 | Intro | Entering the arena gate trigger plays the boss name card ("AUGUR, the Engine That Waits") for 3 s, music starts, the titan's eyes light up. |
 | 0:30 | Phase 1, round 1 | Three pylons around the arena. Player holds E for 2.0 s within 3 m of a pylon to charge it. Boss attacks: shockwave ring (jump over) and slam (step out of the red circle). All 3 pylons charged: beams hit the boss, shield breaks for 9 s, core on its chest glows. Player clicks the core: boss loses 1 of 4 HP segments, shield returns, pylons reset. If the 9 s window passes without a click, shield returns and pylons reset. |
 | 1:20 | Phase 1, round 2 | Same loop, faster: charge 2.5 s, attacks more frequent, and the boss drains one charged pylon once (twist). Second core hit: HP 2/4. |
 | 2:10 | Transform | Boss stands up (parts tween upward over ~6 s), flash + rumble sound, arena floor turns electrified (color swap). Player is auto-placed on the safe ring at the titan's foot. HUD: "CLIMB!". Player cannot be damaged during the transform. |

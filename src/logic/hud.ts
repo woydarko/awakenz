@@ -1,9 +1,9 @@
 import type { FightState, Phase } from './types.ts'
 
 // Player-facing copy (redesign brief section 5): short, concrete, no exclamation marks, no em dashes.
-// Boss name: placeholder until the owner picks one (options in docs/hackathon/STATE.md).
-export const BOSS_NAME = 'TITAN'
-export const BOSS_TITLE = 'the Sleeping Core'
+// Boss name chosen by the owner 2026-11-26.
+export const BOSS_NAME = 'AUGUR'
+export const BOSS_TITLE = 'the Engine That Waits'
 
 // Title shown next to the boss HP in the HUD.
 export function phaseLabel(phase: Phase): string {

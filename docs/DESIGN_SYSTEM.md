@@ -28,11 +28,11 @@ Scope: the in-world 3D look of the arena/boss and the React-ECS HUD. There are n
 
 ## Components
 States: default, active, success, danger, hidden. No hover/focus states except the button.
-- Boss bar: 960x28 px, 4 segments with 4 px gaps; filled segments primary (phase 1) or danger (phase 2), empty segments 20% white; label above ("TITAN, PHASE 1").
+- Boss bar: 960x28 px, 4 segments with 4 px gaps; filled segments primary (phase 1) or danger (phase 2), empty segments 20% white; label above ("AUGUR · PHASE 1").
 - Hearts: 3 icons 48 px (filled / empty); on hit the lost heart flashes danger for 300 ms.
 - Objective text: 28 px under the boss bar, e.g. "Charge the pylons (2/3)", "Climb!", "Break the vents (1/2)", "STRIKE THE CORE".
 - Charge ring: 120 px circle at screen center while holding E; fill = progress; success flash at 100%.
-- Name card: centered panel, 72 px title "TITAN", 32 px subtitle "the Sleeping Core", 3 s.
+- Name card: centered panel, 72 px title "AUGUR", 32 px subtitle "the Engine That Waits", 3 s.
 - Banner: 64 px bold one-word calls ("CLIMB!", "SHIELD DOWN!").
 - Victory panel: 720x420, "VICTORY", time mm:ss, deaths, primary button "Play Again".
 - Primary button (Play Again): 320x72, primary background, dark text, 8 px radius; pressed state darker 15%.
@@ -92,7 +92,7 @@ W1 Pre-fight
 W2 Fight HUD
 ```
 +--------------------------------------------------------------+
-|                    TITAN, PHASE 1                     02:14  |
+|                    AUGUR · PHASE 1                     02:14  |
 |           [████ ████ ░░░░ ░░░░]                              |
 |              Charge the pylons (2/3)                         |
 |                                                              |
@@ -105,8 +105,8 @@ W3 Name card
 ```
 +--------------------------------------------------------------+
 |                 +-------------------------+                  |
-|                 |          TITAN          |                  |
-|                 |    the Sleeping Core    |                  |
+|                 |          AUGUR          |                  |
+|                 |  the Engine That Waits  |                  |
 |                 +-------------------------+                  |
 +--------------------------------------------------------------+
 ```

@@ -84,9 +84,12 @@ Adapted for a game jam (product criteria like "hair on fire" map to the jam brie
 | 11-26 | ~5d | 10 / 14 (assets merged baefe48; Task 11/12 scene integration in, 67 tests pass, build ok; in-world replay pending) | none |
 | 11-26 later | ~4d 20h | 12 / 14 (floor double-hit fixed 033d975; Task 10 HUD 2f4b12b; Task 14 README/LICENSE + secret scan clean, publish waits on owner; Task 9 + 13 blocked on RGL World name) | none |
 
+## Decisions
+- 2026-11-26 boss name: **AUGUR, the Engine That Waits** (owner; options were AUGUR / GRAVEN / ORRERY). Voice lines never say the name, so no re-record.
+- 2026-11-26 audio: ElevenLabs Starter plan (commercial license), merged 618a4f6, wired d4961ed.
+
 ## Unresolved
 - REDESIGN (owner, 2026-11-26, priority over remaining plan tasks): brief `docs/hackathon/orca/spec-redesign.md`. Lanes: Blender titan worker (`spec-titan.md`, worktree awakenz-titan, route walkable by 11-27 18:00), ElevenLabs audio worker (`spec-audio.md`, worktree awakenz-audio, by 11-27 12:00), coordinator copy + integration. **Cut rule: kneeling titan not walkable end to end in the Explorer by 2026-11-28 06:00 +0700 -> fall back to the current model scaled up with body-shaped collider plates, keep new audio and copy.** ElevenLabs key stays outside the repo (scripts read it at run time). - owner: Darko
-- Boss name (owner picks; HUD uses "TITAN, the Sleeping Core" until then): (1) AUGUR, the Engine That Waits; (2) GRAVEN, Keeper of the Cold Furnace; (3) ORRERY, the Sleeping Machine. - owner: Darko
 - Task 14 step 3 (make repo public): needs owner OK. Secret scan 2026-11-26: no keys/mnemonics/addresses (hits are rule text only), no .env tracked. Note: asset branch commits 955634c..34723eb contain local paths with the Windows user name in assets/source/*.py (cleaned in e398af8, still in history); owner decides if that is fine before pushing public. - owner: Darko
 - Task 13 (playtest on deployed World, fresh player): blocked by Task 9. - owner: Darko
 - BLOCKER Task 9 (deploy): RGL World name not assigned yet. Ready to deploy otherwise (2026-11-26): build passes, 69 tests pass, `.dclignore` keeps docs/tests/src/assets/source out, assets ~1.3 MB, thumbnail `images/scene-thumbnail.png` present. Owner steps once the name arrives: (1) set `worldConfiguration.name` in `scene.json` (currently `TBD.dcl.eth`; scene.json also has an uncommitted Creator Hub edit, keep it); (2) `npm run build`; (3) `npm run deploy -- --target-content https://worlds-content-server.decentraland.org` and sign in MetaMask; (4) open the World from a clean client, confirm phase 1 starts. Freeze: no deploy after 2026-11-30 23:59 UTC. - owner: Darko
