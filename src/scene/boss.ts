@@ -1,6 +1,6 @@
 import { ColliderLayer, EasingFunction, engine, Entity, GltfContainer, Transform, Tween } from '@dcl/sdk/ecs'
 import { Quaternion, Vector3 } from '@dcl/sdk/math'
-import { BOSS_ORIGIN, COLLAPSE_MS } from '../logic/constants.ts'
+import { BOSS_ORIGIN } from '../logic/constants.ts'
 import { COLOR, part, show } from './arena.ts'
 import { RIG_CORES, RIG_PARTS, RIG_SWEEP, type RigPose } from './rig.ts'
 
@@ -8,8 +8,8 @@ import { RIG_CORES, RIG_PARTS, RIG_SWEEP, type RigPose } from './rig.ts'
 // tweened between the seated (phase 1) and kneel (phase 2) poses. The rig is boss-local facing +Z; the scene turns
 // it 180 degrees about BOSS_ORIGIN so it faces the spawn. Walk surfaces are `_collider` meshes inside the GLBs;
 // the cores and vent pads are primitives on the parts so the game can recolour and click them.
-type Pose = { pos: Vector3; rot: Quaternion; scale: Vector3 }
-type Part = { e: Entity; seated: Pose; kneel: Pose }
+export type Pose = { pos: Vector3; rot: Quaternion; scale: Vector3 }
+export type Part = { e: Entity; seated: Pose; kneel: Pose }
 type V3 = [number, number, number]
 
 const V = Vector3.create
@@ -45,6 +45,8 @@ function swept(name: string, deg: number): Pose {
 
 export interface BossRefs {
   parts: Part[]
+  byName: Record<string, Part> // GLB parts by rig name
+  markers: (Part & { parent: string })[] // primitives riding on a GLB part (cores, vent pads)
   chestCore: Entity
   headCore: Entity
   arm: { name: string; e: Entity }[] // parts that do the sweep
@@ -72,6 +74,8 @@ function tweenTo(e: Entity, to: Pose, ms: number, ease = EasingFunction.EF_EASES
 
 export function buildBoss(): BossRefs {
   const parts: Part[] = []
+  const byName: Record<string, Part> = {}
+  const markers: (Part & { parent: string })[] = []
   const arm: { name: string; e: Entity }[] = []
   for (const [name, p] of Object.entries(RIG_PARTS)) {
     const e = engine.addEntity()
@@ -79,7 +83,8 @@ export function buildBoss(): BossRefs {
     Transform.create(e, { position: seated.pos, rotation: seated.rot })
     // Physics layer only: the walk colliders must not swallow clicks meant for the cores.
     GltfContainer.create(e, { src: `assets/models/${p.file}`, invisibleMeshesCollisionMask: ColliderLayer.CL_PHYSICS })
-    parts.push({ e, seated, kneel: toWorld(local(p.kneel)) })
+    byName[name] = { e, seated, kneel: toWorld(local(p.kneel)) }
+    parts.push(byName[name])
     if (RIG_SWEEP.parts.includes(name)) arm.push({ name, e })
   }
 
@@ -91,6 +96,7 @@ export function buildBoss(): BossRefs {
     const e = part(seated.pos, scale, hex, opts)
     Transform.getMutable(e).rotation = seated.rot
     parts.push({ e, seated, kneel })
+    markers.push({ e, seated, kneel, parent: partName })
     return e
   }
   const d = (r: number) => V(2 * r, 2 * r, 2 * r)
@@ -105,7 +111,7 @@ export function buildBoss(): BossRefs {
   const vents = [-2.2, 2.2].map((x) => marker('torso', [x, 8.23, -2.4], V(1.4, 0.05, 1), COLOR.red, { emissive: 1 }))
 
   const shield = part(V(24, 8, 25), V(22, 22, 22), COLOR.cyan, { shape: 'sphere', emissive: 0.5, alpha: 0.12 })
-  return { parts, chestCore, headCore, arm, vents, shield }
+  return { parts, byName, markers, chestCore, headCore, arm, vents, shield }
 }
 
 // 'standing' = the kneeling climb pose.
@@ -116,13 +122,6 @@ export function poseBoss(b: BossRefs, which: 'seated' | 'standing', ms: number):
       Tween.deleteFrom(p.e)
       place(p.e, to)
     } else tweenTo(p.e, to, ms)
-  }
-}
-
-export function collapseBoss(b: BossRefs): void {
-  for (const p of b.parts) {
-    const from = Transform.get(p.e).position
-    Tween.setMove(p.e, from, V(from.x, from.y - 26, from.z), COLLAPSE_MS, EasingFunction.EF_EASEINQUAD)
   }
 }
 

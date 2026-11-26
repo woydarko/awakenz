@@ -9,10 +9,22 @@ import {
   ARM_SWEEP_MS,
   ARM_TELEGRAPH_MS,
   CONTROLS_CARD_MS,
+  RING_TELEGRAPH_MS,
+  SLAM_DELAY_MS,
   TRANSFORM_MS
 } from '../logic/constants.ts'
 import { ArenaRefs, buildArena, COLOR, paint, show } from '../scene/arena.ts'
-import { BossRefs, buildBoss, collapseBoss, poseBoss, setShield, sweepArm } from '../scene/boss.ts'
+import { BossRefs, buildBoss, poseBoss, setShield, sweepArm } from '../scene/boss.ts'
+import {
+  animateBoss,
+  armRaise,
+  armRest,
+  armSlam,
+  fallApart,
+  flinch,
+  resetBossAnim,
+  sideFor
+} from '../scene/bossAnim.ts'
 import { buildEffects, EffectRefs, setRing, setSlam, setSteam } from '../scene/effects.ts'
 import { music, sfx, voice } from '../scene/audio.ts'
 import { LINES, type LineId } from '../logic/lines.ts'
@@ -38,6 +50,13 @@ let subtitleUntilMs = 0
 let shieldLineDone = false
 let hitLines = 0
 let deathLines = 0
+// Scene-side timers for multi-step boss animations; cleared on transform and reset.
+let timers: { at: number; fn: () => void }[] = []
+function later(ms: number, fn: () => void): void {
+  timers.push({ at: nowMs + ms, fn })
+}
+const SLAM_LEAD_MS = 250 // the fist comes down in the last 250 ms of the telegraph
+const BOTH = ['l', 'r'] as const
 
 export function getState(): FightState {
   return state
@@ -119,6 +138,13 @@ function fightSystem(dt: number): void {
   state = r.state
   applyEvents(r.events)
   sync(prev, state)
+  const due = timers.filter((t) => t.at <= nowMs)
+  timers = timers.filter((t) => t.at > nowMs)
+  for (const t of due) t.fn()
+  const ph = state.phase
+  const mode =
+    ph === 'idle' || ph === 'intro' || ph === 'p1' ? 'seated' : ph === 'p2' || ph === 'final' ? 'kneel' : 'off'
+  animateBoss(boss, mode, nowMs, dt * 1000, p)
 }
 
 function banner(text: string, ms = 2000): void {
@@ -154,6 +180,7 @@ function applyEvents(events: FightEvent[]): void {
         break
       case 'ShieldBroken':
         sfx('shield_break')
+        flinch(nowMs, true)
         if (!shieldLineDone) say('shield')
         shieldLineDone = true
         banner('SHIELD DOWN')
@@ -161,8 +188,20 @@ function applyEvents(events: FightEvent[]): void {
       case 'Shielded':
         flash('Shielded. Charge all three pylons first')
         break
-      case 'AttackTelegraph':
+      case 'AttackTelegraph': {
         sfx('rumble')
+        // Slam: the arm on the target's side rises, then the fist lands on the telegraph circle.
+        // Ring: both arms rise, then both fists hit the floor in front and the ring goes out.
+        const slam = e.attack === 'slam'
+        const sides = slam ? [sideFor(e.at)] : [...BOTH]
+        const lead = (slam ? SLAM_DELAY_MS : RING_TELEGRAPH_MS) - SLAM_LEAD_MS
+        const at = slam ? e.at : null
+        armRaise(boss, sides, lead)
+        later(lead, () => state.phase === 'p1' && armSlam(boss, sides, at, SLAM_LEAD_MS))
+        break
+      }
+      case 'AttackFired':
+        later(500, () => state.phase === 'p1' && armRest(boss, [...BOTH], 700))
         break
       case 'VentBroken':
         sfx('vent_break')
@@ -170,6 +209,7 @@ function applyEvents(events: FightEvent[]): void {
         break
       case 'BossHit':
         sfx('boss_hit')
+        flinch(nowMs, false)
         say(hitLines++ % 2 === 0 ? 'hit_1' : 'hit_2')
         break
       case 'PlayerHit':
@@ -184,6 +224,7 @@ function applyEvents(events: FightEvent[]): void {
         if (wasHit) flash('Back at the checkpoint')
         break
       case 'TransformStarted':
+        timers = []
         poseBoss(boss, 'standing', TRANSFORM_MS)
         banner("IT'S GETTING UP", 3000)
         paint(arena.floor, COLOR.red, 0.6)
@@ -224,7 +265,7 @@ function applyEvents(events: FightEvent[]): void {
         break
       case 'CollapseStarted':
         say('defeat')
-        collapseBoss(boss)
+        fallApart(boss)
         sfx('rumble')
         break
       case 'Victory':
@@ -232,6 +273,8 @@ function applyEvents(events: FightEvent[]): void {
         sfx('victory')
         break
       case 'Reset':
+        timers = []
+        resetBossAnim()
         music(false)
         shieldLineDone = false
         resetVisuals()
