@@ -23,7 +23,7 @@ import {
   fallApart,
   flinch,
   resetBossAnim,
-  sideFor
+  ATTACK_ARM
 } from '../scene/bossAnim.ts'
 import { buildEffects, EffectRefs, setRing, setSlam, setSteam } from '../scene/effects.ts'
 import { music, sfx, voice } from '../scene/audio.ts'
@@ -56,7 +56,6 @@ function later(ms: number, fn: () => void): void {
   timers.push({ at: nowMs + ms, fn })
 }
 const SLAM_LEAD_MS = 250 // the fist comes down in the last 250 ms of the telegraph
-const BOTH = ['l', 'r'] as const
 
 export function getState(): FightState {
   return state
@@ -191,9 +190,9 @@ function applyEvents(events: FightEvent[]): void {
       case 'AttackTelegraph': {
         sfx('rumble')
         // Slam: the arm on the target's side rises, then the fist lands on the telegraph circle.
-        // Ring: both arms rise, then both fists hit the floor in front and the ring goes out.
+        // Ring: the arm rises, then the fist hits the floor in front and the ring goes out.
         const slam = e.attack === 'slam'
-        const sides = slam ? [sideFor(e.at)] : [...BOTH]
+        const sides = ATTACK_ARM
         const lead = (slam ? SLAM_DELAY_MS : RING_TELEGRAPH_MS) - SLAM_LEAD_MS
         const at = slam ? e.at : null
         armRaise(boss, sides, lead)
@@ -201,7 +200,7 @@ function applyEvents(events: FightEvent[]): void {
         break
       }
       case 'AttackFired':
-        later(500, () => state.phase === 'p1' && armRest(boss, [...BOTH], 700))
+        later(500, () => state.phase === 'p1' && armRest(boss, ATTACK_ARM, 700))
         break
       case 'VentBroken':
         sfx('vent_break')

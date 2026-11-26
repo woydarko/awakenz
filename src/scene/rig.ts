@@ -1,4 +1,4 @@
-// Generated from assets/models/boss_rig.json (titan worker, assets/source/titan_rig.py). Boss-local DCL axes, boss faces +Z.
+// Generated from assets/models/boss_rig.json by assets/source/gen_rig_ts.py. Boss-local DCL axes, boss faces +Z.
 // Regenerate when the rig changes; do not hand-edit numbers.
 export type RigPose = { pos: [number, number, number]; quat: [number, number, number, number] }
 export const RIG_PARTS: Record<string, { file: string; seated: RigPose; kneel: RigPose }> = {
@@ -19,13 +19,13 @@ export const RIG_PARTS: Record<string, { file: string; seated: RigPose; kneel: R
   },
   upperarm_r: {
     file: 'boss_upperarm_r.glb',
-    seated: { pos: [-5.2, 11.718, 0.204], quat: [-0.28173, -0.34283, -0.05277, 0.8946] },
+    seated: { pos: [-5.2, 11.718, 0.204], quat: [0.06409, 0.00454, -0.0316, 0.99743] },
     kneel: { pos: [-5.2, 14.0, 1.4], quat: [0, 0, 0, 1] }
   },
   forearm_r: {
     file: 'boss_forearm_r.glb',
-    seated: { pos: [-7.994, 13.623, 2.745], quat: [0.0, 0.0, 0.0, 1.0] },
-    kneel: { pos: [-5.5, 13.6, 5.6], quat: [0, 0, 0, 1] }
+    seated: { pos: [-10.337, 8.766, -10.638], quat: [-0.01768, -0.04076, 0.0186, 0.99884] },
+    kneel: { pos: [-10.0, 9.369, -9.0], quat: [0, 0, 0, 1] }
   },
   upperarm_l: {
     file: 'boss_upperarm_l.glb',

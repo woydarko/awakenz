@@ -101,10 +101,8 @@ function armTo(b: BossRefs, side: Side, r: Quaternion, ms: number, ease: EasingF
   }
 }
 
-// Boss's right arm is on world +X after the 180 degree turn.
-export function sideFor(target: Vec3): Side {
-  return target.x >= 24 ? 'r' : 'l'
-}
+// Only the left arm attacks: since titan v2 the right arm is the 30 m crane ramp, planted behind the body.
+export const ATTACK_ARM: Side[] = ['l']
 
 export function armRaise(b: BossRefs, sides: Side[], ms: number): void {
   for (const s of sides) armTo(b, s, Quaternion.fromAngleAxis(110, X), ms, EasingFunction.EF_EASEOUTQUAD)

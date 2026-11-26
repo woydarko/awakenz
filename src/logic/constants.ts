@@ -22,8 +22,8 @@ export const BOSS_ORIGIN: Vec3 = { x: 24, y: 0, z: 25 }
 // Arena checkpoint sits left of the gate, outside every pylon's PYLON_RANGE_M (playtest finding 5).
 export const CHECKPOINT_POS: Record<CheckpointId, Vec3> = {
   arena: { x: 19.5, y: 0.2, z: 9 },
-  // On the floor just in front of the planted hand's fingers, inside the safe circle.
-  foot: { x: 29.6, y: 0.2, z: 13.5 },
+  // On the floor beside the planted hand's fingertips (behind-left of the titan), inside the safe circle.
+  foot: { x: 12.6, y: 0.2, z: 33.9 },
   // Right shoulder pad (top y 15.6), outside ARM_ZONE and both steam zones.
   shoulder: { x: 30, y: 15.8, z: 23.2 }
 }
@@ -33,9 +33,9 @@ export const INTRO_MS = 3000
 export const FIRST_ATTACK_DELAY_MS = 2000
 // 15 m keeps the pylons clear of the bigger titan (body footprint <= 11 m from BOSS_ORIGIN).
 export const PYLON_RING_RADIUS_M = 15
-// 3 pylons 120 degrees apart; pylon 0 faces the spawn side (-z)
-export const PYLON_POS: Vec3[] = [0, 1, 2].map((i) => {
-  const a = (i * 2 * Math.PI) / 3
+// Front (-z), right (+x) and left (-x): the titan's crane arm and planted hand take the back half (titan v2).
+export const PYLON_POS: Vec3[] = [0, 90, 270].map((deg) => {
+  const a = (deg * Math.PI) / 180
   return {
     x: ARENA_CENTER.x + PYLON_RING_RADIUS_M * Math.sin(a),
     y: 0,
@@ -62,7 +62,7 @@ export const ASSIST_FACTOR = 1.25
 export const TRANSFORM_AT_HP = 2
 export const TRANSFORM_MS = 6000
 // Safe circle on the floor around the planted hand's fingertips (rig climbPath[0]); the rest of the floor is live.
-export const FOOT_SAFE_POS: Vec3 = { x: 29.6, y: 0, z: 15.15 }
+export const FOOT_SAFE_POS: Vec3 = { x: 13.38, y: 0, z: 35.8 }
 export const FOOT_SAFE_RADIUS_M = 3
 // Stand spots on the back deck (top y 17) at each vent (rig ventPlates).
 export const VENT_PLATE_POS: Vec3[] = [
@@ -81,7 +81,7 @@ export const STEAM_ZONES: { min: Vec3; max: Vec3 }[] = [
 // Shoulder pad and back deck; entering it sets the shoulder checkpoint (gauntlet steps stay below y 15).
 export const SHOULDER_ZONE: { min: Vec3; max: Vec3 } = {
   min: { x: 19.2, y: 15, z: 21.6 },
-  max: { x: 31.6, y: 21, z: 30.6 }
+  max: { x: 31.8, y: 21, z: 30.6 }
 }
 export const ARM_PERIOD_MS = 8000
 export const ARM_TELEGRAPH_MS = 1500
