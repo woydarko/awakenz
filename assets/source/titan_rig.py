@@ -261,6 +261,8 @@ UPPER_PLATE = 1.6
 FORE_GAPS = [(10.0, 0.84), (14.2, 0.84)]   # jump gaps on the forearm: (start s, horizontal length); rise ~0.47
 JET_S = (7.8, 16.3)                         # coordinator steam-jet spots on the forearm (vent grilles, walkable)
 NARROW = {'upper_02': 1.3, 'upper_03': 1.3}  # narrow ridge section on the upper arm (width)
+UPPER_JET = (-8.0, 13.0, -4.7)              # coordinator steam jet on the right upper arm (flush grille)
+DECK_RAIL_H, DECK_RAIL_T = 1.0, 0.25
 
 _S = J['shoulder_r']
 _u = unit((_S[0] - ELBOW_PLAN[0], 0.0, _S[2] - ELBOW_PLAN[1]))       # plan: elbow -> shoulder
@@ -345,6 +347,22 @@ def fore_segments():
     return out
 
 
+def deck_rails():
+    """Back-deck railing boxes (min, max): just outside the back edge and both sides, and along the front edge
+    except x -4.6..-3.0 where the pad ramp steps onto the deck."""
+    (x0, _, z0), (x1, y, z1) = DECK['min'], DECK['max']
+    t, h = DECK_RAIL_T, DECK_RAIL_H
+    return [((x0 - t, y - 0.4, z0 - t), (x1 + t, y + h, z0)),        # back, outside z -5.5
+            ((x0 - t, y - 0.4, z0), (x0, y + h, z1)),                # right side
+            ((x1, y - 0.4, z0), (x1 + t, y + h, z1)),                # left side
+            ((PAD_RAMP['x1'], y - 0.4, z1), (x1 + t, y + h, z1 + t))]  # front, ramp entry left open
+
+
+def upper_s(p):
+    """Horizontal distance along the upper-arm walk line from the cap edge to the projection of p."""
+    return dot(sub((p[0], 0.0, p[2]), C_PT), _u)
+
+
 def cap_rails():
     """Elbow-cap railing: octagon edges (outward normal heading, degrees) away from both arm ramps."""
     def ang(d):
@@ -371,6 +389,8 @@ def blockers():
         return {'part': part, 'c': mul(add(mn, mx), 0.5), 'axes': (X, Y, Z), 'size': sub(mx, mn)}
     out = [mm('torso', (-4.8, 9.0, -5.9), (4.8, DECK['min'][1], -0.4)),
            mm('torso', (-5.6, 9.0, -5.5), (-4.6, PAD_TOP, -0.4))]
+    for mn, mx in deck_rails():
+        out.append(mm('torso', mn, mx))
     ri = CAP_R * math.cos(math.radians(22.5))
     side = 2 * CAP_R * math.sin(math.radians(22.5))
     for a in cap_rails():
