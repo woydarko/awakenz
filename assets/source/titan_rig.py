@@ -164,12 +164,13 @@ HEAD_TOP_LOCAL = 6.6
 SEATED_DIR = {  # cross-legged, knuckles down beside the body
     'thigh_r': (-0.66, -0.2, 0.72), 'shin_r': (0.93, 0.08, 0.1),
     'thigh_l': (0.66, -0.2, 0.72), 'shin_l': (-0.93, 0.1, 0.12),
-    'upperarm_r': (-0.66, 0.45, 0.6), 'forearm_r': (0.0, -1.0, 0.0),   # forearms stand as pillars at the sides
+    'upperarm_r': (-0.416, -0.239, -0.878), 'forearm_r': (0.919, -0.394, 0.01),  # hand stays planted, elbow lower
     'upperarm_l': (0.75, 0.12, 0.64), 'forearm_l': (0.0, -1.0, 0.0),
 }
 
 
 FOOT_TIP = {'shin_r': (-3.0, 0.5, -8.2), 'shin_l': (3.2, 0.5, 7.4)}
+UP_REF = {'upperarm_r': (0.0, 1.0, 0.0), 'forearm_r': (0.0, 1.0, 0.0)}  # kneel-world up (plate normals ~ up)
 
 
 def seated_pose():
@@ -189,6 +190,9 @@ def seated_pose():
                 tip = sub(FOOT_TIP[p], J[joint])
                 rot = min((q_mul(q_axis(SEATED_DIR[p], a), rot) for a in range(0, 360, 10)),
                           key=lambda q: q_rot(q, tip)[1])
+            elif p in UP_REF:  # twist about the bone so the armour plates face up
+                rot = max((q_mul(q_axis(SEATED_DIR[p], a), rot) for a in range(0, 360, 5)),
+                          key=lambda q: q_rot(q, UP_REF[p])[1])
         if p == 'head':
             pos = add(pos, q_rot(out['torso'][1], (0.0, -SEATED_HEAD_SINK, 0.0)))
         out[p] = (pos, rot)
@@ -209,72 +213,146 @@ def local(part, world_kneel_pt):
 
 
 # ---------------------------------------------------------------- climb route (kneel pose, world coords)
-HAND_TOP = 0.95                 # back of the planted right hand
-FINGER_TOP = 0.48
-COL = (-5.5, 5.6)               # forearm column axis (x, z)
-CAP_TOP = 15.15                 # elbow cap landing
-CAP_R = 1.6
-N_PLATES = 31
-RISE = (CAP_TOP - HAND_TOP) / (N_PLATES + 1)
-DTHETA = 27.0                   # degrees between plates; path radius 2.4 m -> 1.13 m tread
-THETA0 = -18.5                   # first plate angle (0 = front +Z, positive toward +X); plates go toward -X
-PLATE_R_IN, PLATE_R_OUT = 1.3, 3.1
-PLATE_DEPTH = 1.45              # tangential (overlaps the next plate, so no gaps)
-PLATE_T = 0.4
-PATH_R = 2.4
-PAD = {'min': (-7.4, 15.1, -0.4), 'max': (-3.8, 15.6, 3.2)}
+# The right arm is a long crane arm. Kneeling, its hand is planted on the floor behind-left of the body and the
+# forearm is a straight RAMP rising at RAMP_DEG to the elbow (behind-right, high); the upper arm is a second ramp
+# rising to the back edge of the right shoulder pad. Walk surfaces are flat armour plates lying on the arm's top
+# (tilted with the ramp, abutting, no lips). Shoulder pad -> 2 steps on its inner strip -> back deck.
+RAMP_DEG = 29.0
+T_RAMP = math.tan(math.radians(RAMP_DEG))
+ELBOW_PLAN = (-10.0, -9.0)        # elbow joint (x, z)
+FORE_DEG = 95.0                   # plan heading cap -> hand (0 = +Z, 90 = +X)
+CAP_R = 1.6                       # elbow cap octagon circumradius
+CAP_IN = CAP_R * math.cos(math.radians(22.5))
+CAP_T = 0.3
+Y_TIP = 0.35                      # walk height at the fingertips (on the floor)
+PLATE_T = 0.3
+PAD = {'min': (-7.6, 15.1, -0.4), 'max': (-3.0, 15.6, 3.2)}
+PAD_TOP = PAD['max'][1]
+STRIP_X = (-4.6, -3.0)            # pad -> deck steps run -Z on the pad's inner strip
 DECK_TOP = 17.0
 DECK = {'min': (-4.6, 16.6, -5.5), 'max': (4.6, DECK_TOP, -0.3)}
 VENT_X = 2.2
 VENT_STAND_Z = -4.6
+FINGERS_L, HAND_L = 2.0, 2.4      # horizontal lengths along the forearm line from the tip
+W_FINGERS, W_HAND, W_FORE, W_UPPER = 3.2, 3.4, 2.6, 2.2
+FORE_PLATE = 1.6                  # target horizontal plate length
+UPPER_PLATE = 1.6
+
+_S = J['shoulder_r']
+_u = unit((_S[0] - ELBOW_PLAN[0], 0.0, _S[2] - ELBOW_PLAN[1]))       # plan: elbow -> shoulder
+_f = (math.sin(math.radians(FORE_DEG)), 0.0, math.cos(math.radians(FORE_DEG)))  # plan: elbow -> hand
+_E0 = (ELBOW_PLAN[0], 0.0, ELBOW_PLAN[1])
+D_PT = add((_S[0], 0.0, _S[2]), mul(_u, -(_S[2] - PAD['min'][2]) / _u[2]))   # upper-arm ramp meets pad back edge
+C_PT = add(_E0, mul(_u, CAP_IN))
+UPPER_LEN = norm(sub(D_PT, C_PT))
+CAP_TOP = PAD_TOP - UPPER_LEN * T_RAMP
+B_PT = add(_E0, mul(_f, CAP_IN))
+FORE_LEN = (CAP_TOP - Y_TIP) / T_RAMP                                  # horizontal, tip -> cap edge
+A_PT = add(B_PT, mul(_f, FORE_LEN))                                    # fingertips (plan)
+G = mul(_f, -1.0)                                                      # walking direction on the forearm
+U_DIR = _u
 
 
-def plate_frame(i):
-    th = math.radians(THETA0 - i * DTHETA)
-    d = (math.sin(th), 0.0, math.cos(th))          # radial (outward)
-    t = (-math.cos(th), 0.0, math.sin(th))         # walking direction (decreasing theta)
-    return th, d, t
+def fore_at(s, dy=0.0):
+    """Point on the forearm walk line, s metres (horizontal) from the fingertips toward the elbow."""
+    p = add(A_PT, mul(G, s))
+    return (p[0], Y_TIP + s * T_RAMP + dy, p[2])
 
 
-def plate_top(i):
-    return HAND_TOP + (i + 1) * RISE
+def upper_at(s, dy=0.0):
+    """Point on the upper-arm walk line, s metres (horizontal) from the cap edge toward the pad."""
+    p = add(C_PT, mul(_u, s))
+    return (p[0], CAP_TOP + s * T_RAMP + dy, p[2])
+
+
+WRIST_S = FINGERS_L + HAND_L
+J['elbow_r'] = (ELBOW_PLAN[0], round(CAP_TOP - CAP_T - 1.5, 3), ELBOW_PLAN[1])
+_w = fore_at(WRIST_S)
+J['wrist_r'] = (round(_w[0], 3), round(_w[1] - 1.25, 3), round(_w[2], 3))
+
+
+def _splits(total, target):
+    n = max(1, round(total / target))
+    return [total * k / n for k in range(n + 1)]
 
 
 def walk_surfaces():
-    """Ordered walk surfaces along the route: oriented boxes {name, part, c, ux, uz, size(x, y, z)}.
-    ux/uz are unit horizontal axes; size is along (ux, y, uz). Top = c.y + size.y / 2."""
+    """Ordered walk surfaces along the route. Flat boxes: {name, part, c, ux, uz, size(x, y, z)} (top = c.y +
+    size.y / 2). Ramps: {name, part, ramp: (p0, p1), w, t}: p0/p1 = top-centre of the low and high edge."""
     S = []
 
     def box(name, part, mn, mx):
-        c = mul(add(mn, mx), 0.5)
-        S.append({'name': name, 'part': part, 'c': c, 'ux': (1, 0, 0), 'uz': (0, 0, 1),
+        S.append({'name': name, 'part': part, 'c': mul(add(mn, mx), 0.5), 'ux': (1, 0, 0), 'uz': (0, 0, 1),
                   'size': sub(mx, mn)})
 
-    box('fingers', 'forearm_r', (-7.1, 0.0, 9.9), (-4.1, FINGER_TOP, 11.8))
-    box('hand', 'forearm_r', (-7.3, 0.35, 5.2), (-3.9, HAND_TOP, 9.9))
-    for i in range(N_PLATES):
-        th, d, t = plate_frame(i)
-        rc = (PLATE_R_IN + PLATE_R_OUT) / 2
-        c = (COL[0] + rc * d[0], plate_top(i) - PLATE_T / 2, COL[1] + rc * d[2])
-        S.append({'name': 'plate_%02d' % i, 'part': 'forearm_r', 'c': c, 'ux': d, 'uz': t,
-                  'size': (PLATE_R_OUT - PLATE_R_IN, PLATE_T, PLATE_DEPTH)})
+    def ramp(name, part, p0, p1, w):
+        S.append({'name': name, 'part': part, 'ramp': (p0, p1), 'w': w, 't': PLATE_T})
+
+    ramp('fingers', 'forearm_r', fore_at(0.0), fore_at(FINGERS_L), W_FINGERS)
+    ramp('hand', 'forearm_r', fore_at(FINGERS_L), fore_at(WRIST_S), W_HAND)
+    cuts = [WRIST_S + d for d in _splits(FORE_LEN - WRIST_S, FORE_PLATE)]
+    for i in range(len(cuts) - 1):
+        ramp('fore_%02d' % i, 'forearm_r', fore_at(cuts[i]), fore_at(cuts[i + 1]), W_FORE)
     # elbow cap: an octagon (circumradius CAP_R) in the model and in the collider
-    S.append({'name': 'elbow_cap', 'part': 'forearm_r', 'c': (COL[0], CAP_TOP - 0.15, COL[1]), 'ux': (1, 0, 0),
-              'uz': (0, 0, 1), 'size': (2 * CAP_R, 0.3, 2 * CAP_R), 'octagon': CAP_R})
-    box('upperarm_walk', 'upperarm_r', (-6.6, CAP_TOP - 0.3, 2.9), (-4.6, CAP_TOP, 4.3))
+    S.append({'name': 'elbow_cap', 'part': 'forearm_r', 'c': (_E0[0], CAP_TOP - CAP_T / 2, _E0[2]), 'ux': (1, 0, 0),
+              'uz': (0, 0, 1), 'size': (2 * CAP_R, CAP_T, 2 * CAP_R), 'octagon': CAP_R})
+    cuts = _splits(UPPER_LEN, UPPER_PLATE)
+    for i in range(len(cuts) - 1):
+        ramp('upper_%02d' % i, 'upperarm_r', upper_at(cuts[i]), upper_at(cuts[i + 1]), W_UPPER)
     box('shoulder_pad', 'torso', PAD['min'], PAD['max'])
-    s = (DECK_TOP - PAD['max'][1]) / 3
-    box('pad_step_1', 'torso', (-7.0, PAD['max'][1] + s - 0.4, -1.5), (-4.6, PAD['max'][1] + s, -0.4))
-    box('pad_step_2', 'torso', (-7.0, PAD['max'][1] + 2 * s - 0.4, -2.6), (-4.6, PAD['max'][1] + 2 * s, -1.5))
+    s = (DECK_TOP - PAD_TOP) / 3
+    box('pad_step_1', 'torso', (STRIP_X[0], PAD_TOP + s - 0.4, 0.8), (STRIP_X[1], PAD_TOP + s, 1.9))
+    box('pad_step_2', 'torso', (STRIP_X[0], PAD_TOP + 2 * s - 0.4, -0.3), (STRIP_X[1], PAD_TOP + 2 * s, 0.8))
     box('back_deck', 'torso', DECK['min'], DECK['max'])
     return S
 
 
+def ramp_frame(s):
+    """Unit axes of a ramp plate: across (horizontal), normal (up-ish), along (p0 -> p1), and its box centre."""
+    p0, p1 = s['ramp']
+    al = unit(sub(p1, p0))
+    ac = unit(cross((0.0, 1.0, 0.0), al))
+    n = cross(al, ac)
+    if n[1] < 0:
+        ac = mul(ac, -1)
+        n = mul(n, -1)
+    c = add(mul(add(p0, p1), 0.5), mul(n, -s['t'] / 2))
+    return ac, n, al, c
+
+
+def _plan(s):
+    p0, p1 = s['ramp']
+    d = (p1[0] - p0[0], 0.0, p1[2] - p0[2])
+    L = norm(d)
+    return p0, mul(d, 1 / L), L
+
+
+def top_at(s, p):
+    if 'ramp' not in s:
+        return s['c'][1] + s['size'][1] / 2
+    p0, d, L = _plan(s)
+    t = dot(sub(p, p0), d) / L
+    return p0[1] + t * (s['ramp'][1][1] - p0[1])
+
+
 def top(s):
-    return s['c'][1] + s['size'][1] / 2
+    return s['ramp'][1][1] if 'ramp' in s else s['c'][1] + s['size'][1] / 2
+
+
+def slope_deg(s):
+    if 'ramp' not in s:
+        return 0.0
+    p0, d, L = _plan(s)
+    return math.degrees(math.atan2(s['ramp'][1][1] - p0[1], L))
 
 
 def contains(s, p, margin=0.0):
+    if 'ramp' in s:
+        p0, d, L = _plan(s)
+        r = sub(p, p0)
+        along = dot(r, d)
+        across = r[0] * d[2] - r[2] * d[0]
+        return -margin <= along <= L + margin and abs(across) <= s['w'] / 2 + margin
     r = (p[0] - s['c'][0], 0.0, p[2] - s['c'][2])
     if 'octagon' in s:
         R = s['octagon'] * math.cos(math.radians(22.5)) + margin  # inradius
@@ -284,34 +362,36 @@ def contains(s, p, margin=0.0):
             abs(dot(r, s['uz'])) <= s['size'][2] / 2 + margin)
 
 
+STEP_S = (DECK_TOP - PAD_TOP) / 3
+
+
 def route_points():
-    """Polyline the measurement walks: one point per surface (on the path line)."""
-    pts = [(-5.6, FINGER_TOP, 11.3), (-5.6, HAND_TOP, 9.85)]
-    for i in range(N_PLATES):
-        th, d, t = plate_frame(i)
-        pts.append((COL[0] + PATH_R * d[0], plate_top(i), COL[1] + PATH_R * d[2]))
-    s = (DECK_TOP - PAD['max'][1]) / 3
-    pts += [(COL[0], CAP_TOP, COL[1]), (-5.6, CAP_TOP, 3.6), (-5.8, PAD['max'][1], 1.4),
-            (-5.8, PAD['max'][1] + s, -0.95), (-5.8, PAD['max'][1] + 2 * s, -2.05), (-3.0, DECK_TOP, -2.05)]
+    """Polyline the measurement walks: one point per surface, on its walk line."""
+    pts = []
+    for s in walk_surfaces():
+        if not pts:  # start at the fingertips, on the floor end of the first ramp
+            pts.append(fore_at(0.02))
+            continue
+        if 'ramp' in s:
+            pts.append(mul(add(*s['ramp']), 0.5))
+        elif s['name'] == 'elbow_cap':
+            pts.append((_E0[0], CAP_TOP, _E0[2]))
+    pts += [(-5.2, PAD_TOP, 2.3), (-3.8, PAD_TOP + STEP_S, 1.35), (-3.8, PAD_TOP + 2 * STEP_S, 0.25),
+            (-3.8, DECK_TOP, -1.5)]
     return pts
-
-
-def column_radius(y):
-    """Forearm gauntlet radius at height y (kneel), matching titan_parts.build_forearm_r."""
-    y0, y1 = J['wrist_r'][1], J['elbow_r'][1]
-    t = min(1, max(0, (y - y0) / (y1 - y0)))
-    return 1.75 + (1.4 - 1.75) * t
 
 
 def measure():
     """Walk the route polyline in 2 cm steps; on each segment the surface underfoot is the next surface once
-    its footprint covers the point, else the current one. Per surface: rise from the previous one, tread
-    walked on it, gap (path length covered by neither, before reaching it), standing width (smallest footprint
-    side; plates: outside the forearm), slope (all walk surfaces are flat tops: 0)."""
+    its footprint covers the point, else the current one. Per surface: rise = step up from the previous surface
+    where the walk crosses onto it (floor for the first), tread = path length walked on it, gap = path length on
+    neither before it, width = standing width across the path, slope = ramp angle (flat tops 0)."""
     S = walk_surfaces()
     pts = route_points()
+    assert len(pts) == len(S)
     tread = [0.0] * len(S)
     gap = [0.0] * len(S)
+    rise = [top_at(S[0], pts[0])] + [None] * (len(S) - 1)
     for k in range(len(S) - 1):
         a, b = pts[k], pts[k + 1]
         L = math.hypot(b[0] - a[0], b[2] - a[2])
@@ -319,38 +399,42 @@ def measure():
         for j in range(n):
             p = lerp(a, b, (j + 0.5) / n)
             if contains(S[k + 1], p):
+                if rise[k + 1] is None:
+                    rise[k + 1] = top_at(S[k + 1], p) - top_at(S[k], p)
                 tread[k + 1] += L / n
             elif contains(S[k], p):
                 tread[k] += L / n
             else:
                 gap[k + 1] += L / n
     rows = []
-    prev_top = 0.0
     for k, s in enumerate(S):
-        t = top(s)
-        w = min(s['size'][0], s['size'][2])
-        if s['name'].startswith('plate'):
-            w = PLATE_R_OUT - max(PLATE_R_IN, column_radius(t))
+        if 'ramp' in s:
+            w = s['w']
         elif s['name'].startswith('pad_step'):
-            w = s['size'][0]  # across the walking direction (-Z); the 1.1 m side is the tread
-        rows.append({'surface': s['name'], 'part': s['part'], 'top_y': round(t, 3), 'rise': round(t - prev_top, 3),
+            w = s['size'][0]  # across the walking direction (-Z)
+        else:
+            w = min(s['size'][0], s['size'][2])
+        rows.append({'surface': s['name'], 'part': s['part'], 'top_y': round(top(s), 3),
+                     'rise': round(rise[k] if rise[k] is not None else 99.0, 3),
                      'tread': round(tread[k], 2) if k < len(S) - 1 else None, 'gap': round(gap[k], 2),
-                     'width': round(w, 2), 'slope_deg': 0})
-        prev_top = t
+                     'width': round(w, 2), 'slope_deg': round(slope_deg(s), 1)})
     return rows
 
 
 def check(rows):
+    """Walk rules: slope <= 30 deg (ramps) or flat with tread >= 1 m; rise <= 0.5 m; gap <= 1.5 m; width >= 1.2 m."""
     fails = []
     for r in rows:
         if r['rise'] > 0.5 + 1e-6:
             fails.append('%s rise %.3f > 0.5' % (r['surface'], r['rise']))
-        if r['tread'] is not None and r['tread'] < 1.0:
+        if r['tread'] is not None and r['tread'] < 1.0 and r['slope_deg'] == 0:
             fails.append('%s tread %.2f < 1.0' % (r['surface'], r['tread']))
         if r['gap'] > 1.5:
             fails.append('%s gap %.2f > 1.5' % (r['surface'], r['gap']))
         if r['width'] < 1.2:
             fails.append('%s width %.2f < 1.2' % (r['surface'], r['width']))
+        if r['slope_deg'] > 30:
+            fails.append('%s slope %.1f > 30' % (r['surface'], r['slope_deg']))
     return fails
 
 
@@ -375,11 +459,13 @@ def anchors(seated):
     kneel = kneel_pose()
     chest_local = local('torso', chest_core_world_kneel())
     pts = route_points()
-    climb = [pts[1]] + pts[2:2 + N_PLATES:3] + pts[2 + N_PLATES:2 + N_PLATES + 3]
+    names = [s['name'] for s in walk_surfaces()]
+    cap = names.index('elbow_cap')
+    climb = [fore_at(0.3)] + pts[1:cap:3] + [pts[cap]] + pts[cap + 1:names.index('shoulder_pad') + 1:2]
     return {
-        'safeStart': {'center': r3((-5.6, HAND_TOP, 8.9)), 'radius': 1.5},
-        'shoulderCheckpoint': {'pos': r3((-6.0, PAD['max'][1], 1.8))},
-        'shoulderZone': {'min': r3((-7.6, 15.0, -5.6)), 'max': r3((4.8, 21.0, 3.4))},
+        'safeStart': {'center': r3(fore_at(3.0)), 'radius': 1.5},
+        'shoulderCheckpoint': {'pos': r3((-6.0, PAD_TOP, 1.8))},
+        'shoulderZone': {'min': r3((-7.8, 15.0, -5.6)), 'max': r3((4.8, 21.0, 3.4))},
         'ventPlates': [r3((-VENT_X, DECK_TOP, VENT_STAND_Z)), r3((VENT_X, DECK_TOP, VENT_STAND_Z))],
         'steamZones': [{'min': r3((x - 1.1, DECK_TOP - 0.4, -5.5)), 'max': r3((x + 1.1, DECK_TOP + 3.5, -3.5))}
                        for x in (-VENT_X, VENT_X)],
