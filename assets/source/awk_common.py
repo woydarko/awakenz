@@ -49,6 +49,10 @@ MATERIALS = {
     'gate_emissive': ('#22D3EE', 0.0, 0.3, 3.0),
     'rim_emissive': ('#22D3EE', 0.0, 0.3, 2.0),
     'warning_emissive': ('#FF5A36', 0.0, 0.4, 3.0),
+    'boss_trim_worn': ('#6B7785', 0.7, 0.55, 0),
+    'seam_emissive': ('#22D3EE', 0.0, 0.3, 2.5),
+    'core_head_emissive': ('#22D3EE', 0.0, 0.3, 4.0),
+    'collider': ('#FF00FF', 0.0, 1.0, 0),
 }
 
 
