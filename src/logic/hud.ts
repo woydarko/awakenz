@@ -1,4 +1,4 @@
-import type { FightState, Phase } from './types.ts'
+import type { FightState, HitCause, Phase } from './types.ts'
 
 // Player-facing copy (redesign brief section 5): short, concrete, no exclamation marks, no em dashes.
 // Boss name chosen by the owner 2026-11-26.
@@ -31,15 +31,28 @@ export function objectiveText(s: FightState, inArena: boolean): string {
     case 'idle':
       return 'Walk through the gate'
     case 'p1':
-      if (s.shieldDownMs > 0) return 'Click the chest core before the shield returns'
+      if (s.shieldDownMs > 0) return 'Shoot the chest core before the shield returns'
       return `Charge the pylons  ${s.pylons.filter((p) => p.charged).length}/3`
     case 'transform':
       return 'Get to its planted hand'
     case 'p2':
       return `Break the back vents  ${s.vents.filter((v) => v.broken).length}/2`
     case 'final':
-      return 'Click the head core'
+      return 'Shoot the head core'
     default:
       return ''
   }
+}
+
+// What just cost the player a heart, shown with the red edge flash.
+export function hitLabel(cause: HitCause): string {
+  return {
+    ring: 'Shockwave. Jump it',
+    slam: 'Slam. Keep moving',
+    steam: 'Steam',
+    jet: 'Steam jet',
+    slap: 'Slap',
+    arm: 'Arm sweep',
+    floor: 'Live floor'
+  }[cause]
 }

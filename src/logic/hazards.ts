@@ -1,12 +1,12 @@
 import type { Vec3 } from './types.ts'
-import { ARENA_CENTER, GROUND_Y, GROUNDED_EPS_M, RING_HIT_BAND_M, SLAM_RADIUS_M } from './constants.ts'
+import { ARENA_CENTER, GROUND_Y, GROUNDED_EPS_M, RING_HIT_BAND_M, SLAM_MAX_Y_M, SLAM_RADIUS_M } from './constants.ts'
 
 export function ringHits(p: Vec3, radius: number): boolean {
   return Math.abs(dist2d(p, ARENA_CENTER) - radius) < RING_HIT_BAND_M && isGrounded(p)
 }
 
 export function slamHits(p: Vec3, at: Vec3): boolean {
-  return dist2d(p, at) <= SLAM_RADIUS_M
+  return dist2d(p, at) <= SLAM_RADIUS_M && p.y < GROUND_Y + SLAM_MAX_Y_M
 }
 
 export function dist2d(a: Vec3, b: Vec3): number {

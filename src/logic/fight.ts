@@ -1,5 +1,11 @@
-import type { FightEvent, FightState, FrameInput, Pylon, StepResult, Vec3 } from './types.ts'
+import type { FightEvent, FightState, FrameInput, HitCause, Pylon, StepResult, Vec3 } from './types.ts'
 import {
+  BOSS_BODY_RADIUS_M,
+  BOSS_ORIGIN,
+  CORE_HITS,
+  GROUND_Y,
+  ON_BOSS_Y_M,
+  SHRUG_MS,
   COLLAPSE_MS,
   SPAWN_POS,
   ARM_PERIOD_MS,
@@ -87,16 +93,18 @@ export function initialState(): FightState {
     jetHit: [false, false, false],
     steamCycleMs: 0,
     armCycleMs: 0,
-    armState: 'idle'
+    armState: 'idle',
+    coreHits: 0,
+    onBossMs: 0
   }
 }
 
 // Mutates `s` (step passes its own copy). Costs one heart unless invulnerable; at 0 hearts respawns at the checkpoint.
-export function applyHit(s: FightState, events: FightEvent[]): void {
+export function applyHit(s: FightState, events: FightEvent[], cause: HitCause): void {
   if (s.invulnMs > 0) return
   s.hearts -= 1
   s.invulnMs = INVULN_MS
-  events.push({ type: 'PlayerHit', hearts: s.hearts })
+  events.push({ type: 'PlayerHit', hearts: s.hearts, cause })
   if (s.hearts > 0) return
   s.deaths += 1
   s.deathsInPhase += 1
@@ -134,6 +142,7 @@ function resetPylons(s: FightState): void {
 
 function endShieldWindow(s: FightState, events: FightEvent[]): void {
   s.shieldDownMs = 0
+  s.coreHits = 0
   resetPylons(s)
   events.push({ type: 'ShieldRestored' })
 }
@@ -176,7 +185,7 @@ function stepAttacks(s: FightState, input: FrameInput, dt: number, events: Fight
   if (s.ring) {
     s.ring.radius += (RING_SPEED_MPS * dt) / 1000
     if (s.ring.radius > ARENA_RADIUS_M) s.ring = null
-    else if (ringHits(input.playerPos, s.ring.radius)) applyHit(s, events)
+    else if (ringHits(input.playerPos, s.ring.radius)) applyHit(s, events, 'ring')
   }
   if (s.ringTelegraphMs !== null) {
     s.ringTelegraphMs -= dt
@@ -195,7 +204,7 @@ function stepAttacks(s: FightState, input: FrameInput, dt: number, events: Fight
       s.slam = null
       s.attackCooldownMs = interval
       events.push({ type: 'AttackFired', attack: 'slam', at })
-      if (slamHits(input.playerPos, at)) applyHit(s, events)
+      if (slamHits(input.playerPos, at)) applyHit(s, events, 'slam')
       return
     }
   }
@@ -208,25 +217,45 @@ function stepAttacks(s: FightState, input: FrameInput, dt: number, events: Fight
     events.push({ type: 'AttackTelegraph', attack: 'ring', at: ARENA_CENTER })
     s.nextAttack = 'slam'
   } else {
-    const at = { ...input.playerPos }
+    // Floor attack: the circle sits on the floor under the player, wherever they stand.
+    const at = { ...input.playerPos, y: GROUND_Y }
     s.slam = { at, remainingMs: SLAM_DELAY_MS }
     events.push({ type: 'AttackTelegraph', attack: 'slam', at })
     s.nextAttack = 'ring'
   }
 }
 
+// Standing on the seated boss is not a safe perch: after a warning it shrugs the player back to the arena floor.
+function stepShrug(s: FightState, p: Vec3, dt: number, events: FightEvent[]): boolean {
+  const onBoss = p.y > GROUND_Y + ON_BOSS_Y_M && dist2d(p, BOSS_ORIGIN) < BOSS_BODY_RADIUS_M
+  if (!onBoss) {
+    s.onBossMs = 0
+    return false
+  }
+  if (s.onBossMs === 0) events.push({ type: 'ShrugTelegraph' })
+  s.onBossMs += dt
+  if (s.onBossMs < SHRUG_MS) return false
+  s.onBossMs = 0
+  events.push({ type: 'ShruggedOff' }, { type: 'Respawn', checkpoint: 'arena', at: CHECKPOINT_POS.arena })
+  return true
+}
+
 function stepP1(s: FightState, input: FrameInput, dt: number, events: FightEvent[]): void {
   stepAttacks(s, input, dt, events)
+  stepShrug(s, input.playerPos, dt, events)
   if (input.clickedChestCore) {
     if (s.shieldDownMs > 0) {
-      s.bossHp -= 1
-      events.push({ type: 'BossHit', hp: s.bossHp })
-      endShieldWindow(s, events)
-      s.round = 2
-      if (s.bossHp <= TRANSFORM_AT_HP) startTransform(s, events)
-      return
-    }
-    events.push({ type: 'Shielded' })
+      s.coreHits += 1
+      events.push({ type: 'CoreHit', core: 'chest', hits: s.coreHits, of: CORE_HITS })
+      if (s.coreHits >= CORE_HITS) {
+        s.bossHp -= 1
+        events.push({ type: 'BossHit', hp: s.bossHp })
+        endShieldWindow(s, events)
+        s.round = 2
+        if (s.bossHp <= TRANSFORM_AT_HP) startTransform(s, events)
+        return
+      }
+    } else events.push({ type: 'Shielded' })
   }
   if (s.shieldDownMs > 0) {
     s.shieldDownMs -= dt
@@ -296,7 +325,7 @@ function stepArmHazards(s: FightState, pos: Vec3, dt: number, armBefore: number,
     if (b < a) events.push({ type: 'JetOff', index: i })
     if (b >= onAt && !s.jetHit[i] && inBox(pos, ARM_JET_ZONES[i])) {
       s.jetHit[i] = true
-      applyHit(s, events)
+      applyHit(s, events, 'jet')
     }
   })
   const now = s.armCycleMs
@@ -309,7 +338,7 @@ function stepArmHazards(s: FightState, pos: Vec3, dt: number, armBefore: number,
     if (crossedArm(slap.at)) events.push({ type: 'Slap', at: slap.pos })
     const impact = now >= slap.at && now < slap.at + SLAP_IMPACT_MS
     const near = dist2d(pos, slap.pos) <= SLAP_RADIUS_M && Math.abs(pos.y - slap.pos.y) < 3
-    if (impact && near) applyHit(s, events)
+    if (impact && near) applyHit(s, events, 'slap')
   }
 }
 
@@ -325,7 +354,7 @@ function stepP2(s: FightState, input: FrameInput, dt: number, events: FightEvent
     // Falling off always puts the player back on the checkpoint, even with hearts left. One fall costs one heart:
     // frames spent on the floor until the teleport lands (can exceed INVULN_MS in the Explorer) only re-request it.
     const n = events.length
-    if (!s.fallPending) applyHit(s, events)
+    if (!s.fallPending) applyHit(s, events, 'floor')
     s.fallPending = true
     if (!events.slice(n).some((e) => e.type === 'Respawn')) {
       events.push({ type: 'Respawn', checkpoint: s.checkpoint, at: CHECKPOINT_POS[s.checkpoint] })
@@ -340,7 +369,8 @@ function stepP2(s: FightState, input: FrameInput, dt: number, events: FightEvent
   }
   const inSteam = s.steamOn && !s.steamHit && s.vents.some((v, i) => !v.broken && inBox(pos, STEAM_ZONES[i]))
   if (inSteam) s.steamHit = true
-  if (inSteam || (s.armState === 'sweep' && inBox(pos, ARM_ZONE))) applyHit(s, events)
+  if (inSteam) applyHit(s, events, 'steam')
+  else if (s.armState === 'sweep' && inBox(pos, ARM_ZONE)) applyHit(s, events, 'arm')
   s.vents.forEach((v, i) => {
     if (v.broken) return
     // The plate is the steam zone footprint, so charging always means standing in the steam's path.
@@ -416,8 +446,11 @@ export function step(prev: FightState, input: FrameInput, dtMs: number): StepRes
       events.push({ type: 'TransformEnded' })
     }
   } else if (s.phase === 'final') {
-    if (input.clickedHeadCore) {
-      // Timer stops at the click; elapsedMs is the clear time.
+    if (input.clickedHeadCore) s.coreHits += 1
+    if (input.clickedHeadCore) events.push({ type: 'CoreHit', core: 'head', hits: s.coreHits, of: CORE_HITS })
+    if (s.coreHits >= CORE_HITS) {
+      // Timer stops at the last bolt; elapsedMs is the clear time.
+      s.coreHits = 0
       s.phase = 'collapse'
       s.phaseMs = 0
       s.timerRunning = false

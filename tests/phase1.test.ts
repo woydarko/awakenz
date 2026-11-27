@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { initialState, step, applyHit, pickPylon } from '../src/logic/fight.ts'
 import {
+  CORE_HITS,
   DRAIN_DELAY_MS,
   FIRST_ATTACK_DELAY_MS,
   INTRO_MS,
@@ -114,7 +115,7 @@ test('third pylon breaks the shield for 6 s', () => {
 })
 
 test('chest click with shield down hits boss and resets pylons', () => {
-  const s = p1({ pylons: [C(), C(), C()], shieldDownMs: SHIELD_DOWN_MS })
+  const s = p1({ pylons: [C(), C(), C()], shieldDownMs: SHIELD_DOWN_MS, coreHits: CORE_HITS - 1 })
   const r = step(s, input({ clickedChestCore: true }), 16)
   assert.equal(r.state.bossHp, 3)
   assert.deepEqual(
@@ -134,7 +135,7 @@ test('chest click with shield up gives Shielded and no damage', () => {
 })
 
 test('two chest clicks in one window cost 1 hp', () => {
-  const s = p1({ pylons: [C(), C(), C()], shieldDownMs: SHIELD_DOWN_MS })
+  const s = p1({ pylons: [C(), C(), C()], shieldDownMs: SHIELD_DOWN_MS, coreHits: CORE_HITS - 1 })
   let r = step(s, input({ clickedChestCore: true }), 16)
   r = step(r.state, input(), 16)
   r = step(r.state, input({ clickedChestCore: true }), 16)

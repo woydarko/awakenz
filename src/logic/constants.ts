@@ -55,6 +55,14 @@ export const RING_SPEED_MPS = 6
 export const RING_HIT_BAND_M = 0.7
 export const SLAM_DELAY_MS = 1200
 export const SLAM_RADIUS_M = 3
+// The slam is a floor attack: only players below this height are hit (owner playtest: hit on top of the boss).
+export const SLAM_MAX_Y_M = 2.5
+// Phase 1: standing on the seated boss (this high, this close to BOSS_ORIGIN) gets you shrugged off after SHRUG_MS.
+export const ON_BOSS_Y_M = 2.5
+export const BOSS_BODY_RADIUS_M = 11
+export const SHRUG_MS = 1000
+// Arc gauntlet: bolts that must land on a core (chest per shield window, head in the final) to count as one hit.
+export const CORE_HITS = 6
 export const ASSIST_DEATHS = 2
 export const ASSIST_FACTOR = 1.25
 

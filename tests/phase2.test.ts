@@ -10,6 +10,7 @@ import {
   ARM_ZONE,
   ASSIST_FACTOR,
   CHECKPOINT_POS,
+  CORE_HITS,
   FOOT_SAFE_POS,
   FOOT_SAFE_RADIUS_M,
   INVULN_MS,
@@ -55,7 +56,8 @@ test('hp 2 starts transform once', () => {
     pylons: charged(),
     shieldDownMs: SHIELD_DOWN_MS,
     deathsInPhase: 2,
-    assist: true
+    assist: true,
+    coreHits: CORE_HITS - 1
   }
   let r = step(s, input({ clickedChestCore: true }), 16)
   assert.equal(r.state.bossHp, 2)

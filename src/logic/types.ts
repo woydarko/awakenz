@@ -43,7 +43,10 @@ export interface FightState {
   steamCycleMs: number
   armCycleMs: number
   armState: 'idle' | 'telegraph' | 'sweep'
+  coreHits: number // gauntlet bolts landed on the open core (resets with the shield window)
+  onBossMs: number // phase 1: time spent standing on the seated boss (shrug-off timer)
 }
+export type HitCause = 'ring' | 'slam' | 'steam' | 'jet' | 'slap' | 'arm' | 'floor'
 export interface FrameInput {
   playerPos: Vec3
   inArena: boolean
@@ -64,7 +67,10 @@ export type FightEvent =
   | { type: 'BossHit'; hp: number }
   | { type: 'AttackTelegraph'; attack: AttackKind; at: Vec3 }
   | { type: 'AttackFired'; attack: AttackKind; at: Vec3 }
-  | { type: 'PlayerHit'; hearts: number }
+  | { type: 'PlayerHit'; hearts: number; cause: HitCause }
+  | { type: 'CoreHit'; core: 'chest' | 'head'; hits: number; of: number }
+  | { type: 'ShrugTelegraph' }
+  | { type: 'ShruggedOff' }
   | { type: 'PlayerDied' }
   | { type: 'Respawn'; checkpoint: CheckpointId; at: Vec3 }
   | { type: 'TransformStarted' }

@@ -149,7 +149,7 @@ test('HUD objective copy per state (plan Task 10)', () => {
   assert.equal(objectiveText(s({ phase: 'p1', pylons: [C(), C(), E()] }), true), 'Charge the pylons  2/3')
   assert.equal(
     objectiveText(s({ phase: 'p1', shieldDownMs: 100 }), true),
-    'Click the chest core before the shield returns'
+    'Shoot the chest core before the shield returns'
   )
   assert.equal(objectiveText(s({ phase: 'p1' }), false), 'Get back in the arena')
   assert.equal(objectiveText(s({ phase: 'transform' }), true), 'Get to its planted hand')
@@ -159,7 +159,7 @@ test('HUD objective copy per state (plan Task 10)', () => {
   ]
   assert.equal(objectiveText(s({ phase: 'p2', vents: broken }), true), 'Break the back vents  1/2')
   assert.equal(objectiveText(s({ phase: 'p2' }), false), 'Get back in the arena')
-  assert.equal(objectiveText(s({ phase: 'final' }), true), 'Click the head core')
+  assert.equal(objectiveText(s({ phase: 'final' }), true), 'Shoot the head core')
   assert.equal(objectiveText(s({ phase: 'victory' }), true), '')
 })
 

@@ -1,13 +1,15 @@
 import ReactEcs, { Button, Label, UiEntity } from '@dcl/sdk/react-ecs'
-import type { Color4 } from '@dcl/sdk/math'
+import { Color4 } from '@dcl/sdk/math'
 import type { FightState } from './logic/types.ts'
 import { BOSS_MAX_HP, MAX_HEARTS } from './logic/constants.ts'
 import { BOSS_NAME, BOSS_TITLE, objectiveText, phaseLabel } from './logic/hud.ts'
 import {
   getBanner,
   getControlsVisible,
+  getCore,
   getFlash,
   getHitFlash,
+  getHitText,
   getInArena,
   getState,
   getSubtitle,
@@ -106,6 +108,47 @@ function Hearts(props: { hearts: number; flash: boolean }) {
   )
 }
 
+// Red edges for a moment after a hit, so a hit is never silent.
+function HitEdges() {
+  const red = Color4.create(C.danger.r, C.danger.g, C.danger.b, 0.45)
+  const edge = (
+    pos: { top?: number; bottom?: number; left?: number; right?: number },
+    w: number | '100%',
+    h: number | '100%'
+  ) => (
+    <UiEntity
+      uiTransform={{ positionType: 'absolute', position: pos, width: w, height: h }}
+      uiBackground={{ color: red }}
+    />
+  )
+  return (
+    <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 0, left: 0 }, width: '100%', height: '100%' }}>
+      {edge({ top: 0, left: 0 }, '100%', 36)}
+      {edge({ bottom: 0, left: 0 }, '100%', 36)}
+      {edge({ top: 0, left: 0 }, 36, '100%')}
+      {edge({ top: 0, right: 0 }, 36, '100%')}
+    </UiEntity>
+  )
+}
+
+// Bolts landed on the open core.
+function CoreBar(props: { hits: number; of: number }) {
+  return (
+    <UiEntity uiTransform={{ flexDirection: 'column', alignItems: 'center', margin: { top: SPACE } }}>
+      <Text value={`CORE  ${props.hits}/${props.of}`} size={TYPE.small} color={C.primary} width={320} />
+      <UiEntity uiTransform={{ width: 320, height: 12, flexDirection: 'row' }}>
+        {Array.from({ length: props.of }, (_, i) => (
+          <UiEntity
+            key={i}
+            uiTransform={{ flexGrow: 1, height: 12, margin: { left: i === 0 ? 0 : 3 }, borderRadius: 3 }}
+            uiBackground={{ color: i < props.hits ? C.primary : C.empty }}
+          />
+        ))}
+      </UiEntity>
+    </UiEntity>
+  )
+}
+
 // Fill rises from the bottom; turns success at 100%.
 function ChargeRing(props: { progress: number }) {
   const pct = Math.round(props.progress * 100)
@@ -164,7 +207,7 @@ function ControlsCard() {
   return (
     <Card width={720}>
       <Text value="WASD move  ·  Shift run  ·  Space jump" size={TYPE.body} />
-      <Text value="Hold E to charge  ·  Click to hit" size={TYPE.body} />
+      <Text value="Hold E to charge  ·  Click to fire the gauntlet" size={TYPE.body} />
     </Card>
   )
 }
@@ -205,6 +248,8 @@ export function Hud() {
   const preFight = s.phase === 'idle'
   const showBar = !preFight && s.phase !== 'intro' && s.phase !== 'victory'
   const fighting = s.phase === 'p1' || s.phase === 'p2' || s.phase === 'final'
+  const core = getCore()
+  const hitText = getHitText()
   return (
     <UiEntity
       uiTransform={{
@@ -215,13 +260,16 @@ export function Hud() {
         alignItems: 'center'
       }}
     >
+      {getHitFlash() && <HitEdges />}
       {showBar ? <BossBar s={s} /> : <UiEntity uiTransform={{ height: 40 }} />}
       <Objective value={objectiveText(s, getInArena())} />
+      {core !== null && <CoreBar hits={core.hits} of={core.of} />}
       <Timer ms={s.elapsedMs} />
       <UiEntity uiTransform={{ width: '100%', flexGrow: 1, flexDirection: 'column', justifyContent: 'center' }}>
         {preFight && getControlsVisible() && <ControlsCard />}
         {s.phase === 'intro' && <NameCard />}
         {banner !== '' && <Text value={banner} size={TYPE.h2} color={phase2(s) ? C.danger : C.primary} />}
+        {hitText !== '' && <Text value={hitText} size={TYPE.h3} color={C.danger} />}
         {toast !== '' && <Text value={toast} size={TYPE.h3} />}
         {progress > 0 && <ChargeRing progress={progress} />}
         {s.phase === 'victory' && <VictoryPanel s={s} />}
@@ -241,7 +289,7 @@ export function Hud() {
       {!preFight && s.phase !== 'victory' && <Hearts hearts={s.hearts} flash={getHitFlash()} />}
       {fighting && (
         <UiEntity uiTransform={{ positionType: 'absolute', position: { bottom: EDGE, right: EDGE } }}>
-          <Text value="Hold E charge  ·  Click hit" size={TYPE.small} color={C.muted} width={320} />
+          <Text value="Hold E charge  ·  Click fire" size={TYPE.small} color={C.muted} width={320} />
         </UiEntity>
       )}
     </UiEntity>

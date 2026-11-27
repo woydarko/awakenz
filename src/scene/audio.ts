@@ -14,6 +14,8 @@ export type Sfx =
   | 'vent_break'
   | 'victory'
   | 'transform'
+  | 'arc_fire'
+  | 'arc_hit'
 const MUSIC = 'assets/audio/music_boss.ogg'
 
 // One source per sound so overlapping cues do not cut each other off; all follow the camera.

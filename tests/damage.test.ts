@@ -20,10 +20,10 @@ test('initial state', () => {
 test('hit costs one heart and grants invulnerability', () => {
   const s = initialState()
   const ev: FightEvent[] = []
-  applyHit(s, ev)
+  applyHit(s, ev, 'ring')
   assert.equal(s.hearts, 2)
   assert.equal(s.invulnMs, INVULN_MS)
-  assert.deepEqual(ev, [{ type: 'PlayerHit', hearts: 2 }])
+  assert.deepEqual(ev, [{ type: 'PlayerHit', hearts: 2, cause: 'ring' }])
 })
 
 test('second hit within 1 s is ignored', () => {

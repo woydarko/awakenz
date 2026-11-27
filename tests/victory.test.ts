@@ -4,6 +4,7 @@ import { initialState, step } from '../src/logic/fight.ts'
 import {
   ARENA_CENTER,
   COLLAPSE_MS,
+  CORE_HITS,
   FOOT_SAFE_POS,
   PYLON_POS,
   SPAWN_POS,
@@ -50,9 +51,15 @@ test('head click only counts in final', () => {
 })
 
 test('head click starts collapse then victory', () => {
-  const s = at('final', { bossHp: 0, vents: [broken(), broken()], elapsedMs: 200000, deaths: 2 })
+  const s = at('final', {
+    bossHp: 0,
+    vents: [broken(), broken()],
+    elapsedMs: 200000,
+    deaths: 2,
+    coreHits: CORE_HITS - 1
+  })
   let r = step(s, input({ clickedHeadCore: true }), 50)
-  assert.deepEqual(types(r.events), ['CollapseStarted'])
+  assert.deepEqual(types(r.events), ['CoreHit', 'CollapseStarted'])
   assert.equal(r.state.phase, 'collapse')
   assert.equal(r.state.timerRunning, false)
   const clickMs = r.state.elapsedMs
@@ -65,11 +72,11 @@ test('head click starts collapse then victory', () => {
 })
 
 test('double head click emits one collapse', () => {
-  const s = at('final', { bossHp: 0, vents: [broken(), broken()] })
+  const s = at('final', { bossHp: 0, vents: [broken(), broken()], coreHits: CORE_HITS - 1 })
   const click = input({ clickedHeadCore: true })
   const r1 = step(s, click, 16)
   const r2 = step(r1.state, click, 16)
-  assert.deepEqual(types([...r1.events, ...r2.events]), ['CollapseStarted'])
+  assert.deepEqual(types([...r1.events, ...r2.events]), ['CoreHit', 'CollapseStarted'])
 })
 
 test('Play Again in victory resets', () => {
@@ -109,7 +116,8 @@ test('full golden path', () => {
         return input({ playerPos: PYLON_POS[i < 0 ? 0 : i], holdingE: true })
       }
     )
-    if (s.phase === 'p1') frame(input({ clickedChestCore: true }))
+    for (let i = 0; i < CORE_HITS && s.phase === 'p1' && s.shieldDownMs > 0; i++)
+      frame(input({ clickedChestCore: true }))
   }
   until(
     () => s.phase === 'p2',
@@ -122,7 +130,7 @@ test('full golden path', () => {
       return input({ playerPos: VENT_PLATE_POS[i < 0 ? 0 : i], holdingE: true })
     }
   )
-  frame(input({ playerPos: SAFE, clickedHeadCore: true }))
+  for (let i = 0; i < CORE_HITS; i++) frame(input({ playerPos: SAFE, clickedHeadCore: true }))
   until(
     () => s.phase === 'victory',
     () => input({ playerPos: SAFE })

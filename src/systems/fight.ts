@@ -1,4 +1,4 @@
-import { engine, InputAction, inputSystem, pointerEventsSystem, Transform } from '@dcl/sdk/ecs'
+import { engine, InputAction, inputSystem, PointerEventType, Transform } from '@dcl/sdk/ecs'
 import { Vector3 } from '@dcl/sdk/math'
 import { movePlayerTo } from '~system/RestrictedActions'
 import type { FightEvent, FightState, Vec3 } from '../logic/types.ts'
@@ -30,6 +30,17 @@ import {
 import { buildEffects, EffectRefs, setJet, setRing, setSlam, setSlapMark, setSteam } from '../scene/effects.ts'
 import { music, sfx, voice } from '../scene/audio.ts'
 import { LINES, type LineId } from '../logic/lines.ts'
+import { hitLabel } from '../logic/hud.ts'
+import { CORE_HITS } from '../logic/constants.ts'
+import {
+  buildGauntlet,
+  FIRE_COOLDOWN_MS,
+  fireBolt,
+  GauntletRefs,
+  makeShootable,
+  missPoint,
+  muzzle
+} from '../scene/gauntlet.ts'
 
 let state: FightState = initialState()
 let arena: ArenaRefs
@@ -47,6 +58,9 @@ let inArena = false
 let bannerText = ''
 let bannerUntilMs = 0
 let hitUntilMs = 0
+let hitText = ''
+let gauntlet: GauntletRefs
+let lastShotMs = -1e9
 let subtitle = ''
 let subtitleUntilMs = 0
 let shieldLineDone = false
@@ -93,9 +107,20 @@ export function getInArena(): boolean {
   return inArena
 }
 
-// True for 300 ms after the player loses a heart (hearts flash danger).
+// True for a moment after the player loses a heart (red edge flash + hearts flash).
 export function getHitFlash(): boolean {
   return nowMs < hitUntilMs
+}
+
+// What hit the player, while the red flash is up.
+export function getHitText(): string {
+  return nowMs < hitUntilMs ? hitText : ''
+}
+
+// Bolts landed on the open core this window, or null when no core is open.
+export function getCore(): { hits: number; of: number } | null {
+  const open = (state.phase === 'p1' && state.shieldDownMs > 0) || state.phase === 'final'
+  return open ? { hits: state.coreHits, of: CORE_HITS } : null
 }
 
 export function requestPlayAgain(): void {
@@ -106,13 +131,9 @@ export function initFight(): void {
   arena = buildArena()
   boss = buildBoss()
   fx = buildEffects()
-  const opts = { button: InputAction.IA_POINTER, hoverText: 'Strike', maxDistance: 40 }
-  pointerEventsSystem.onPointerDown({ entity: boss.chestCore, opts }, () => {
-    clicks.chest = true
-  })
-  pointerEventsSystem.onPointerDown({ entity: boss.headCore, opts }, () => {
-    clicks.head = true
-  })
+  gauntlet = buildGauntlet()
+  makeShootable(boss.chestCore)
+  makeShootable(boss.headCore)
   resetVisuals()
   engine.addSystem(fightSystem)
 }
@@ -121,6 +142,7 @@ function fightSystem(dt: number): void {
   nowMs += dt * 1000
   const p = Transform.getOrNull(engine.PlayerEntity)?.position
   if (!p) return
+  shoot(p)
   const prev = state
   const r = step(
     prev,
@@ -146,6 +168,23 @@ function fightSystem(dt: number): void {
   const mode =
     ph === 'idle' || ph === 'intro' || ph === 'p1' ? 'seated' : ph === 'p2' || ph === 'final' ? 'kneel' : 'off'
   animateBoss(boss, mode, nowMs, dt * 1000, p)
+}
+
+// Arc gauntlet: one click = one bolt (cooldown FIRE_COOLDOWN_MS). A click that lands on a core counts as a core hit.
+function shoot(p: Vector3): void {
+  if (state.phase === 'victory' || state.phase === 'idle') return
+  if (!inputSystem.isTriggered(InputAction.IA_POINTER, PointerEventType.PET_DOWN)) return
+  if (nowMs - lastShotMs < FIRE_COOLDOWN_MS) return
+  lastShotMs = nowMs
+  const onCore = (core: typeof boss.chestCore) =>
+    inputSystem.getInputCommand(InputAction.IA_POINTER, PointerEventType.PET_DOWN, core)?.hit?.position
+  const chest = onCore(boss.chestCore)
+  const head = chest ? undefined : onCore(boss.headCore)
+  clicks.chest = !!chest
+  clicks.head = !!head
+  const to = chest ?? head
+  fireBolt(gauntlet, muzzle(p), to ? Vector3.create(to.x, to.y, to.z) : missPoint(), !!to, later)
+  sfx('arc_fire')
 }
 
 function banner(text: string, ms = 2000): void {
@@ -214,8 +253,21 @@ function applyEvents(events: FightEvent[]): void {
         say(hitLines++ % 2 === 0 ? 'hit_1' : 'hit_2')
         break
       case 'PlayerHit':
-        hitUntilMs = nowMs + 300
+        hitUntilMs = nowMs + 600
+        hitText = hitLabel(e.cause)
         sfx('hit')
+        break
+      case 'CoreHit':
+        sfx('arc_hit')
+        if (e.core === 'chest') flinch(nowMs, false)
+        break
+      case 'ShrugTelegraph':
+        flash('It feels you. Get off', 1200)
+        sfx('rumble')
+        break
+      case 'ShruggedOff':
+        flinch(nowMs, true)
+        flash('Shrugged off')
         break
       case 'PlayerDied':
         say((['death_1', 'death_2', 'death_3'] as const)[deathLines++ % 3])

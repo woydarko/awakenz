@@ -45,6 +45,8 @@ SFX = {
     'sfx_vent_break': (1.4, 'A thick steel vent grille bursts outward under pressure: violent metal snap, bolts popping, steel shrapnel scattering and clattering on a metal floor, a short burst of steam, no music.'),
     'sfx_victory': (3.0, 'A colossal steel machine powering down: electric hum and servos winding down in pitch, slowing to silence, then one final very heavy deep metal clang that rings out, no music.'),
     'sfx_transform': (5.0, 'A giant steel robot slowly rises to one knee: heavy hydraulic servos whirring, deep metal groaning and creaking under strain, large plates shifting and locking into place with heavy clunks, no music.'),
+    'sfx_arc_fire': (0.5, 'A compact energy gauntlet fires one bolt of electricity, close: a sharp bright electric snap with a short rising zap and a quick crackling tail, punchy, no music.'),
+    'sfx_arc_hit': (0.6, 'A bolt of electricity strikes a thick armored glass power core: a crisp sizzling impact with a short glassy crackle and a small electric pop, no music.'),
     'sfx_step_metal': (0.6, 'One heavy boot footstep on a thick steel deck plate, close: a dull solid thud with a faint low metallic ring, no music.'),
 }
 
