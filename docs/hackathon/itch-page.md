@@ -47,5 +47,5 @@ https://github.com/woydarko/awakenz (MIT license, public).
 - [x] Repo public (woydarko/awakenz); README and LICENSE visible logged out.
 - [ ] Wallet address(es) in the non-public field only.
 - [ ] Listened to all audio once.
-- [ ] Cover image: `images/cover.png` (1282x900 in-game screenshot, 2026-11-28; the World thumbnail is `images/scene-thumbnail.png`). Trailer if time allows.
+- [ ] Cover image: `images/cover.png` (630x500, itch cover size). Screenshots/banner: `images/keyart.png` (1920x1080). World thumbnail: `images/scene-thumbnail.png` (570x400). All from `assets/source/keyart.py`. Trailer if time allows.
 - [x] One full playthrough from the gate to victory under 5 minutes (owner playtest, 2026-11-28; exact time not recorded).
