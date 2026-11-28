@@ -1,14 +1,15 @@
-import { engine, Entity, InputAction, inputSystem, PointerEventType, Transform } from '@dcl/sdk/ecs'
+import { EasingFunction, engine, Entity, InputAction, inputSystem, PointerEventType, Transform, Tween } from '@dcl/sdk/ecs'
 import { Vector3 } from '@dcl/sdk/math'
 import { movePlayerTo } from '~system/RestrictedActions'
 import type { FightEvent, FightState, Vec3 } from '../logic/types.ts'
-import { initialState, step } from '../logic/fight.ts'
+import { initialState, pickPylon, step } from '../logic/fight.ts'
 import {
   ARENA_CENTER,
   ARENA_RADIUS_M,
   ARM_SWEEP_MS,
   ARM_TELEGRAPH_MS,
   CONTROLS_CARD_MS,
+  PYLON_LAYOUTS,
   RAIN_DELAY_MS,
   RAIN_RADIUS_M,
   RING_TELEGRAPH_MS,
@@ -17,7 +18,7 @@ import {
   SLAP_TELEGRAPH_MS,
   TRANSFORM_MS
 } from '../logic/constants.ts'
-import { ArenaRefs, buildArena, COLOR, paint, show } from '../scene/arena.ts'
+import { ArenaRefs, buildArena, COLOR, paint, placeConduit, show } from '../scene/arena.ts'
 import { BossRefs, buildBoss, poseBoss, setShield, sweepArm } from '../scene/boss.ts'
 import {
   animateBoss,
@@ -46,7 +47,7 @@ import {
 } from '../scene/effects.ts'
 import { music, sfx, voice } from '../scene/audio.ts'
 import { LINES, type LineId } from '../logic/lines.ts'
-import { hitLabel } from '../logic/hud.ts'
+import { chargePrompt, hitLabel } from '../logic/hud.ts'
 import { CORE_HITS } from '../logic/constants.ts'
 import {
   buildGauntlet,
@@ -145,6 +146,13 @@ export function getHitText(): string {
   return nowMs < hitUntilMs ? hitText : ''
 }
 
+// The E prompt ('' = none): what holding E would do where the player stands.
+let prompt = ''
+let ringLit: number | null = null
+export function getPrompt(): string {
+  return prompt
+}
+
 // Bolts landed on the open core this window, or null when no core is open.
 export function getCore(): { hits: number; of: number } | null {
   const open = (state.phase === 'p1' && state.shieldDownMs > 0) || state.phase === 'final'
@@ -171,6 +179,12 @@ function fightSystem(dt: number): void {
   const p = Transform.getOrNull(engine.PlayerEntity)?.position
   if (!p) return
   updateDrone(gauntlet, p, dt * 1000, nowMs)
+  prompt = chargePrompt(state, p, inArena)
+  const lit = state.phase === 'p1' && state.shieldDownMs <= 0 ? pickPylon(p, state.pylons, PYLON_LAYOUTS[state.pylonLayout]) : null
+  if (lit !== ringLit) {
+    arena.pylonRings.forEach((r, i) => paint(r, COLOR.cyan, i === lit ? 2 : 0.5, i === lit ? 0.45 : 0.18))
+    ringLit = lit
+  }
   shoot(p)
   const prev = state
   const r = step(
@@ -282,6 +296,34 @@ function applyEvents(events: FightEvent[]): void {
         chunkAt.delete(spotKey(at))
         sfx('vent_break')
         if (e.attack !== 'rain' || state.rain.length === 0) laterAttack(500, () => armRest(boss, ATTACK_ARM, 700))
+        break
+      }
+      case 'PylonsMoved': {
+        // AUGUR pounds the floor, scrap crushes the old pylons and they sink; new ones rise in the next layout.
+        const from = PYLON_LAYOUTS[e.from]
+        const to = PYLON_LAYOUTS[e.to]
+        sfx('rumble')
+        flash('The pylons moved', 2500)
+        armRaise(boss, ATTACK_ARM, 600)
+        later(600, () => state.phase === 'p1' && armSlam(boss, ATTACK_ARM, null, SLAM_LEAD_MS))
+        later(1300, () => state.phase === 'p1' && armRest(boss, ATTACK_ARM, 700))
+        from.forEach((p, i) => {
+          const root = arena.pylons[i]
+          later(300 + i * 180, () => {
+            const chunk = dropChunk(fx, p, 2.6)
+            later(FALL_MS, () => {
+              impact(fx, p, 2.5, chunk, later)
+              sfx('vent_break')
+              Tween.setMove(root, Vector3.create(p.x, 0, p.z), Vector3.create(p.x, -7, p.z), 600, EasingFunction.EF_EASEINQUAD)
+            })
+          })
+        })
+        later(2200, () =>
+          to.forEach((p, i) => {
+            Tween.setMove(arena.pylons[i], Vector3.create(p.x, -7, p.z), Vector3.create(p.x, 0, p.z), 900, EasingFunction.EF_EASEOUTQUAD)
+            placeConduit(arena.conduits[i], p)
+          })
+        )
         break
       }
       case 'AttackCancelled':
@@ -446,6 +488,11 @@ function resetVisuals(): void {
   paint(arena.floor, COLOR.floor)
   show(arena.safeRing, false)
   arena.pylonCaps.forEach((c) => paint(c, COLOR.white))
+  PYLON_LAYOUTS[0].forEach((p, i) => {
+    if (Tween.has(arena.pylons[i])) Tween.deleteFrom(arena.pylons[i])
+    Transform.getMutable(arena.pylons[i]).position = Vector3.create(p.x, 0, p.z)
+    placeConduit(arena.conduits[i], p)
+  })
   arena.conduits.forEach((c) => paint(c, COLOR.cyan, 0.4))
   paint(boss.chestCore, COLOR.cyan, 1)
   paint(boss.headCore, COLOR.dark)

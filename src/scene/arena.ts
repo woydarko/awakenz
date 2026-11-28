@@ -16,7 +16,15 @@ import {
   VisibilityComponent
 } from '@dcl/sdk/ecs'
 import { Color3, Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
-import { ARENA_CENTER, ARENA_RADIUS_M, FOOT_SAFE_POS, FOOT_SAFE_RADIUS_M, PYLON_POS } from '../logic/constants.ts'
+import {
+  ARENA_CENTER,
+  ARENA_RADIUS_M,
+  FOOT_SAFE_POS,
+  FOOT_SAFE_RADIUS_M,
+  PYLON_LAYOUTS,
+  PYLON_RANGE_M
+} from '../logic/constants.ts'
+import type { Vec3 } from '../logic/types.ts'
 
 // World palette from docs/DESIGN_SYSTEM.md section 5.
 export const COLOR = {
@@ -102,8 +110,23 @@ export function show(e: Entity, visible: boolean): void {
 export interface ArenaRefs {
   floor: Entity
   safeRing: Entity
+  pylons: Entity[] // root per pylon (model, collider, cap and range ring move with it)
   pylonCaps: Entity[]
+  pylonRings: Entity[] // floor circle of the E range; brightens while the player is inside it
   conduits: Entity[] // floor channel from each pylon to the titan; lights up when that pylon is charged
+}
+
+// Floor channel from a pylon (stops 1.8 m short of it) to the titan's socket ring (r 8.8).
+export function placeConduit(e: Entity, p: Vec3): void {
+  const c = ARENA_CENTER
+  const dx = p.x - c.x
+  const dz = p.z - c.z
+  const len = Math.hypot(dx, dz) - 1.8 - 8.8
+  const k = (8.8 + len / 2) / Math.hypot(dx, dz)
+  const t = Transform.getMutable(e)
+  t.position = Vector3.create(c.x + dx * k, 0.06, c.z + dz * k)
+  t.scale = Vector3.create(0.35, 0.06, len)
+  t.rotation = Quaternion.fromEulerDegrees(0, (Math.atan2(dx, dz) * 180) / Math.PI, 0)
 }
 
 // Engine yard around the arena (owner 2026-11-28: the map did not match the titan): steel ground over the whole
@@ -250,23 +273,35 @@ export function buildArena(): ArenaRefs {
   part(Vector3.create(51, 9.6, 51), Vector3.create(4.4, 19.2, 4.4), COLOR.metal, { hidden: true })
 
   // Pylon model (5.6 m, base radius 1.4); the cap sphere above its crystal shows the charge state.
-  const pylonCaps = PYLON_POS.map((p) => {
-    prop('arena_pylon', Vector3.create(p.x, 0, p.z))
-    part(Vector3.create(p.x, 2.8, p.z), Vector3.create(2.4, 5.6, 2.4), COLOR.metal, { shape: 'cylinder', hidden: true })
-    return part(Vector3.create(p.x, 6.3, p.z), Vector3.create(0.7, 0.7, 0.7), COLOR.white, { shape: 'sphere' })
-  })
-  // Conduit from each pylon (r PYLON_RING_RADIUS_M - 1.8) to the titan's socket ring (r 8.8), so the pylon-shield link reads on the floor.
-  const conduits = PYLON_POS.map((p) => {
-    const dx = p.x - c.x
-    const dz = p.z - c.z
-    const len = Math.hypot(dx, dz) - 1.8 - 8.8
-    const k = (8.8 + len / 2) / Math.hypot(dx, dz)
-    const yaw = (Math.atan2(dx, dz) * 180) / Math.PI
-    return part(Vector3.create(c.x + dx * k, 0.06, c.z + dz * k), Vector3.create(0.35, 0.06, len), COLOR.cyan, {
-      emissive: 0.4,
-      yawDeg: yaw
+  const pylons = PYLON_LAYOUTS[0].map((p) => {
+    const root = engine.addEntity()
+    Transform.create(root, { position: Vector3.create(p.x, 0, p.z) })
+    Transform.getMutable(prop('arena_pylon', Vector3.Zero())).parent = root
+    part(Vector3.create(0, 2.8, 0), Vector3.create(2.4, 5.6, 2.4), COLOR.metal, {
+      shape: 'cylinder',
+      hidden: true,
+      parent: root
     })
+    return root
+  })
+  const pylonCaps = pylons.map((root) =>
+    part(Vector3.create(0, 6.3, 0), Vector3.create(0.7, 0.7, 0.7), COLOR.white, { shape: 'sphere', parent: root })
+  )
+  const rd = PYLON_RANGE_M * 2
+  const pylonRings = pylons.map((root) =>
+    part(Vector3.create(0, 0.05, 0), Vector3.create(rd, 0.02, rd), COLOR.cyan, {
+      shape: 'cylinder',
+      emissive: 0.5,
+      alpha: 0.18,
+      parent: root
+    })
+  )
+  // Conduit from each pylon to the titan's socket ring, so the pylon-shield link reads on the floor.
+  const conduits = PYLON_LAYOUTS[0].map((p) => {
+    const e = part(Vector3.Zero(), Vector3.One(), COLOR.cyan, { emissive: 0.4 })
+    placeConduit(e, p)
+    return e
   })
   buildYard()
-  return { floor, safeRing, pylonCaps, conduits }
+  return { floor, safeRing, pylons, pylonCaps, pylonRings, conduits }
 }

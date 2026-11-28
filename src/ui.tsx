@@ -11,6 +11,7 @@ import {
   getHitFlash,
   getHitText,
   getInArena,
+  getPrompt,
   getState,
   getSubtitle,
   requestPlayAgain
@@ -144,6 +145,34 @@ function CoreBar(props: { hits: number; of: number }) {
             uiBackground={{ color: i < props.hits ? C.primary : C.empty }}
           />
         ))}
+      </UiEntity>
+    </UiEntity>
+  )
+}
+
+// Key cap + action: the E prompt by a pylon or vent, above the hearts.
+function KeyPrompt(props: { label: string }) {
+  const key = props.label.split(' ')[1] // 'Hold E to ...' -> 'E'
+  return (
+    <UiEntity
+      uiTransform={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        alignSelf: 'center',
+        padding: { left: SPACE, right: 2 * SPACE, top: SPACE, bottom: SPACE },
+        margin: { bottom: 2 * SPACE },
+        borderRadius: RADIUS
+      }}
+      uiBackground={{ color: C.surface }}
+    >
+      <UiEntity
+        uiTransform={{ width: 56, height: 56, borderRadius: 6, justifyContent: 'center', alignItems: 'center' }}
+        uiBackground={{ color: C.text }}
+      >
+        <Text value={key} size={TYPE.h3} color={C.dark} />
+      </UiEntity>
+      <UiEntity uiTransform={{ margin: { left: 2 * SPACE } }}>
+        <Text value={props.label.replace(` ${key} `, ' ')} size={TYPE.body} width={420} />
       </UiEntity>
     </UiEntity>
   )
@@ -286,6 +315,7 @@ export function Hud() {
           <Text value={getSubtitle()} size={TYPE.body} width={1100} />
         </UiEntity>
       )}
+      {getPrompt() !== '' && <KeyPrompt label={getPrompt()} />}
       {!preFight && s.phase !== 'victory' && <Hearts hearts={s.hearts} flash={getHitFlash()} />}
       {fighting && (
         <UiEntity uiTransform={{ positionType: 'absolute', position: { bottom: EDGE, right: EDGE } }}>

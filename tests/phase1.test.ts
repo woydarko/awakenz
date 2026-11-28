@@ -8,6 +8,7 @@ import {
   INTRO_MS,
   PYLON_CHARGE_MS,
   PYLON_POS,
+  PYLON_LAYOUTS,
   PYLON_RANGE_M,
   SHIELD_DOWN_MS,
   SPAWN_POS
@@ -191,4 +192,28 @@ test('death resets unfinished pylon charge but keeps charged pylons', () => {
   const s = p1({ pylons: [C(), { charge: 0.5, charged: false }, E()], hearts: 1, invulnMs: 0 })
   applyHit(s, [])
   assert.deepEqual(s.pylons, [C(), E(), E()])
+})
+
+test('shield returning moves the pylons to the next layout, and only those count', async () => {
+  const { chargePrompt } = await import('../src/logic/hud.ts')
+  const s = { ...initialState(), phase: 'p1' as const, timerRunning: true, introSeen: true, attackCooldownMs: 1e9 }
+  const open = { ...s, shieldDownMs: 50, pylons: s.pylons.map(() => ({ charge: 1, charged: true })) }
+  let r = step(open, input(), 100)
+  assert.deepEqual(r.events.filter((e) => e.type === 'PylonsMoved'), [{ type: 'PylonsMoved', from: 0, to: 1 }])
+  assert.equal(r.state.pylonLayout, 1)
+  // Old spot does nothing now; the new spot charges and shows the prompt first.
+  assert.equal(chargePrompt(r.state, PYLON_LAYOUTS[0][0], true), '')
+  assert.equal(chargePrompt(r.state, PYLON_LAYOUTS[1][0], true), 'Hold E to charge the pylon')
+  r = step(r.state, input({ playerPos: PYLON_LAYOUTS[1][0], holdingE: true }), 100)
+  assert.ok(r.state.pylons[0].charge > 0)
+  assert.equal(chargePrompt(r.state, PYLON_LAYOUTS[1][0], true), '')
+})
+
+test('every pylon layout sits inside the arena with pylons well apart', () => {
+  for (const layout of PYLON_LAYOUTS) {
+    assert.equal(layout.length, 3)
+    for (const p of layout) assert.ok(Math.hypot(p.x - 24, p.z - 24) < 30 - 2)
+    for (let i = 0; i < 3; i++)
+      for (let j = i + 1; j < 3; j++) assert.ok(Math.hypot(layout[i].x - layout[j].x, layout[i].z - layout[j].z) > 12)
+  }
 })

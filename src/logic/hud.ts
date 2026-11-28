@@ -1,4 +1,7 @@
-import type { FightState, HitCause, Phase } from './types.ts'
+import type { FightState, HitCause, Phase, Vec3 } from './types.ts'
+import { PYLON_LAYOUTS, STEAM_ZONES } from './constants.ts'
+import { pickPylon } from './fight.ts'
+import { inBox } from './hazards.ts'
 
 // Player-facing copy (redesign brief section 5): short, concrete, no exclamation marks, no em dashes.
 // Boss name chosen by the owner 2026-11-26.
@@ -56,4 +59,17 @@ export function hitLabel(cause: HitCause): string {
     arm: 'Arm sweep',
     floor: 'Live floor'
   }[cause]
+}
+
+// The E prompt: shown while the player stands where holding E would do something and has not started yet.
+export function chargePrompt(s: FightState, p: Vec3, inArena: boolean): string {
+  if (s.phase === 'p1' && inArena && s.shieldDownMs <= 0) {
+    const i = pickPylon(p, s.pylons, PYLON_LAYOUTS[s.pylonLayout])
+    if (i !== null && s.pylons[i].charge === 0) return 'Hold E to charge the pylon'
+  }
+  if (s.phase === 'p2') {
+    const i = s.vents.findIndex((v, k) => !v.broken && inBox(p, STEAM_ZONES[k]))
+    if (i >= 0 && s.vents[i].progress === 0) return 'Hold E to break the vent'
+  }
+  return ''
 }

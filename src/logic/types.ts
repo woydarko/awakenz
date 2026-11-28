@@ -35,6 +35,7 @@ export interface FightState {
   ringTelegraphMs: number | null
   slam: { at: Vec3; remainingMs: number } | null
   rain: { at: Vec3; remainingMs: number }[] // debris still falling (empty = none)
+  pylonLayout: number // index into PYLON_LAYOUTS; advances every time the shield comes back
   rainCount: number // rains so far; turns the scatter pattern so it never repeats exactly
   vents: Vent[]
   steamOn: boolean
@@ -70,6 +71,7 @@ export type FightEvent =
   | { type: 'AttackTelegraph'; attack: AttackKind; at: Vec3 }
   | { type: 'AttackFired'; attack: AttackKind; at: Vec3 }
   | { type: 'AttackCancelled' }
+  | { type: 'PylonsMoved'; from: number; to: number }
   | { type: 'PlayerHit'; hearts: number; cause: HitCause }
   | { type: 'CoreHit'; core: 'chest' | 'head'; hits: number; of: number }
   | { type: 'ShrugTelegraph' }

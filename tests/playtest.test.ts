@@ -13,7 +13,7 @@ import {
   ARM_ZONE,
   CHECKPOINT_POS,
   INVULN_MS,
-  PYLON_POS,
+  PYLON_LAYOUTS,
   PYLON_RANGE_M,
   SHOULDER_ZONE,
   STEAM_OFF_MS,
@@ -122,7 +122,7 @@ test('shoulder checkpoint is outside the arm sweep and steam, on the shoulder pa
 test('(5) arena checkpoint is inside the arena and outside every pylon range', () => {
   const a = CHECKPOINT_POS.arena
   assert.ok(dist2d(a, ARENA_CENTER) < ARENA_RADIUS_M)
-  for (const p of PYLON_POS) assert.ok(dist2d(a, p) > PYLON_RANGE_M, `too close to pylon at ${p.x},${p.z}`)
+  for (const p of PYLON_LAYOUTS.flat()) assert.ok(dist2d(a, p) > PYLON_RANGE_M, `too close to pylon at ${p.x},${p.z}`)
 })
 
 test('one fall to the floor costs one heart even if the teleport lags past invulnerability', () => {
@@ -181,7 +181,7 @@ test('kneeling titan layout: safe start, plates and checkpoints line up', () => 
     assert.ok(inBox(p, SHOULDER_ZONE))
   })
   // Pylons stay >= 4 m clear of the body footprint (11 m around the boss origin).
-  for (const p of PYLON_POS) assert.ok(dist2d(p, BOSS_ORIGIN) >= 11 + 3.4, `pylon at ${p.x},${p.z}`)
+  for (const p of PYLON_LAYOUTS.flat()) assert.ok(dist2d(p, BOSS_ORIGIN) >= 11 + 3.4, `pylon at ${p.x},${p.z}`)
 })
 
 test('logic constants match the rig (world = (24 - x, y, 25 - z))', async () => {

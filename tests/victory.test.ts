@@ -6,7 +6,7 @@ import {
   COLLAPSE_MS,
   CORE_HITS,
   FOOT_SAFE_POS,
-  PYLON_POS,
+  PYLON_LAYOUTS,
   SPAWN_POS,
   STEAM_OFF_MS,
   VENT_PLATE_POS
@@ -113,7 +113,7 @@ test('full golden path', () => {
       () => s.shieldDownMs > 0 || s.phase !== 'p1',
       () => {
         const i = s.pylons.findIndex((p) => !p.charged)
-        return input({ playerPos: PYLON_POS[i < 0 ? 0 : i], holdingE: true })
+        return input({ playerPos: PYLON_LAYOUTS[s.pylonLayout][i < 0 ? 0 : i], holdingE: true })
       }
     )
     for (let i = 0; i < CORE_HITS && s.phase === 'p1' && s.shieldDownMs > 0; i++)

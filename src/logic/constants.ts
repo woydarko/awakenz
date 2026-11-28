@@ -35,14 +35,19 @@ export const FIRST_ATTACK_DELAY_MS = 2000
 // 22 m: clear of the titan (body footprint <= 11 m from BOSS_ORIGIN), spread over the wider arena.
 export const PYLON_RING_RADIUS_M = 22
 // Front (-z), right (+x) and left (-x): the titan's crane arm and planted hand take the back half (titan v2).
-export const PYLON_POS: Vec3[] = [0, 90, 270].map((deg) => {
-  const a = (deg * Math.PI) / 180
-  return {
-    x: ARENA_CENTER.x + PYLON_RING_RADIUS_M * Math.sin(a),
-    y: 0,
-    z: ARENA_CENTER.z - PYLON_RING_RADIUS_M * Math.cos(a)
-  }
-})
+const ring = (r: number, degs: number[]): Vec3[] =>
+  degs.map((deg) => {
+    const a = (deg * Math.PI) / 180
+    return { x: ARENA_CENTER.x + r * Math.sin(a), y: 0, z: ARENA_CENTER.z - r * Math.cos(a) }
+  })
+// Each time the shield comes back AUGUR smashes the pylons and new ones rise in the next layout (owner 2026-11-28).
+// All layouts stay in the front and side arcs (-100..100 degrees, 0 = toward the gate), clear of the titan.
+export const PYLON_LAYOUTS: Vec3[][] = [
+  ring(PYLON_RING_RADIUS_M, [0, 90, 270]),
+  ring(18, [-60, 30, 95]),
+  ring(25, [-95, -25, 60])
+]
+export const PYLON_POS: Vec3[] = PYLON_LAYOUTS[0]
 export const PYLON_RANGE_M = 3
 export const PYLON_CHARGE_MS: Record<1 | 2, number> = { 1: 2000, 2: 2500 }
 // 9 s (was 6): the chest core faces -z, so the last pylon can be behind the boss (playtest finding 4).

@@ -55,7 +55,7 @@ import {
   MAX_DT_MS,
   MAX_HEARTS,
   PYLON_CHARGE_MS,
-  PYLON_POS,
+  PYLON_LAYOUTS,
   PYLON_RANGE_M,
   SHIELD_DOWN_MS
 } from './constants.ts'
@@ -100,6 +100,7 @@ export function initialState(): FightState {
     armState: 'idle',
     rain: [],
     rainCount: 0,
+    pylonLayout: 0,
     coreHits: 0,
     onBossMs: 0
   }
@@ -124,7 +125,7 @@ export function applyHit(s: FightState, events: FightEvent[], cause: HitCause): 
 }
 
 // Nearest uncharged pylon within range of `p`, or null.
-export function pickPylon(p: Vec3, pylons: Pylon[], positions: Vec3[] = PYLON_POS): number | null {
+export function pickPylon(p: Vec3, pylons: Pylon[], positions: Vec3[] = PYLON_LAYOUTS[0]): number | null {
   let best: number | null = null
   let bestD = PYLON_RANGE_M
   pylons.forEach((y, i) => {
@@ -150,7 +151,9 @@ function endShieldWindow(s: FightState, events: FightEvent[]): void {
   s.shieldDownMs = 0
   s.coreHits = 0
   resetPylons(s)
-  events.push({ type: 'ShieldRestored' })
+  const from = s.pylonLayout
+  s.pylonLayout = (from + 1) % PYLON_LAYOUTS.length
+  events.push({ type: 'ShieldRestored' }, { type: 'PylonsMoved', from, to: s.pylonLayout })
 }
 
 function stepPylons(s: FightState, input: FrameInput, dt: number, events: FightEvent[]): void {
@@ -162,7 +165,7 @@ function stepPylons(s: FightState, input: FrameInput, dt: number, events: FightE
       s.drainInMs = null
     }
   }
-  const target = input.holdingE ? pickPylon(input.playerPos, s.pylons) : null
+  const target = input.holdingE ? pickPylon(input.playerPos, s.pylons, PYLON_LAYOUTS[s.pylonLayout]) : null
   s.pylons.forEach((p, i) => {
     if (!p.charged && i !== target) p.charge = 0
   })
