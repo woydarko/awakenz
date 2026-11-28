@@ -17,6 +17,7 @@ export const C = {
   primary: hex('#22D3EE'),
   danger: hex('#FF5A36'),
   success: hex('#7CF29A'),
+  power: hex('#FFB300'), // matches the charged pylons: the open core and its bolt count
   dark: hex('#0B0F14')
 }
 

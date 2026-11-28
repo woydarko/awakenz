@@ -165,6 +165,7 @@ UI library: React-ECS only (also in ARCHITECTURE.md). Custom components in `src/
 | Date | Decision | Reason |
 | --- | --- | --- |
 | 2026-11-24 | Dark HUD, cyan phase 1 / red-orange phase 2 | Phase change must be visible at a glance |
+| 2026-11-28 | HUD as two cards: boss card top centre (name, phase, HP, open-core count), player card bottom centre (heart icons, run clock); every card has a 3 px top edge in the phase colour | Owner: boss and player status needed clear homes; the top-right timer clashed with explorer buttons |
 | 2026-11-28 | Cinzel for AUGUR, Barlow Semi Condensed for HUD text; key caps for controls and the E prompt | Owner asked for a distinct boss-name face; an augur is a Roman omen-reader, so inscription capitals; Barlow reads as industrial gauges and stays compact |
 | 2026-11-24 | English UI copy | International jury |
 | 2026-11-24 | Desktop primary, mobile best effort | Jury most likely on desktop; mobile hold-E unverified |

@@ -50,5 +50,5 @@ export function voice(id: LineId): void {
 
 export function music(on: boolean): void {
   if (musicEntity === null) musicEntity = attached()
-  AudioSource.createOrReplace(musicEntity, { audioClipUrl: MUSIC, loop: true, playing: on, volume: 0.5, global: true })
+  AudioSource.createOrReplace(musicEntity, { audioClipUrl: MUSIC, loop: true, playing: on, volume: 0.3, global: true })
 }

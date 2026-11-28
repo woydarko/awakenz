@@ -142,81 +142,138 @@ def sfx_rumble(rng):
 
 
 # ---------------------------------------------------------------- music
-BPM = 120
+BPM = 150
 BEAT = 60 / BPM
-BARS = 24
-LOOP = BARS * 4 * BEAT  # 48 s
+BARS = 32
+LOOP = BARS * 4 * BEAT  # 51.2 s
 
 
 def music_boss(rng):
-    """D minor boss loop, 120 BPM, 24 bars (48 s), rendered circularly so the end flows into the start."""
+    """Boss loop (owner 2026-11-28: the old 120 BPM loop was not intense enough). D Phrygian, 150 BPM, 32 bars
+    (51.2 s), four 8-bar sections: A tension (kick, gallop bass, pad), B adds snare and brass stabs, C is the full
+    fight (double kicks, taiko, lead, anvil hits), D drops to taiko and brass, then a riser back into A.
+    Rendered circularly so the end flows into the start."""
     tail = 4.0
     n = int(LOOP * SR)
     L = np.zeros(int((LOOP + tail) * SR))
     R = np.zeros_like(L)
+    duck = np.ones_like(L)  # sidechain: bass and pad dip under every kick
 
-    def add(sig, start, pan=0.0, gain=1.0):
+    def add(sig, start, pan=0.0, gain=1.0, ducked=False):
         i = int(start * SR)
         j = min(i + len(sig), len(L))
-        L[i:j] += sig[:j - i] * gain * (1 - pan) / 2 * 2 ** 0.5
-        R[i:j] += sig[:j - i] * gain * (1 + pan) / 2 * 2 ** 0.5
+        v = sig[:j - i] * gain * (duck[i:j] if ducked else 1)
+        L[i:j] += v * (1 - pan) / 2 * 2 ** 0.5
+        R[i:j] += v * (1 + pan) / 2 * 2 ** 0.5
 
     def hz(m):
         return 440 * 2 ** ((m - 69) / 12)
 
-    # drum voices
-    tk = t_axis(0.35)
-    kick = np.sin(phase(45 + 110 * np.exp(-tk / 0.04))) * np.exp(-tk / 0.22)
-    ts = t_axis(0.25)
-    snare = (filt(rng.standard_normal(len(ts)), 'bandpass', (1500, 6000)) * np.exp(-ts / 0.07)
-             + 0.6 * np.sin(2 * np.pi * 185 * ts) * np.exp(-ts / 0.05))
-    th = t_axis(0.06)
-    hat = filt(rng.standard_normal(len(th)), 'highpass', 7000) * np.exp(-th / 0.015)
-    tt = t_axis(0.4)
-    tom = np.sin(phase(70 + 50 * np.exp(-tt / 0.06))) * np.exp(-tt / 0.18)
+    def kick_at(t0, gain=1.0):
+        add(kick, t0, gain=gain)
+        i = int(t0 * SR)
+        k = min(int(0.18 * SR), len(duck) - i)
+        duck[i:i + k] = np.minimum(duck[i:i + k], 1 - 0.6 * np.exp(-np.arange(k) / SR / 0.06))
 
-    chords = [(50, [62, 65, 69]), (46, [62, 65, 70]), (48, [64, 67, 72]), (45, [61, 64, 69])]  # Dm Bb C A
-    bass_pat = [0, 0, 12, 0, 0, 7, 0, 10]
+    # voices
+    tk = t_axis(0.4)
+    kick = np.tanh(2.2 * np.sin(phase(42 + 140 * np.exp(-tk / 0.03))) * np.exp(-tk / 0.2))
+    ts = t_axis(0.3)
+    snare = (filt(rng.standard_normal(len(ts)), 'bandpass', (1200, 7000)) * np.exp(-ts / 0.09)
+             + 0.7 * np.sin(phase(200 + 60 * np.exp(-ts / 0.01))) * np.exp(-ts / 0.05))
+    th = t_axis(0.05)
+    hat = filt(rng.standard_normal(len(th)), 'highpass', 8000) * np.exp(-th / 0.012)
+    tt = t_axis(0.9)
+    taiko = (np.tanh(1.8 * np.sin(phase(52 + 40 * np.exp(-tt / 0.05))) * np.exp(-tt / 0.35))
+             + 0.25 * filt(rng.standard_normal(len(tt)), 'lowpass', 900) * np.exp(-tt / 0.03))
+    ta = t_axis(1.2)
+    anvil = sum(a * np.sin(2 * np.pi * f * ta) * np.exp(-ta / tau)
+                for f, tau, a in ((523, 0.5, 0.5), (1347, 0.3, 0.35), (2210, 0.18, 0.25), (3480, 0.1, 0.15)))
+    anvil = anvil + filt(rng.standard_normal(len(ta)), 'highpass', 3000) * np.exp(-ta / 0.004)
+
+    def brass(m, dur):
+        tb = t_axis(dur)
+        env = np.minimum(1, tb / 0.015) * np.exp(-tb / (dur * 0.7))
+        v = sum(saw(2 * np.pi * hz(m) * d * tb, 10) for d in (0.993, 0.998, 1.0, 1.004, 1.009)) / 5
+        bright = filt(v, 'lowpass', 2400) * np.exp(-tb / 0.12) + filt(v, 'lowpass', 700)
+        return fade(np.tanh(1.4 * bright * env), 0.002, 0.05)
+
+    # D Phrygian: Dm Eb Dm C, then Bb A in section D
+    prog = [(38, [62, 65, 69]), (39, [63, 67, 70]), (38, [62, 65, 69]), (36, [60, 64, 67])]
+    prog_d = [(34, [58, 62, 65]), (33, [61, 64, 69])]
+    gallop = [0, 0, 0, 12, 0, 0, 1, 0, 0, 0, 0, 12, 0, 0, 3, 1]  # 16ths, semitones over the root
+    lead = [74, 75, 74, 72, 70, 72, 69, 70]  # one note per half bar in section C
+
     for bar in range(BARS):
         b0 = bar * 4 * BEAT
-        sec = bar // 8  # 0 = A, 1 = B, 2 = C
-        root, triad = chords[(bar // 2) % 4]
-        # drums
-        for beat in (0, 1.5, 2, 2.75 if sec else 3.5):
-            add(kick, b0 + beat * BEAT, gain=0.9)
-        for beat in (1, 3):
-            add(snare, b0 + beat * BEAT, gain=0.45)
-        for k in range(8):
-            add(hat, b0 + k * BEAT / 2, pan=0.3, gain=0.11 if k % 2 else 0.06)
-        if sec == 2 and bar % 4 == 3:
+        sec = bar // 8  # 0 A, 1 B, 2 C, 3 D
+        root, triad = (prog_d[(bar // 2) % 2] if sec == 3 else prog[(bar // 2) % 4])
+        last = bar % 8 == 7
+        # kick: four on the floor; C adds 16th doubles; D keeps beats 1 and 3
+        for b in ([0, 2] if sec == 3 else [0, 1, 2, 3]):
+            kick_at(b0 + b * BEAT, 0.95)
+            if sec == 2 and b in (1, 3):
+                kick_at(b0 + (b + 0.75) * BEAT, 0.6)
+        # snare backbeat in B and C, a 16th roll into each section change
+        if sec in (1, 2):
+            for b in (1, 3):
+                add(snare, b0 + b * BEAT, gain=0.5)
+        if last:
             for k in range(8):
-                add(tom, b0 + (2 + k / 4) * BEAT, pan=-0.4 + 0.1 * k, gain=0.5)
-        # bass ostinato in 8ths
-        for k, off in enumerate(bass_pat):
-            tb = t_axis(0.24)
-            v = filt(saw(2 * np.pi * hz(root - 12 + off) * tb, 16), 'lowpass', 420) * np.exp(-tb / 0.2)
-            add(fade(v, 0.003, 0.03), b0 + k * BEAT / 2, gain=0.55)
-        # pad, one chord per 2 bars
+                add(snare, b0 + (2 + k / 4) * BEAT, gain=0.18 + 0.05 * k, pan=-0.3 + 0.08 * k)
+        # 16th hats with accents, quieter in D
+        for k in range(16):
+            add(hat, b0 + k * BEAT / 4, pan=0.35, gain=(0.1 if k % 4 == 2 else 0.045) * (0.5 if sec == 3 else 1))
+        # taiko: C on every downbeat, D carries the groove
+        if sec == 2:
+            add(taiko, b0, pan=-0.2, gain=0.6)
+        if sec == 3:
+            for b in (0, 0.75, 1.5, 3):
+                add(taiko, b0 + b * BEAT, pan=0.25 * (b - 1.5), gain=0.55)
+        # anvil: a machine hit every second bar in B and C
+        if sec in (1, 2) and bar % 2 == 1:
+            add(anvil, b0 + 2.75 * BEAT, pan=0.4, gain=0.22)
+        # gallop bass, distorted, ducked under the kick (D: every other bar)
+        if sec != 3 or bar % 2 == 0:
+            for k, off in enumerate(gallop):
+                tb = t_axis(0.16)
+                v = np.tanh(2.5 * filt(saw(2 * np.pi * hz(root + off) * tb, 12), 'lowpass', 650)) * np.exp(-tb / 0.1)
+                add(fade(v, 0.002, 0.02), b0 + k * BEAT / 4, gain=0.42, ducked=True)
+        # dark pad, one chord per 2 bars, ducked
         if bar % 2 == 0:
-            tp = t_axis(4 * BEAT * 2 + 0.6)
+            tp = t_axis(8 * BEAT + 0.5)
             for m in triad:
-                for det, pan in ((0.997, -0.6), (1.003, 0.6)):
-                    v = filt(saw(2 * np.pi * hz(m - 12) * det * tp, 8), 'lowpass', 1100)
-                    add(fade(v, 0.3, 0.6), b0, pan=pan, gain=0.07)
-        # lead arpeggio in 16ths (sections B and C), ping-pong echo
+                for det, pan in ((0.996, -0.7), (1.004, 0.7)):
+                    v = filt(saw(2 * np.pi * hz(m - 12) * det * tp, 8), 'lowpass', 900)
+                    add(fade(v, 0.4, 0.5), b0, pan=pan, gain=0.05, ducked=True)
+        # brass stabs in B, C and D, syncopated (1, the and of 2, 4)
         if sec >= 1:
-            arp = triad + [triad[0] + 12] if sec == 1 else [triad[0] + 12, triad[2], triad[1], triad[2]]
-            for k in range(16):
-                m = arp[k % 4] + 12
-                tl = t_axis(0.11)
-                v = sum(np.sin(h * 2 * np.pi * hz(m) * tl) / h for h in (1, 3, 5, 7)) * np.exp(-tl / 0.06)
-                v = fade(v, 0.002, 0.02)
-                st = b0 + k * BEAT / 4
-                add(v, st, pan=0.0, gain=0.09)
-                add(v, st + 3 * BEAT / 4, pan=-0.7, gain=0.04)
-                add(v, st + 6 * BEAT / 4, pan=0.7, gain=0.02)
-    # wrap the tail into the head: loop point is sample-continuous
+            for b, dur in ((0, 0.5), (1.5, 0.3), (3, 0.45)):
+                for m, pan in ((root + 12, -0.35), (root + 19, 0.35), (root + 24, 0.0)):
+                    add(brass(m, dur), b0 + b * BEAT, pan=pan, gain=0.16)
+        # lead in C: square-ish, half-bar notes with vibrato and a short echo
+        if sec == 2:
+            for h in range(2):
+                m = lead[(bar % 4) * 2 + h]
+                tl = t_axis(2 * BEAT)
+                vib = 1 + 0.004 * np.sin(2 * np.pi * 5.5 * tl)
+                v = sum(np.sin(k * 2 * np.pi * hz(m) * vib * tl) / k for k in (1, 3, 5, 7, 9))
+                v = v * np.minimum(1, tl / 0.01) * np.exp(-tl / 0.5)
+                v = filt(fade(v, 0.005, 0.08), 'lowpass', 3500)
+                st = b0 + h * 2 * BEAT
+                add(v, st, gain=0.1)
+                add(v, st + 0.75 * BEAT, pan=-0.6, gain=0.04)
+        # riser on the last bar of each section: noise sweeping up
+        if last:
+            tr = t_axis(4 * BEAT)
+            chunks = np.array_split(rng.standard_normal(len(tr)), 16)
+            sw = np.concatenate([filt(c, 'bandpass', (300 + 3000 * f, 900 + 7000 * f))
+                                 for c, f in zip(chunks, np.linspace(0, 1, 16))])
+            add(sw * (tr / tr[-1]) ** 2, b0, gain=0.12)
+
     out = np.stack([L, R], axis=1)
+    out = np.tanh(1.3 * out) / np.tanh(1.3)  # gentle bus glue
+    # wrap the tail into the head: loop point is sample-continuous
     head = out[:n].copy()
     head[:len(out) - n] += out[n:]
     return head
@@ -242,7 +299,8 @@ if __name__ == '__main__':
     only = sys.argv[2:]  # optional: names to (re)build, e.g. sfx_laser; several files were replaced by ElevenLabs takes
     if only:
         for name in only:
-            print(encode(name, globals()[name](np.random.default_rng(200))))
+            x = globals()[name](np.random.default_rng(200))
+            print(encode(name, x, stereo=x.ndim == 2))
         sys.exit(0)
     for i, g in enumerate(gens):
         print(encode(g.__name__, g(np.random.default_rng(100 + i))))

@@ -84,23 +84,40 @@ function KeyCap(props: { k: string }) {
   )
 }
 
-function BossBar(props: { s: FightState }) {
+// Top centre: the boss. A panel with a phase-coloured top edge (cyan phase 1, red-orange phase 2), the name in
+// Cinzel, the phase on the right, the HP segments, and the bolt count while a core is open.
+function BossCard(props: { s: FightState; core: { hits: number; of: number } | null }) {
   const fill = phase2(props.s) ? C.danger : C.primary
+  const W = 1000
   return (
-    <UiEntity uiTransform={{ flexDirection: 'column', alignItems: 'center', margin: { top: 40 } }}>
-      <UiEntity uiTransform={{ width: 960, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-        <Text value={BOSS_NAME} size={44} color={C.text} face="display" width={480} align="middle-left" />
-        <Text value={phaseLabel(props.s.phase)} size={TYPE.small} color={fill} face="bold" width={240} align="middle-right" />
+    <UiEntity
+      uiTransform={{
+        width: W,
+        flexDirection: 'column',
+        margin: { top: 28 },
+        padding: { left: 3 * SPACE, right: 3 * SPACE, top: 2 * SPACE, bottom: 2 * SPACE },
+        borderRadius: RADIUS
+      }}
+      uiBackground={{ color: C.surface }}
+    >
+      <UiEntity
+        uiTransform={{ positionType: 'absolute', position: { top: 0, left: 0 }, width: W, height: 3 }}
+        uiBackground={{ color: fill }}
+      />
+      <UiEntity uiTransform={{ width: '100%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text value={BOSS_NAME} size={40} face="display" width={420} align="middle-left" />
+        <Text value={phaseLabel(props.s.phase)} size={TYPE.small} color={fill} face="bold" width={260} align="middle-right" />
       </UiEntity>
-      <UiEntity uiTransform={{ width: 960, height: 16, flexDirection: 'row', margin: { top: SPACE / 2 } }}>
+      <UiEntity uiTransform={{ width: '100%', height: 18, flexDirection: 'row', margin: { top: SPACE } }}>
         {Array.from({ length: BOSS_MAX_HP }, (_, i) => (
           <UiEntity
             key={i}
-            uiTransform={{ flexGrow: 1, height: 16, margin: { left: i === 0 ? 0 : 4 }, borderRadius: 2 }}
+            uiTransform={{ flexGrow: 1, height: 18, margin: { left: i === 0 ? 0 : 6 }, borderRadius: 2 }}
             uiBackground={{ color: i < props.s.bossHp ? fill : C.empty }}
           />
         ))}
       </UiEntity>
+      {props.core !== null && <CoreBar hits={props.core.hits} of={props.core.of} />}
     </UiEntity>
   )
 }
@@ -117,31 +134,33 @@ function Objective(props: { value: string }) {
   )
 }
 
-function Timer(props: { ms: number }) {
+// Bottom centre: the player. Hearts, then the run clock, on one panel.
+function PlayerCard(props: { hearts: number; flash: boolean; ms: number }) {
   return (
     <UiEntity
-      uiTransform={{ positionType: 'absolute', position: { top: 40, right: EDGE }, width: 120, borderRadius: RADIUS }}
+      uiTransform={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        alignSelf: 'center',
+        padding: { left: 2 * SPACE, right: 3 * SPACE, top: SPACE + 4, bottom: SPACE + 4 },
+        margin: { bottom: EDGE },
+        borderRadius: RADIUS
+      }}
       uiBackground={{ color: C.surface }}
     >
-      <Text value={clock(props.ms)} size={TYPE.small} />
-    </UiEntity>
-  )
-}
-
-function Hearts(props: { hearts: number; flash: boolean }) {
-  return (
-    <UiEntity uiTransform={{ flexDirection: 'row', justifyContent: 'center', margin: { bottom: EDGE } }}>
       {Array.from({ length: MAX_HEARTS }, (_, i) => {
-        // The heart just lost (index == hearts) flashes for 300 ms.
+        // The heart just lost (index == hearts) flashes white with the red edges.
         const color = i < props.hearts ? C.danger : props.flash && i === props.hearts ? C.text : C.empty
         return (
           <UiEntity
             key={i}
-            uiTransform={{ width: 48, height: 48, margin: { left: SPACE, right: SPACE }, borderRadius: 24 }}
-            uiBackground={{ color }}
+            uiTransform={{ width: 44, height: 44, margin: { left: SPACE / 2, right: SPACE / 2 } }}
+            uiBackground={{ texture: { src: 'images/heart.png' }, textureMode: 'stretch', color }}
           />
         )
       })}
+      <UiEntity uiTransform={{ width: 2, height: 40, margin: { left: 2 * SPACE, right: 2 * SPACE } }} uiBackground={{ color: C.empty }} />
+      <Text value={clock(props.ms)} size={TYPE.h3} face="bold" width={96} />
     </UiEntity>
   )
 }
@@ -187,17 +206,17 @@ function HitMark() {
   )
 }
 
-// Bolts landed on the open core.
+// Bolts landed on the open core (inside the boss card).
 function CoreBar(props: { hits: number; of: number }) {
   return (
-    <UiEntity uiTransform={{ flexDirection: 'column', alignItems: 'center', margin: { top: SPACE } }}>
-      <Text value={`Core  ${props.hits} / ${props.of}`} size={TYPE.small} color={C.primary} face="bold" width={320} />
-      <UiEntity uiTransform={{ width: 320, height: 12, flexDirection: 'row' }}>
+    <UiEntity uiTransform={{ width: '100%', flexDirection: 'row', alignItems: 'center', margin: { top: SPACE } }}>
+      <Text value={`Core open  ${props.hits} / ${props.of}`} size={TYPE.small} color={C.power} face="bold" width={220} align="middle-left" />
+      <UiEntity uiTransform={{ flexGrow: 1, height: 10, flexDirection: 'row' }}>
         {Array.from({ length: props.of }, (_, i) => (
           <UiEntity
             key={i}
-            uiTransform={{ flexGrow: 1, height: 12, margin: { left: i === 0 ? 0 : 3 }, borderRadius: 3 }}
-            uiBackground={{ color: i < props.hits ? C.primary : C.empty }}
+            uiTransform={{ flexGrow: 1, height: 10, margin: { left: i === 0 ? 0 : 4 }, borderRadius: 2 }}
+            uiBackground={{ color: i < props.hits ? C.power : C.empty }}
           />
         ))}
       </UiEntity>
@@ -253,7 +272,8 @@ function ChargeRing(props: { progress: number }) {
   )
 }
 
-function Card(props: { width: number; children?: ReactEcs.JSX.Element[] | ReactEcs.JSX.Element }) {
+// Every card: dark panel, a cyan top edge, an optional title.
+function Card(props: { width: number; title?: string; children?: ReactEcs.JSX.Element[] | ReactEcs.JSX.Element }) {
   return (
     <UiEntity
       uiTransform={{
@@ -261,11 +281,16 @@ function Card(props: { width: number; children?: ReactEcs.JSX.Element[] | ReactE
         alignSelf: 'center',
         flexDirection: 'column',
         alignItems: 'center',
-        padding: 3 * SPACE,
+        padding: { left: 3 * SPACE, right: 3 * SPACE, top: 3 * SPACE, bottom: 3 * SPACE },
         borderRadius: RADIUS
       }}
       uiBackground={{ color: C.surface }}
     >
+      <UiEntity
+        uiTransform={{ positionType: 'absolute', position: { top: 0, left: 0 }, width: props.width, height: 3 }}
+        uiBackground={{ color: C.primary }}
+      />
+      {props.title !== undefined && <Text value={props.title} size={TYPE.h3} face="bold" color={C.primary} />}
       {props.children}
     </UiEntity>
   )
@@ -310,7 +335,7 @@ function ControlRow(props: { keys: string[]; label: string }) {
 
 function ControlsCard() {
   return (
-    <Card width={640}>
+    <Card width={640} title="Controls">
       <ControlRow keys={['W', 'A', 'S', 'D']} label="Move" />
       <ControlRow keys={['Shift']} label="Run" />
       <ControlRow keys={['Space']} label="Jump" />
@@ -320,31 +345,34 @@ function ControlsCard() {
   )
 }
 
+function Stat(props: { label: string; value: string }) {
+  return (
+    <UiEntity uiTransform={{ flexDirection: 'column', alignItems: 'center', width: 240 }}>
+      <Text value={props.value} size={TYPE.h2} face="bold" width={240} />
+      <Text value={props.label} size={TYPE.small} color={C.muted} width={240} />
+    </UiEntity>
+  )
+}
+
 function VictoryPanel(props: { s: FightState }) {
   return (
-    <UiEntity
-      uiTransform={{
-        width: 720,
-        height: 420,
-        alignSelf: 'center',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: RADIUS
-      }}
-      uiBackground={{ color: C.surface }}
-    >
+    <Card width={760}>
       <Text value={`${BOSS_NAME} IS DOWN`} size={TYPE.h1} color={C.success} face="display" />
-      <Text value={`Time ${clock(props.s.elapsedMs)}    Deaths ${props.s.deaths}`} size={TYPE.h3} />
+      <UiEntity uiTransform={{ flexDirection: 'row', justifyContent: 'center', margin: { top: 2 * SPACE } }}>
+        <Stat label="Clear time" value={clock(props.s.elapsedMs)} />
+        <Stat label="Deaths" value={String(props.s.deaths)} />
+      </UiEntity>
       <Button
         value="Fight again"
         fontSize={TYPE.body}
+        font={FACE.bold.font}
+        fontSrc={FACE.bold.fontSrc}
         color={C.dark}
         uiTransform={{ width: 320, height: 72, margin: { top: 4 * SPACE }, borderRadius: RADIUS }}
         uiBackground={{ color: C.primary }}
         onMouseDown={requestPlayAgain}
       />
-    </UiEntity>
+    </Card>
   )
 }
 
@@ -370,10 +398,8 @@ export function Hud() {
     >
       {getHitFlash() && <HitEdges />}
       {getHitMark() && <HitMark />}
-      {showBar ? <BossBar s={s} /> : <UiEntity uiTransform={{ height: 40 }} />}
+      {showBar ? <BossCard s={s} core={core} /> : <UiEntity uiTransform={{ height: 40 }} />}
       <Objective value={objectiveText(s, getInArena())} />
-      {core !== null && <CoreBar hits={core.hits} of={core.of} />}
-      <Timer ms={s.elapsedMs} />
       {/* Messages sit in the band above the reticle so they never cover the aim point. */}
       <UiEntity
         uiTransform={{ width: '100%', flexGrow: 1, flexDirection: 'column', justifyContent: 'flex-start', padding: { top: 3 * SPACE } }}
@@ -400,7 +426,7 @@ export function Hud() {
         </UiEntity>
       )}
       {getPrompt() !== '' && <KeyPrompt label={getPrompt()} />}
-      {!preFight && s.phase !== 'victory' && <Hearts hearts={s.hearts} flash={getHitFlash()} />}
+      {!preFight && s.phase !== 'victory' && <PlayerCard hearts={s.hearts} flash={getHitFlash()} ms={s.elapsedMs} />}
       {fighting && (
         <UiEntity uiTransform={{ positionType: 'absolute', position: { bottom: EDGE, right: EDGE } }}>
           <Text value="E charge    Click fire" size={TYPE.small} color={C.muted} width={320} align="middle-right" />
