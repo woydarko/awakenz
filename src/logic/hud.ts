@@ -48,7 +48,8 @@ export function objectiveText(s: FightState, inArena: boolean): string {
 export function hitLabel(cause: HitCause): string {
   return {
     ring: 'Shockwave. Jump it',
-    slam: 'Slam. Keep moving',
+    slam: 'Falling scrap. Keep moving',
+    rain: 'Debris. Watch the circles',
     steam: 'Steam',
     jet: 'Steam jet',
     slap: 'Slap',

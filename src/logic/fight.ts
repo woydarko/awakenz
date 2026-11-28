@@ -1,6 +1,10 @@
 import type { FightEvent, FightState, FrameInput, HitCause, Pylon, StepResult, Vec3 } from './types.ts'
 import {
   BOSS_BODY_RADIUS_M,
+  RAIN_COUNT,
+  RAIN_DELAY_MS,
+  RAIN_SPREAD_M,
+  RAIN_STAGGER_MS,
   BOSS_ORIGIN,
   CORE_HITS,
   GROUND_Y,
@@ -55,7 +59,7 @@ import {
   PYLON_RANGE_M,
   SHIELD_DOWN_MS
 } from './constants.ts'
-import { dist2d, inBox, isGrounded, ringHits, slamHits } from './hazards.ts'
+import { dist2d, inBox, isGrounded, rainHits, ringHits, slamHits } from './hazards.ts'
 
 // Float slack so N frames of dt/T reach exactly 1 at T ms.
 const FULL = 1 - 1e-9
@@ -94,6 +98,8 @@ export function initialState(): FightState {
     steamCycleMs: 0,
     armCycleMs: 0,
     armState: 'idle',
+    rain: [],
+    rainCount: 0,
     coreHits: 0,
     onBossMs: 0
   }
@@ -208,6 +214,17 @@ function stepAttacks(s: FightState, input: FrameInput, dt: number, events: Fight
       return
     }
   }
+  if (s.rain.length) {
+    for (const r of s.rain) r.remainingMs -= dt
+    const landed = s.rain.filter((r) => r.remainingMs <= 0)
+    s.rain = s.rain.filter((r) => r.remainingMs > 0)
+    for (const r of landed) {
+      events.push({ type: 'AttackFired', attack: 'rain', at: r.at })
+      if (rainHits(input.playerPos, r.at)) applyHit(s, events, 'rain')
+    }
+    if (s.rain.length) return
+    s.attackCooldownMs = interval
+  }
   // No new attacks while the shield is down; in-flight ones finish.
   if (s.shieldDownMs > 0 || s.ringTelegraphMs !== null || s.slam) return
   s.attackCooldownMs -= dt
@@ -216,13 +233,47 @@ function stepAttacks(s: FightState, input: FrameInput, dt: number, events: Fight
     s.ringTelegraphMs = RING_TELEGRAPH_MS
     events.push({ type: 'AttackTelegraph', attack: 'ring', at: ARENA_CENTER })
     s.nextAttack = 'slam'
-  } else {
+  } else if (s.nextAttack === 'slam') {
     // Floor attack: the circle sits on the floor under the player, wherever they stand.
     const at = { ...input.playerPos, y: GROUND_Y }
     s.slam = { at, remainingMs: SLAM_DELAY_MS }
     events.push({ type: 'AttackTelegraph', attack: 'slam', at })
+    s.nextAttack = 'rain'
+  } else {
+    const at = { ...input.playerPos, y: GROUND_Y }
+    s.rain = rainSpots(at, s.rainCount++).map((p, i) => ({ at: p, remainingMs: RAIN_DELAY_MS + i * RAIN_STAGGER_MS }))
+    events.push({ type: 'AttackTelegraph', attack: 'rain', at })
     s.nextAttack = 'ring'
   }
+}
+
+// First spot under the player, the rest on a circle around them (turned per rain), all kept inside the arena.
+export function rainSpots(center: Vec3, n: number): Vec3[] {
+  const turn = n * 41
+  const keep = ARENA_RADIUS_M - 2
+  return Array.from({ length: RAIN_COUNT }, (_, i) => {
+    const a = ((turn + (i - 1) * (360 / (RAIN_COUNT - 1))) * Math.PI) / 180
+    const r = i === 0 ? 0 : RAIN_SPREAD_M
+    let x = center.x + r * Math.sin(a) - ARENA_CENTER.x
+    let z = center.z + r * Math.cos(a) - ARENA_CENTER.z
+    const d = Math.hypot(x, z)
+    if (d > keep) {
+      x *= keep / d
+      z *= keep / d
+    }
+    return { x: ARENA_CENTER.x + x, y: GROUND_Y, z: ARENA_CENTER.z + z }
+  })
+}
+
+// Leaving the arena mid-fight drops every attack in flight, so the boss rests instead of freezing mid-swing.
+function cancelAttacks(s: FightState, events: FightEvent[]): void {
+  if (s.ring === null && s.ringTelegraphMs === null && s.slam === null && !s.rain.length) return
+  s.ring = null
+  s.ringTelegraphMs = null
+  s.slam = null
+  s.rain = []
+  s.attackCooldownMs = FIRST_ATTACK_DELAY_MS
+  events.push({ type: 'AttackCancelled' })
 }
 
 // Standing on the seated boss is not a safe perch: after a warning it shrugs the player back to the arena floor.
@@ -402,6 +453,7 @@ function copyState(p: FightState): FightState {
     pylons: p.pylons.map((y) => ({ ...y })),
     ring: p.ring && { ...p.ring },
     slam: p.slam && { at: { ...p.slam.at }, remainingMs: p.slam.remainingMs },
+    rain: p.rain.map((r) => ({ at: { ...r.at }, remainingMs: r.remainingMs })),
     vents: p.vents.map((v) => ({ ...v })),
     jetHit: [...p.jetHit]
   }
@@ -469,6 +521,7 @@ export function step(prev: FightState, input: FrameInput, dtMs: number): StepRes
     }
   } else if (!input.inArena) {
     // Outside the arena the fight pauses (boss idles); the run timer keeps going.
+    if (s.phase === 'p1') cancelAttacks(s, events)
   } else if (s.phase === 'p1') {
     stepP1(s, input, dt, events)
   } else if (s.phase === 'p2') {

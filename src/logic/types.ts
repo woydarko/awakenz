@@ -1,7 +1,7 @@
 export type Vec3 = { x: number; y: number; z: number }
 export type Phase = 'idle' | 'intro' | 'p1' | 'transform' | 'p2' | 'final' | 'collapse' | 'victory'
 export type CheckpointId = 'arena' | 'foot' | 'shoulder'
-export type AttackKind = 'ring' | 'slam'
+export type AttackKind = 'ring' | 'slam' | 'rain'
 export interface Pylon {
   charge: number // 0..1
   charged: boolean
@@ -34,6 +34,8 @@ export interface FightState {
   ring: { radius: number } | null
   ringTelegraphMs: number | null
   slam: { at: Vec3; remainingMs: number } | null
+  rain: { at: Vec3; remainingMs: number }[] // debris still falling (empty = none)
+  rainCount: number // rains so far; turns the scatter pattern so it never repeats exactly
   vents: Vent[]
   steamOn: boolean
   fallPending: boolean // fell on the floor; waiting for the respawn teleport to land
@@ -43,10 +45,10 @@ export interface FightState {
   steamCycleMs: number
   armCycleMs: number
   armState: 'idle' | 'telegraph' | 'sweep'
-  coreHits: number // gauntlet bolts landed on the open core (resets with the shield window)
+  coreHits: number // Spark bolts landed on the open core (resets with the shield window)
   onBossMs: number // phase 1: time spent standing on the seated boss (shrug-off timer)
 }
-export type HitCause = 'ring' | 'slam' | 'steam' | 'jet' | 'slap' | 'arm' | 'floor'
+export type HitCause = 'ring' | 'slam' | 'rain' | 'steam' | 'jet' | 'slap' | 'arm' | 'floor'
 export interface FrameInput {
   playerPos: Vec3
   inArena: boolean
@@ -67,6 +69,7 @@ export type FightEvent =
   | { type: 'BossHit'; hp: number }
   | { type: 'AttackTelegraph'; attack: AttackKind; at: Vec3 }
   | { type: 'AttackFired'; attack: AttackKind; at: Vec3 }
+  | { type: 'AttackCancelled' }
   | { type: 'PlayerHit'; hearts: number; cause: HitCause }
   | { type: 'CoreHit'; core: 'chest' | 'head'; hits: number; of: number }
   | { type: 'ShrugTelegraph' }

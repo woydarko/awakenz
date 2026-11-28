@@ -76,6 +76,7 @@ Fingers (start, on the floor) -> back of the hand -> forearm: 29 degree ramp of 
 | Path | What it is | Source | Triangles | Size |
 |---|---|---|---|---|
 | `assets/models/arena_pylon.glb` | Chargeable pylon, 5.6 m; `pylon_core` mesh | `assets/source/arena_pylon.py` | 788 | 44 KB |
+| `assets/models/drone_spark.glb` | Spark, the player's arc drone, 0.55 m, faces +Z; `drone_lens` glow mesh, no colliders | `assets/source/drone_spark.py` | 476 | 29 KB |
 | `assets/models/arena_gate.glb` | Entrance gate, opening 5.6 x 7.9 m | `assets/source/arena_gate.py` | 1,120 | 65 KB |
 | `assets/models/arena_rim.glb` | One 30 degree rim segment (tile 12x), 18 m radius | `assets/source/arena_rim.py` | 212 | 13 KB |
 | `assets/models/skyline_tower.glb` | Cooling stack, 19.2 m | `assets/source/skyline_tower.py` | 404 | 23 KB |

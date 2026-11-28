@@ -1,4 +1,5 @@
 import {
+  ColliderLayer,
   ColorGradient,
   engine,
   Entity,
@@ -82,11 +83,15 @@ export function part(
   return e
 }
 
-// Static model from assets/models (docs/assets.md).
-export function prop(src: string, pos: Vector3, yawDeg = 0): Entity {
+// Static model from assets/models (docs/assets.md). `solid`: the visible mesh is the collider (models with no
+// `_collider` mesh that the player can walk into, e.g. the rim and the wrecks).
+export function prop(src: string, pos: Vector3, yawDeg = 0, solid = false): Entity {
   const e = engine.addEntity()
   Transform.create(e, { position: pos, rotation: Quaternion.fromEulerDegrees(0, yawDeg, 0) })
-  GltfContainer.create(e, { src: `assets/models/${src}.glb` })
+  GltfContainer.create(e, {
+    src: `assets/models/${src}.glb`,
+    visibleMeshesCollisionMask: solid ? ColliderLayer.CL_PHYSICS : undefined
+  })
   return e
 }
 
@@ -169,7 +174,7 @@ function buildYard(): void {
 }
 
 function wreck(src: string, pos: Vector3, rot: Quaternion): void {
-  const e = prop(src, pos)
+  const e = prop(src, pos, 0, true)
   Transform.getMutable(e).rotation = rot
 }
 
@@ -237,7 +242,7 @@ export function buildArena(): ArenaRefs {
   const rimK = ARENA_RADIUS_M / 18 // arena_rim.glb inner radius is 18 m
   for (let i = 0; i < 12; i++) {
     if (i === 6) continue
-    const rim = prop('arena_rim', Vector3.create(c.x, 0, c.z), i * 30)
+    const rim = prop('arena_rim', Vector3.create(c.x, 0, c.z), i * 30, true)
     Transform.getMutable(rim).scale = Vector3.create(rimK, 1, rimK)
   }
   // One skyline prop, back-right corner outside the rim (footprint 4.4 m, 19.2 m tall); more stand in the yard.

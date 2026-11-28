@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { initialState, step, applyHit } from '../src/logic/fight.ts'
+import { initialState, step, applyHit, rainSpots } from '../src/logic/fight.ts'
 import { ringHits, slamHits } from '../src/logic/hazards.ts'
 import {
   ARENA_CENTER,
@@ -8,6 +8,10 @@ import {
   ASSIST_DEATHS,
   ASSIST_FACTOR,
   ATTACK_INTERVAL_MS,
+  RAIN_COUNT,
+  RAIN_DELAY_MS,
+  RAIN_RADIUS_M,
+  RAIN_STAGGER_MS,
   RING_TELEGRAPH_MS,
   SLAM_DELAY_MS,
   SLAM_RADIUS_M,
@@ -63,7 +67,7 @@ test('slam telegraphs at the player position', () => {
   const r = step(p1({ attackCooldownMs: 0, nextAttack: 'slam' }), input({ playerPos: pos }), 100)
   assert.deepEqual(r.events, [{ type: 'AttackTelegraph', attack: 'slam', at: pos }])
   assert.deepEqual(r.state.slam, { at: pos, remainingMs: SLAM_DELAY_MS })
-  assert.equal(r.state.nextAttack, 'ring')
+  assert.equal(r.state.nextAttack, 'rain')
 })
 
 test('slam misses at 3.5 m, hits at 2.5 m', () => {
@@ -113,8 +117,42 @@ test('no attacks during shield window', () => {
   assert.deepEqual(attackEvents(r.events), [])
 })
 
-test('attacks alternate ring, slam, ring', () => {
-  const r = run(p1({ attackCooldownMs: 0, invulnMs: Number.POSITIVE_INFINITY }), input(), 3 * ATTACK_INTERVAL_MS[1])
+test('attacks cycle ring, slam, rain, ring', () => {
+  const r = run(p1({ attackCooldownMs: 0, invulnMs: Number.POSITIVE_INFINITY }), input(), 5 * ATTACK_INTERVAL_MS[1])
   const kinds = r.events.flatMap((e) => (e.type === 'AttackTelegraph' ? [e.attack] : []))
-  assert.deepEqual(kinds.slice(0, 3), ['ring', 'slam', 'ring'])
+  assert.deepEqual(kinds.slice(0, 4), ['ring', 'slam', 'rain', 'ring'])
+})
+
+test('rain drops RAIN_COUNT chunks, the first under the player, then hands over to ring', () => {
+  const pos = at10(0)
+  let r = step(p1({ attackCooldownMs: 0, nextAttack: 'rain' }), input({ playerPos: pos }), 100)
+  assert.deepEqual(r.events, [{ type: 'AttackTelegraph', attack: 'rain', at: pos }])
+  assert.equal(r.state.rain.length, RAIN_COUNT)
+  assert.deepEqual(r.state.rain[0].at, pos)
+  assert.equal(r.state.nextAttack, 'ring')
+  // Standing still under the first chunk: hit once when it lands.
+  r = run(r.state, input({ playerPos: pos }), RAIN_DELAY_MS)
+  assert.equal(r.events.filter((e) => e.type === 'PlayerHit').length, 1)
+  r = run(r.state, input({ playerPos: offset(pos, 15) }), RAIN_STAGGER_MS * RAIN_COUNT)
+  assert.equal(r.state.rain.length, 0)
+  assert.ok(r.state.attackCooldownMs > 0)
+})
+
+test('rain spots stay inside the arena and apart', () => {
+  for (let n = 0; n < 6; n++) {
+    const spots = rainSpots(offset(ARENA_CENTER, ARENA_RADIUS_M - 1), n)
+    for (const p of spots) assert.ok(Math.hypot(p.x - ARENA_CENTER.x, p.z - ARENA_CENTER.z) <= ARENA_RADIUS_M - 2 + 1e-9)
+    const mid = rainSpots(ARENA_CENTER, n)
+    for (let i = 1; i < mid.length; i++)
+      assert.ok(Math.hypot(mid[i].x - mid[0].x, mid[i].z - mid[0].z) > RAIN_RADIUS_M * 2)
+  }
+})
+
+test('leaving the arena cancels attacks in flight', () => {
+  const s = p1({ slam: { at: at10(0), remainingMs: 500 }, ringTelegraphMs: 300 })
+  const r = step(s, input({ inArena: false }), 100)
+  assert.deepEqual(r.events, [{ type: 'AttackCancelled' }])
+  assert.equal(r.state.slam, null)
+  assert.equal(r.state.ringTelegraphMs, null)
+  assert.equal(step(r.state, input({ inArena: false }), 100).events.length, 0)
 })

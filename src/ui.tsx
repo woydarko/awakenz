@@ -207,7 +207,7 @@ function ControlsCard() {
   return (
     <Card width={720}>
       <Text value="WASD move  ·  Shift run  ·  Space jump" size={TYPE.body} />
-      <Text value="Hold E to charge  ·  Click to fire the gauntlet" size={TYPE.body} />
+      <Text value="Hold E to charge  ·  Click: Spark fires at the reticle" size={TYPE.body} />
     </Card>
   )
 }

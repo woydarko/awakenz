@@ -1,4 +1,4 @@
-import { engine, InputAction, inputSystem, PointerEventType, Transform } from '@dcl/sdk/ecs'
+import { engine, Entity, InputAction, inputSystem, PointerEventType, Transform } from '@dcl/sdk/ecs'
 import { Vector3 } from '@dcl/sdk/math'
 import { movePlayerTo } from '~system/RestrictedActions'
 import type { FightEvent, FightState, Vec3 } from '../logic/types.ts'
@@ -9,8 +9,11 @@ import {
   ARM_SWEEP_MS,
   ARM_TELEGRAPH_MS,
   CONTROLS_CARD_MS,
+  RAIN_DELAY_MS,
+  RAIN_RADIUS_M,
   RING_TELEGRAPH_MS,
   SLAM_DELAY_MS,
+  SLAM_RADIUS_M,
   SLAP_TELEGRAPH_MS,
   TRANSFORM_MS
 } from '../logic/constants.ts'
@@ -27,7 +30,20 @@ import {
   armSlapKneel,
   ATTACK_ARM
 } from '../scene/bossAnim.ts'
-import { buildEffects, EffectRefs, setJet, setRing, setSlam, setSlapMark, setSteam } from '../scene/effects.ts'
+import {
+  buildEffects,
+  clearDebris,
+  dropChunk,
+  EffectRefs,
+  FALL_MS,
+  impact,
+  setJet,
+  setRain,
+  setRing,
+  setSlam,
+  setSlapMark,
+  setSteam
+} from '../scene/effects.ts'
 import { music, sfx, voice } from '../scene/audio.ts'
 import { LINES, type LineId } from '../logic/lines.ts'
 import { hitLabel } from '../logic/hud.ts'
@@ -39,7 +55,8 @@ import {
   GauntletRefs,
   makeShootable,
   missPoint,
-  muzzle
+  muzzle,
+  updateDrone
 } from '../scene/gauntlet.ts'
 
 let state: FightState = initialState()
@@ -72,6 +89,17 @@ function later(ms: number, fn: () => void): void {
   timers.push({ at: nowMs + ms, fn })
 }
 const SLAM_LEAD_MS = 250 // the fist comes down in the last 250 ms of the telegraph
+// Bumped when the player leaves the arena mid-attack: queued attack visuals from before then are skipped.
+let attackGen = 0
+function laterAttack(ms: number, fn: () => void): void {
+  const gen = attackGen
+  later(ms, () => gen === attackGen && state.phase === 'p1' && fn())
+}
+const chunkAt = new Map<string, Entity>() // landing spot -> the scrap chunk falling on it
+const spotKey = (p: Vec3) => `${p.x.toFixed(2)},${p.z.toFixed(2)}`
+let rainKey = ''
+// Where the attacking (left) fist meets the floor for the shockwave: in front of the titan's left shoulder.
+const FIST_SPOT: Vec3 = { x: 29, y: 0, z: 16 }
 
 export function getState(): FightState {
   return state
@@ -142,6 +170,7 @@ function fightSystem(dt: number): void {
   nowMs += dt * 1000
   const p = Transform.getOrNull(engine.PlayerEntity)?.position
   if (!p) return
+  updateDrone(gauntlet, p, dt * 1000, nowMs)
   shoot(p)
   const prev = state
   const r = step(
@@ -183,7 +212,7 @@ function shoot(p: Vector3): void {
   clicks.chest = !!chest
   clicks.head = !!head
   const to = chest ?? head
-  fireBolt(gauntlet, muzzle(p), to ? Vector3.create(to.x, to.y, to.z) : missPoint(), !!to, later)
+  fireBolt(gauntlet, muzzle(gauntlet), to ? Vector3.create(to.x, to.y, to.z) : missPoint(), !!to, later)
   sfx('arc_fire')
 }
 
@@ -230,18 +259,37 @@ function applyEvents(events: FightEvent[]): void {
         break
       case 'AttackTelegraph': {
         sfx('rumble')
-        // Slam: the arm on the target's side rises, then the fist lands on the telegraph circle.
-        // Ring: the arm rises, then the fist hits the floor in front and the ring goes out.
-        const slam = e.attack === 'slam'
+        // Slam: the arm swings toward the circle and a big scrap block drops onto it from the sky.
+        // Ring: the fist hits the floor in front and the shockwave goes out.
+        // Rain: the fist pounds the floor and scrap rains down on every circle, one after another.
         const sides = ATTACK_ARM
-        const lead = (slam ? SLAM_DELAY_MS : RING_TELEGRAPH_MS) - SLAM_LEAD_MS
-        const at = slam ? e.at : null
+        const total = e.attack === 'slam' ? SLAM_DELAY_MS : e.attack === 'ring' ? RING_TELEGRAPH_MS : RAIN_DELAY_MS
+        const lead = total - SLAM_LEAD_MS
+        const at = e.attack === 'slam' ? e.at : null
         armRaise(boss, sides, lead)
-        later(lead, () => state.phase === 'p1' && armSlam(boss, sides, at, SLAM_LEAD_MS))
+        laterAttack(lead, () => armSlam(boss, sides, at, SLAM_LEAD_MS))
+        if (e.attack === 'slam') laterAttack(total - FALL_MS, () => chunkAt.set(spotKey(e.at), dropChunk(fx, e.at, 3.2)))
+        if (e.attack === 'rain')
+          for (const r of state.rain)
+            laterAttack(r.remainingMs - FALL_MS, () => chunkAt.set(spotKey(r.at), dropChunk(fx, r.at, 1.6)))
         break
       }
-      case 'AttackFired':
-        later(500, () => state.phase === 'p1' && armRest(boss, ATTACK_ARM, 700))
+      case 'AttackFired': {
+        // Every landing shows on the floor: a flash on the circle (or in front of the boss for the ring).
+        const at = e.attack === 'ring' ? FIST_SPOT : e.at
+        const radius = e.attack === 'slam' ? SLAM_RADIUS_M : e.attack === 'rain' ? RAIN_RADIUS_M : 3
+        impact(fx, at, radius, chunkAt.get(spotKey(at)), later)
+        chunkAt.delete(spotKey(at))
+        sfx('vent_break')
+        if (e.attack !== 'rain' || state.rain.length === 0) laterAttack(500, () => armRest(boss, ATTACK_ARM, 700))
+        break
+      }
+      case 'AttackCancelled':
+        // Player left the arena: drop the swing, the boss goes back to its seated idle.
+        attackGen++
+        chunkAt.clear()
+        clearDebris(fx)
+        armRest(boss, ATTACK_ARM, 900)
         break
       case 'VentBroken':
         sfx('vent_break')
@@ -370,6 +418,9 @@ function sync(prev: FightState, s: FightState): void {
   const sk = s.slam ? `${s.slam.at.x},${s.slam.at.z}` : ''
   if (sk !== slamKey) setSlam(fx, s.slam ? s.slam.at : null)
   slamKey = sk
+  const rk = s.rain.map((r) => spotKey(r.at)).join(';')
+  if (rk !== rainKey) setRain(fx, s.rain.map((r) => r.at))
+  rainKey = rk
   const steam = s.vents.map((v) => s.phase === 'p2' && s.steamOn && !v.broken)
   if (steam.join() !== steamKey) setSteam(fx, steam)
   steamKey = steam.join()
@@ -403,6 +454,9 @@ function resetVisuals(): void {
   setRing(fx, null)
   setSlam(fx, null)
   setSteam(fx, [false, false])
+  clearDebris(fx)
+  chunkAt.clear()
   slamKey = ''
+  rainKey = ''
   steamKey = ''
 }

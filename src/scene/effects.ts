@@ -1,7 +1,16 @@
-import { Entity, Transform } from '@dcl/sdk/ecs'
+import { EasingFunction, Entity, Transform, Tween, VisibilityComponent } from '@dcl/sdk/ecs'
 import { Quaternion, Vector3 } from '@dcl/sdk/math'
 import type { Vec3 } from '../logic/types.ts'
-import { ARENA_CENTER, ARM_JET_ZONES, SLAM_RADIUS_M, SLAP_POS, SLAP_RADIUS_M, STEAM_ZONES } from '../logic/constants.ts'
+import {
+  ARENA_CENTER,
+  ARM_JET_ZONES,
+  RAIN_COUNT,
+  RAIN_RADIUS_M,
+  SLAM_RADIUS_M,
+  SLAP_POS,
+  SLAP_RADIUS_M,
+  STEAM_ZONES
+} from '../logic/constants.ts'
 import { COLOR, part, show } from './arena.ts'
 
 const RING_SEGMENTS = 36
@@ -13,7 +22,16 @@ export interface EffectRefs {
   jets: Entity[] // forearm steam jets
   jetWarn: Entity[] // red glow at each jet base during its telegraph
   slap: Entity // red circle on the climb while a slap is telegraphed
+  rain: Entity[] // red circles where debris will land
+  chunks: Entity[] // falling scrap (slam + rain)
+  bursts: Entity[] // flat flash on the floor where something lands
 }
+
+// Falling scrap: visual only, the hit test is in src/logic. FALL_MS is how long a chunk drops before it lands.
+export const FALL_MS = 550
+const DROP_Y = 26
+const SPARK_MS = 320
+const LIE_MS = 1100
 
 export function buildEffects(): EffectRefs {
   const ring = Array.from({ length: RING_SEGMENTS }, () => {
@@ -57,7 +75,26 @@ export function buildEffects(): EffectRefs {
     alpha: 0.6
   })
   show(slap, false)
-  return { ring, slam, steam, jets, jetWarn, slap }
+  const rd = RAIN_RADIUS_M * 2
+  const rain = Array.from({ length: RAIN_COUNT }, () => {
+    const m = part(Vector3.Zero(), Vector3.create(rd, 0.04, rd), COLOR.red, { shape: 'cylinder', emissive: 1, alpha: 0.6 })
+    show(m, false)
+    return m
+  })
+  // shortcut: primitive scrap blocks (dark steel with a dead-red glow), swap for a Blender debris GLB if time allows.
+  const chunks = Array.from({ length: RAIN_COUNT + 2 }, () => {
+    const c = part(Vector3.Zero(), Vector3.One(), COLOR.metal, {})
+    const strip = part(Vector3.create(0, 0.52, 0), Vector3.create(1.02, 0.08, 0.3), COLOR.red, { emissive: 2, parent: c })
+    VisibilityComponent.deleteFrom(strip)
+    showTree(c, false)
+    return c
+  })
+  const bursts = Array.from({ length: RAIN_COUNT + 2 }, () => {
+    const b = part(Vector3.Zero(), Vector3.One(), COLOR.white, { shape: 'cylinder', emissive: 4, alpha: 0.7 })
+    show(b, false)
+    return b
+  })
+  return { ring, slam, steam, jets, jetWarn, slap, rain, chunks, bursts }
 }
 
 // Shockwave as a circle of segments; the hit band is its edge, so a filled disc would mislead.
@@ -72,9 +109,9 @@ export function setRing(fx: EffectRefs, radius: number | null): void {
     if (!visible) return
     const a = (i / RING_SEGMENTS) * Math.PI * 2
     const t = Transform.getMutable(e)
-    t.position = Vector3.create(ARENA_CENTER.x + radius * Math.sin(a), 0.15, ARENA_CENTER.z + radius * Math.cos(a))
+    t.position = Vector3.create(ARENA_CENTER.x + radius * Math.sin(a), 0.3, ARENA_CENTER.z + radius * Math.cos(a))
     t.rotation = Quaternion.fromEulerDegrees(0, (a * 180) / Math.PI, 0)
-    t.scale = Vector3.create(Math.max(0.3, (2 * Math.PI * radius) / RING_SEGMENTS), 0.3, 0.3)
+    t.scale = Vector3.create(Math.max(0.3, (2 * Math.PI * radius) / RING_SEGMENTS), 0.6, 0.3)
   })
 }
 
@@ -96,4 +133,65 @@ export function setJet(fx: EffectRefs, i: number, state: 'warn' | 'on' | 'off'):
 export function setSlapMark(fx: EffectRefs, at: Vec3 | null): void {
   show(fx.slap, at !== null)
   if (at) Transform.getMutable(fx.slap).position = Vector3.create(at.x, at.y + 0.1, at.z)
+}
+
+export function setRain(fx: EffectRefs, at: Vec3[]): void {
+  fx.rain.forEach((m, i) => {
+    show(m, i < at.length)
+    if (i < at.length) Transform.getMutable(m).position = Vector3.create(at[i].x, 0.07, at[i].z)
+  })
+}
+
+let nextChunk = 0
+// A scrap block of `size` m drops from the sky onto `at`, landing in FALL_MS. Returns the chunk so impact() can bury it.
+export function dropChunk(fx: EffectRefs, at: Vec3, size: number): Entity {
+  const i = nextChunk++ % fx.chunks.length
+  const c = fx.chunks[i]
+  const t = Transform.getMutable(c)
+  t.scale = Vector3.create(size, size * 0.7, size)
+  t.rotation = Quaternion.fromEulerDegrees(((i * 29) % 30) - 15, (i * 67) % 360, ((i * 13) % 24) - 12)
+  showTree(c, true)
+  Tween.setMove(
+    c,
+    Vector3.create(at.x, DROP_Y, at.z),
+    Vector3.create(at.x, size * 0.35, at.z),
+    FALL_MS,
+    EasingFunction.EF_EASEINQUAD
+  )
+  return c
+}
+
+let nextBurst = 0
+// Landing: a bright disc flashes out to `radius`, and the chunk (if any) lies there a moment, then sinks away.
+export function impact(
+  fx: EffectRefs,
+  at: Vec3,
+  radius: number,
+  c: Entity | undefined,
+  later: (ms: number, fn: () => void) => void
+): void {
+  const b = fx.bursts[nextBurst++ % fx.bursts.length]
+  Transform.getMutable(b).position = Vector3.create(at.x, 0.1, at.z)
+  show(b, true)
+  const from = Vector3.create(0.5, 0.05, 0.5)
+  Tween.setScale(b, from, Vector3.create(radius * 2.4, 0.05, radius * 2.4), SPARK_MS, EasingFunction.EF_EASEOUTQUAD)
+  later(SPARK_MS, () => show(b, false))
+  if (!c) return
+  const lie = Vector3.create(at.x, Transform.get(c).scale.x * 0.35, at.z)
+  later(LIE_MS, () => Tween.setMove(c, lie, Vector3.create(at.x, -2, at.z), 600, EasingFunction.EF_EASEINQUAD))
+  later(LIE_MS + 600, () => showTree(c, false))
+}
+
+// Hide every falling chunk, burst and rain mark (attack cancelled, reset).
+export function clearDebris(fx: EffectRefs): void {
+  fx.chunks.forEach((c) => {
+    if (Tween.has(c)) Tween.deleteFrom(c)
+    showTree(c, false)
+  })
+  fx.bursts.forEach((b) => show(b, false))
+  setRain(fx, [])
+}
+
+function showTree(e: Entity, visible: boolean): void {
+  VisibilityComponent.createOrReplace(e, { visible, propagateToChildren: true })
 }
