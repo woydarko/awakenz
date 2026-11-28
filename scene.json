@@ -3,18 +3,21 @@
   "runtimeVersion": "7",
   "display": {
     "title": "Awakenz",
-    "description": "A sleeping machine titan wakes up mid-fight: break its shield from the ground, then climb its body to destroy it. Under 5 minutes.",
-    "navmapThumbnail": "images/scene-thumbnail.png",
+    "description": "Fight a waking machine titan on the ground, break its shield with your drone, then climb its body and destroy its core while it tries to shake you off.",
+    "navmapThumbnail": "assets/Images/scene-thumbnail.png",
     "favicon": "favicon_asset"
   },
   "owner": "",
   "contact": {
-    "name": "SDK",
+    "name": "Darko",
     "email": ""
   },
   "main": "bin/index.js",
-  "tags": [],
+  "tags": [
+    "game"
+  ],
   "scene": {
+    "base": "0,0",
     "parcels": [
       "-2,-2",
       "-2,-1",
@@ -65,8 +68,7 @@
       "4,2",
       "4,3",
       "4,4"
-    ],
-    "base": "0,0"
+    ]
   },
   "spawnPoints": [
     {
@@ -93,5 +95,9 @@
     "skyboxConfig": {
       "fixedTime": 55800
     }
+  },
+  "rating": "A",
+  "skyboxConfig": {
+    "transitionMode": 0
   }
 }

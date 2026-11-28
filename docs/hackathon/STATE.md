@@ -41,7 +41,7 @@ Jury, itch.io, 1-5 stars, 7 criteria, equal weight. Tie-breaker order: Boss Mech
 - AI: n.a. in the game. ForgeGUI: not used (owner decision 2026-11-24); models built in Blender, audio from earshot forge + CC0 packs.
 
 ## Phase cursor and clock
-Current phase: 5 verify (build done; owner playthrough and deploy pending)
+Current phase: 6 submit (deployed to rgl14.dcl.eth from Creator Hub 2026-11-28 and checked by the owner; repo tagged `submission`)
 Last updated: 2026-11-28 +0700
 
 Budget base: 2026-11-24 13:00 -> internal target 2026-11-30 22:00 +0700 = 153 h wall clock. Split 15 / 55 / 10 / 20.
@@ -52,7 +52,7 @@ Budget base: 2026-11-24 13:00 -> internal target 2026-11-30 22:00 +0700 = 153 h 
 | 2 Design + docs | Done | 17 h | 11-24 13:30 -> 11-25 06:00 | 11-24 13:20 | Design doc + 8 docs written; builder check done |
 | 3 Plan | Done | 6 h | 11-25 06:00 -> 11-25 12:00 | 11-24 13:40 | Owner approved; execution via Orca coordinator |
 | 4 Build | Done | 84 h | 11-25 12:00 -> 11-29 00:00 | 11-28 | Polish pass 11-28: attacks, pylons, final, HUD, music, aim assist (see TESTING results) |
-| 5 Verify | In progress | 15 h | 11-29 00:00 -> 11-29 15:00 | | Agent Explorer checks done 11-28; owner playthrough under 5 min done 11-28; deployed-World check pending |
+| 5 Verify | Done | 15 h | 11-29 00:00 -> 11-29 15:00 | | Agent Explorer checks done 11-28; owner playthrough under 5 min done 11-28; deployed-World check pending |
 | 6 Demo and submit | Not started | 31 h | 11-29 15:00 -> 11-30 22:00 | | Real deadline 12-01 06:59 +0700 |
 
 Over-budget warnings sent: none

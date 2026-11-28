@@ -91,6 +91,30 @@
       }
     },
     {
+      "name": "inspector::UIState",
+      "jsonSchema": {
+        "type": "object",
+        "properties": {
+          "sceneInfoPanelVisible": {
+            "type": "boolean",
+            "serializationType": "optional",
+            "optionalJsonSchema": {
+              "type": "boolean",
+              "serializationType": "boolean"
+            }
+          }
+        },
+        "serializationType": "map"
+      },
+      "data": {
+        "0": {
+          "json": {
+            "sceneInfoPanelVisible": false
+          }
+        }
+      }
+    },
+    {
       "name": "inspector::SceneMetadata-v6",
       "jsonSchema": {
         "type": "object",
@@ -453,15 +477,82 @@
         "0": {
           "json": {
             "name": "Awakenz",
-            "description": "A sleeping machine titan wakes up mid-fight: break its shield from the ground, then climb its body to destroy it. Under 5 minutes.",
-            "thumbnail": "images/scene-thumbnail.png",
-            "categories": [],
-            "author": "SDK",
+            "description": "Fight a waking machine titan on the ground, break its shield with your drone, then climb its body and destroy its core while it tries to shake you off.",
+            "thumbnail": "assets/Images/scene-thumbnail.png",
+            "ageRating": "A",
+            "categories": [
+              "game"
+            ],
+            "author": "Darko",
             "email": "",
             "tags": [],
             "layout": {
               "parcels": [
                 {
+                  "x": -2,
+                  "y": -2
+                },
+                {
+                  "x": -2,
+                  "y": -1
+                },
+                {
+                  "x": -2,
+                  "y": 0
+                },
+                {
+                  "x": -2,
+                  "y": 1
+                },
+                {
+                  "x": -2,
+                  "y": 2
+                },
+                {
+                  "x": -2,
+                  "y": 3
+                },
+                {
+                  "x": -2,
+                  "y": 4
+                },
+                {
+                  "x": -1,
+                  "y": -2
+                },
+                {
+                  "x": -1,
+                  "y": -1
+                },
+                {
+                  "x": -1,
+                  "y": 0
+                },
+                {
+                  "x": -1,
+                  "y": 1
+                },
+                {
+                  "x": -1,
+                  "y": 2
+                },
+                {
+                  "x": -1,
+                  "y": 3
+                },
+                {
+                  "x": -1,
+                  "y": 4
+                },
+                {
+                  "x": 0,
+                  "y": -2
+                },
+                {
+                  "x": 0,
+                  "y": -1
+                },
+                {
                   "x": 0,
                   "y": 0
                 },
@@ -472,6 +563,22 @@
                 {
                   "x": 0,
                   "y": 2
+                },
+                {
+                  "x": 0,
+                  "y": 3
+                },
+                {
+                  "x": 0,
+                  "y": 4
+                },
+                {
+                  "x": 1,
+                  "y": -2
+                },
+                {
+                  "x": 1,
+                  "y": -1
                 },
                 {
                   "x": 1,
@@ -486,6 +593,22 @@
                   "y": 2
                 },
                 {
+                  "x": 1,
+                  "y": 3
+                },
+                {
+                  "x": 1,
+                  "y": 4
+                },
+                {
+                  "x": 2,
+                  "y": -2
+                },
+                {
+                  "x": 2,
+                  "y": -1
+                },
+                {
                   "x": 2,
                   "y": 0
                 },
@@ -496,6 +619,70 @@
                 {
                   "x": 2,
                   "y": 2
+                },
+                {
+                  "x": 2,
+                  "y": 3
+                },
+                {
+                  "x": 2,
+                  "y": 4
+                },
+                {
+                  "x": 3,
+                  "y": -2
+                },
+                {
+                  "x": 3,
+                  "y": -1
+                },
+                {
+                  "x": 3,
+                  "y": 0
+                },
+                {
+                  "x": 3,
+                  "y": 1
+                },
+                {
+                  "x": 3,
+                  "y": 2
+                },
+                {
+                  "x": 3,
+                  "y": 3
+                },
+                {
+                  "x": 3,
+                  "y": 4
+                },
+                {
+                  "x": 4,
+                  "y": -2
+                },
+                {
+                  "x": 4,
+                  "y": -1
+                },
+                {
+                  "x": 4,
+                  "y": 0
+                },
+                {
+                  "x": 4,
+                  "y": 1
+                },
+                {
+                  "x": 4,
+                  "y": 2
+                },
+                {
+                  "x": 4,
+                  "y": 3
+                },
+                {
+                  "x": 4,
+                  "y": 4
                 }
               ],
               "base": {
@@ -520,7 +707,7 @@
                   },
                   "z": {
                     "$case": "single",
-                    "value": 4
+                    "value": -8
                   }
                 },
                 "cameraTarget": {
@@ -530,7 +717,9 @@
                 }
               }
             ],
-            "skyboxConfig": {},
+            "skyboxConfig": {
+              "transitionMode": 0
+            },
             "creator": "",
             "disableNearbyVoiceChat": false,
             "hideLandscapeTerrain": false,
