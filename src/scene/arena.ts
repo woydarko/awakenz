@@ -5,6 +5,7 @@ import {
   Entity,
   EnvironmentFog,
   GltfContainer,
+  GltfNodeModifiers,
   Skybox,
   SkyboxTime,
   Sun,
@@ -33,6 +34,7 @@ export const COLOR = {
   cyan: '#22D3EE',
   red: '#FF5A36',
   white: '#F2F5F7',
+  power: '#FFB300', // a charged pylon: live current (owner 2026-11-28)
   dark: '#0B0F14'
 }
 
@@ -111,9 +113,57 @@ export interface ArenaRefs {
   floor: Entity
   safeRing: Entity
   pylons: Entity[] // root per pylon (model, collider, cap and range ring move with it)
+  pylonModels: Entity[]
+  pylonArcs: Entity[][] // short yellow bolts that crawl over a charged pylon
   pylonCaps: Entity[]
   pylonRings: Entity[] // floor circle of the E range; brightens while the player is inside it
   conduits: Entity[] // floor channel from each pylon to the titan; lights up when that pylon is charged
+}
+
+const ARCS_PER_PYLON = 5
+const CYAN = Color3.fromHexString('#22D3EE')
+const POWER = Color3.fromHexString('#FFB300')
+
+// The pylon's crystal and rings (GLB node `pylon_core`): dim cyan when dead, warming to yellow while charging,
+// bright yellow once charged.
+export function setPylonPower(model: Entity, charge: number, charged: boolean): void {
+  const c = charged || charge > 0 ? POWER : CYAN
+  // Kept under ~2: brighter blooms to white in the Explorer and the yellow is lost.
+  const glow = charged ? 0.9 : charge > 0 ? 0.2 + 0.6 * charge : 0.08
+  GltfNodeModifiers.createOrReplace(model, {
+    modifiers: [
+      {
+        path: 'pylon_core',
+        material: {
+          material: {
+            $case: 'pbr',
+            pbr: {
+              albedoColor: charged || charge > 0 ? Color4.create(c.r * 0.6, c.g * 0.6, c.b * 0.6, 1) : Color4.create(0.12, 0.16, 0.18, 1),
+              emissiveColor: c,
+              emissiveIntensity: glow,
+              metallic: 0,
+              roughness: 0.3
+            }
+          }
+        }
+      }
+    ]
+  })
+}
+
+// Electricity on a charged pylon: each bolt jumps to a new random spot on the crystal column every call.
+// Movement only, no brightness flashing (photosensitivity: small, steady-bright segments).
+export function crawlArcs(arcs: Entity[], on: boolean): void {
+  arcs.forEach((e) => {
+    show(e, on)
+    if (!on) return
+    const a = Math.random() * Math.PI * 2
+    const r = 0.55 + Math.random() * 0.35
+    const t = Transform.getMutable(e)
+    t.position = Vector3.create(r * Math.sin(a), 1.4 + Math.random() * 4.4, r * Math.cos(a))
+    t.rotation = Quaternion.fromEulerDegrees(Math.random() * 180, Math.random() * 360, Math.random() * 180)
+    t.scale = Vector3.create(0.05, 0.05, 0.5 + Math.random() * 1.1)
+  })
 }
 
 // Floor channel from a pylon (stops 1.8 m short of it) to the titan's socket ring (r 8.8).
@@ -273,10 +323,13 @@ export function buildArena(): ArenaRefs {
   part(Vector3.create(51, 9.6, 51), Vector3.create(4.4, 19.2, 4.4), COLOR.metal, { hidden: true })
 
   // Pylon model (5.6 m, base radius 1.4); the cap sphere above its crystal shows the charge state.
+  const pylonModels: Entity[] = []
   const pylons = PYLON_LAYOUTS[0].map((p) => {
     const root = engine.addEntity()
     Transform.create(root, { position: Vector3.create(p.x, 0, p.z) })
-    Transform.getMutable(prop('arena_pylon', Vector3.Zero())).parent = root
+    const model = prop('arena_pylon', Vector3.Zero())
+    Transform.getMutable(model).parent = root
+    pylonModels.push(model)
     part(Vector3.create(0, 2.8, 0), Vector3.create(2.4, 5.6, 2.4), COLOR.metal, {
       shape: 'cylinder',
       hidden: true,
@@ -296,6 +349,13 @@ export function buildArena(): ArenaRefs {
       parent: root
     })
   )
+  const pylonArcs = pylons.map((root) =>
+    Array.from({ length: ARCS_PER_PYLON }, () => {
+      const e = part(Vector3.Zero(), Vector3.One(), COLOR.power, { emissive: 1.1, parent: root })
+      show(e, false)
+      return e
+    })
+  )
   // Conduit from each pylon to the titan's socket ring, so the pylon-shield link reads on the floor.
   const conduits = PYLON_LAYOUTS[0].map((p) => {
     const e = part(Vector3.Zero(), Vector3.One(), COLOR.cyan, { emissive: 0.4 })
@@ -303,5 +363,6 @@ export function buildArena(): ArenaRefs {
     return e
   })
   buildYard()
-  return { floor, safeRing, pylons, pylonCaps, pylonRings, conduits }
+  pylonModels.forEach((m) => setPylonPower(m, 0, false))
+  return { floor, safeRing, pylons, pylonModels, pylonArcs, pylonCaps, pylonRings, conduits }
 }

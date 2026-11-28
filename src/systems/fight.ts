@@ -22,7 +22,7 @@ import {
   SLAP_TELEGRAPH_MS,
   TRANSFORM_MS
 } from '../logic/constants.ts'
-import { ArenaRefs, buildArena, COLOR, paint, placeConduit, show } from '../scene/arena.ts'
+import { ArenaRefs, buildArena, COLOR, crawlArcs, paint, placeConduit, setPylonPower, show } from '../scene/arena.ts'
 import { BossRefs, buildBoss, poseBoss, setShield, sweepArm } from '../scene/boss.ts'
 import {
   animateBoss,
@@ -107,6 +107,9 @@ function laterAttack(ms: number, fn: () => void): void {
 const chunkAt = new Map<string, Entity>() // landing spot -> the scrap chunk falling on it
 const spotKey = (p: Vec3) => `${p.x.toFixed(2)},${p.z.toFixed(2)}`
 let rainKey = ''
+const pylonKey: string[] = []
+let arcsAtMs = 0
+const arcsOn: boolean[] = []
 let wallTips = 0
 // Where the attacking (left) fist meets the floor for the shockwave: in front of the titan's left shoulder.
 const FIST_SPOT: Vec3 = { x: 29, y: 0, z: 16 }
@@ -201,6 +204,14 @@ function fightSystem(dt: number): void {
   if (!p) return
   updateDrone(gauntlet, p, dt * 1000, nowMs)
   playerAt = { x: p.x, y: p.y, z: p.z }
+  if (nowMs - arcsAtMs > 90) {
+    arcsAtMs = nowMs
+    state.pylons.forEach((y, i) => {
+      const on = y.charged && state.phase === 'p1'
+      if (on || arcsOn[i]) crawlArcs(arena.pylonArcs[i], on)
+      arcsOn[i] = on
+    })
+  }
   prompt = chargePrompt(state, p, inArena)
   const lit = state.phase === 'p1' && state.shieldDownMs <= 0 ? pickPylon(p, state.pylons, PYLON_LAYOUTS[state.pylonLayout]) : null
   if (lit !== ringLit) {
@@ -509,9 +520,13 @@ function sync(prev: FightState, s: FightState): void {
     if (s.phase === 'p1') paint(boss.chestCore, COLOR.cyan, shieldUp(s) ? 1 : 5)
   }
   s.pylons.forEach((y, i) => {
+    // Charge in 5 steps so the node material is not rewritten every frame.
+    const k = y.charged ? 'on' : String(Math.ceil(y.charge * 5))
+    if (k !== pylonKey[i]) setPylonPower(arena.pylonModels[i], Math.ceil(y.charge * 5) / 5, y.charged)
+    pylonKey[i] = k
     if (y.charged !== prev.pylons[i].charged) {
-      paint(arena.pylonCaps[i], y.charged ? COLOR.cyan : COLOR.white, y.charged ? 3 : 0)
-      paint(arena.conduits[i], COLOR.cyan, y.charged ? 4 : 0.4)
+      paint(arena.pylonCaps[i], y.charged ? COLOR.power : COLOR.white, y.charged ? 1 : 0)
+      paint(arena.conduits[i], y.charged ? COLOR.power : COLOR.cyan, y.charged ? 1 : 0.4)
     }
   })
 }

@@ -13,6 +13,7 @@ Scope: the in-world 3D look of the arena/boss and the React-ECS HUD. There are n
 | color.background | `#0B0F14` at 80% alpha | HUD panels (boss bar, cards) |
 | color.text | `#F2F5F7` | Primary HUD text |
 | color.primary | `#22D3EE` (cyan) | Phase 1 accents, charge ring, shield, pylons |
+| color.power | `#FFB300` (amber yellow), emissive <= 1 so it does not bloom to white | A charged pylon: core, crawling arcs, cap, its floor conduit. Uncharged pylons stay dim |
 | color.danger | `#FF5A36` (red-orange) | Phase 2 accents, damage flash, telegraph circles, electrified floor |
 | color.success | `#7CF29A` | Pylon charged, vent broken, VICTORY |
 | color.error | `#FF5A36` + text label | Same as danger; always paired with text ("SHIELDED", "-1") |
