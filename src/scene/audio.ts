@@ -14,11 +14,12 @@ export type Sfx =
   | 'vent_break'
   | 'victory'
   | 'transform'
-  | 'arc_fire'
+  | 'laser'
   | 'arc_hit'
 const MUSIC = 'assets/audio/music_boss.ogg'
 
-// One source per sound so overlapping cues do not cut each other off; all follow the camera.
+// One source per sound so overlapping cues do not cut each other off. Global (non-spatial): a source parented to
+// the camera stays where it was created in the Explorer (measured 2026-11-28), so spatial cues faded with distance.
 const sources = new Map<string, Entity>()
 let musicEntity: Entity | null = null
 
@@ -32,6 +33,7 @@ function play(key: string, file: string): void {
   let e = sources.get(key)
   if (e === undefined) {
     e = attached()
+    AudioSource.create(e, { audioClipUrl: file, playing: false, global: true })
     sources.set(key, e)
   }
   AudioSource.playSound(e, file)

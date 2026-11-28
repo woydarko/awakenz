@@ -48,6 +48,19 @@ def peak_norm(x, dbfs=-3.0):
 
 
 # ---------------------------------------------------------------- SFX
+def sfx_laser(rng):
+    """Spark drone shot (owner 2026-11-28: the shot was inaudible, and should read as a laser): a bright detuned saw
+    pair diving 2.6 kHz -> 420 Hz, a sub kick for punch, a short hiss of zap at the start, a 55 Hz energy wobble."""
+    t = t_axis(0.26)
+    f = 420 + 2180 * np.exp(-t / 0.05)
+    env = np.minimum(1, t / 0.002) * np.exp(-t / 0.09)
+    tone = (saw(phase(f), 6) + saw(phase(f * 1.012), 6)) * 0.5 * (1 + 0.3 * np.sin(2 * np.pi * 55 * t))
+    kick = np.sin(phase(60 + 100 * np.exp(-t / 0.02))) * np.exp(-t / 0.05)
+    zap = filt(rng.standard_normal(len(t)), 'bandpass', (3000, 9000)) * np.exp(-t / 0.006)
+    x = np.tanh(1.6 * (0.8 * tone * env + 0.6 * kick + 0.35 * zap))
+    return fade(x, a=0.001, r=0.04)
+
+
 def sfx_hit(rng):
     """Heavy metal impact: pitch-dropping thump, inharmonic plate modes, a short click."""
     t = t_axis(0.9)
@@ -226,6 +239,11 @@ if __name__ == '__main__':
     SCRATCH = sys.argv[1]
     os.makedirs(SCRATCH, exist_ok=True)
     gens = [sfx_hit, sfx_charge, sfx_shield_break, sfx_steam, sfx_victory, sfx_rumble]
+    only = sys.argv[2:]  # optional: names to (re)build, e.g. sfx_laser; several files were replaced by ElevenLabs takes
+    if only:
+        for name in only:
+            print(encode(name, globals()[name](np.random.default_rng(200))))
+        sys.exit(0)
     for i, g in enumerate(gens):
         print(encode(g.__name__, g(np.random.default_rng(100 + i))))
     m = music_boss(np.random.default_rng(7))

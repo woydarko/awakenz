@@ -272,7 +272,7 @@ function shoot(p: Vector3): void {
   clicks.head = !!head
   const to = chest ?? head
   fireBolt(gauntlet, muzzle(gauntlet), to ? Vector3.create(to.x, to.y, to.z) : missPoint(), !!to, later)
-  sfx('arc_fire')
+  sfx('laser')
 }
 
 function banner(text: string, ms = 2000): void {
