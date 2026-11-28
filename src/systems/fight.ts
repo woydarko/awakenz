@@ -51,6 +51,7 @@ import {
   setGap,
   setSteam,
   setSteamWarn,
+  setTarget,
   setWall
 } from '../scene/effects.ts'
 import { music, sfx, voice } from '../scene/audio.ts'
@@ -244,6 +245,11 @@ function fightSystem(dt: number): void {
   const mode =
     ph === 'idle' || ph === 'intro' || ph === 'p1' ? 'seated' : ph === 'p2' || ph === 'final' ? 'kneel' : 'off'
   animateBoss(boss, mode, nowMs, dt * 1000, p)
+  // Point at the core that takes damage right now: chest while the shield is down, head in the final.
+  const core = ph === 'p1' && state.shieldDownMs > 0 ? boss.chestCore : ph === 'final' ? boss.headCore : null
+  // Chest: 5 m in front (the seated titan leans its head and chest plate out over the core). Head: just above it.
+  const head = core === boss.headCore
+  setTarget(fx, core ? Transform.get(core).position : null, head ? 2.4 : 1.8, head ? 0.5 : 5, nowMs)
 }
 
 // Arc gauntlet: one click = one bolt (cooldown FIRE_COOLDOWN_MS). A click that lands on a core counts as a core hit.

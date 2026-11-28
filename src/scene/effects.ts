@@ -1,5 +1,16 @@
-import { EasingFunction, engine, Entity, Transform, Tween, VisibilityComponent } from '@dcl/sdk/ecs'
-import { Quaternion, Vector3 } from '@dcl/sdk/math'
+import {
+  Billboard,
+  BillboardMode,
+  EasingFunction,
+  engine,
+  Entity,
+  Material,
+  MeshRenderer,
+  Transform,
+  Tween,
+  VisibilityComponent
+} from '@dcl/sdk/ecs'
+import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 import type { Vec3 } from '../logic/types.ts'
 import {
   ARENA_CENTER,
@@ -35,6 +46,7 @@ export interface EffectRefs {
   armZone: Entity // red floor marker on the back deck while the arm sweep is coming
   safeSpot: Entity // cyan disc on the shoulder pad: out of the sweep
   steamWarn: Entity[] // red floor marker on each vent plate before a burst
+  target: Entity // inverted amber triangle over the core the player should shoot
 }
 
 const WALL_SEGMENTS = 60
@@ -129,8 +141,22 @@ export function buildEffects(): EffectRefs {
   })
   show(safeSpot, false)
   const steamWarn = STEAM_ZONES.map((z) => box(z, COLOR.red, 0.6, 2, true))
+  // Unlit, so it reads the same in any light and never blooms; faces the camera on Y only.
+  const target = engine.addEntity()
+  Transform.create(target, { scale: Vector3.create(3, 3, 3) }) // readable from the pylons, ~20 m out
+  MeshRenderer.setPlane(target)
+  Material.setBasicMaterial(target, {
+    texture: Material.Texture.Common({ src: 'images/target_marker.png' }),
+    alphaTexture: Material.Texture.Common({ src: 'images/target_marker.png' }), // without it the clear pixels draw dark
+    alphaTest: 0.5,
+    diffuseColor: Color4.White(),
+    castShadows: false
+  })
+  Billboard.create(target, { billboardMode: BillboardMode.BM_Y })
+  show(target, false)
   return {
-    ring, slam, steam, jets, jetWarn, slap, rain, chunks, bursts, wall, gap, gapEdges, gapFill, armZone, safeSpot, steamWarn
+    ring, slam, steam, jets, jetWarn, slap, rain, chunks, bursts, wall, gap, gapEdges, gapFill, armZone, safeSpot, steamWarn,
+    target
   }
 }
 
@@ -300,4 +326,18 @@ export function setGap(fx: EffectRefs, gapDeg: number | null, widthDeg: number):
   place(fx.gapEdges[0], -half, 0.4)
   place(fx.gapEdges[1], half, 0.4)
   fx.gapFill.forEach((f, i) => place(f, -half + ((i + 0.5) * widthDeg) / fx.gapFill.length, 1.2))
+}
+
+// "Shoot here": the triangle hovers just above `core` and bobs gently; null hides it.
+let targetShown = false
+export function setTarget(fx: EffectRefs, core: Vector3 | null, above: number, ahead: number, nowMs: number): void {
+  if (core === null) {
+    if (targetShown) show(fx.target, false)
+    targetShown = false
+    return
+  }
+  if (!targetShown) show(fx.target, true)
+  targetShown = true
+  const bob = 0.3 * Math.sin(nowMs / 260)
+  Transform.getMutable(fx.target).position = Vector3.create(core.x, core.y + above + bob, core.z - ahead)
 }
