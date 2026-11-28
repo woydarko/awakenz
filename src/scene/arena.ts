@@ -1,8 +1,12 @@
 import {
+  ColorGradient,
   engine,
   Entity,
+  EnvironmentFog,
   GltfContainer,
+  Skybox,
   SkyboxTime,
+  Sun,
   Material,
   MaterialTransparencyMode,
   MeshCollider,
@@ -155,9 +159,9 @@ function buildYard(): void {
     part(Vector3.create(x, 9.6, z), Vector3.create(4.4, 19.2, 4.4), COLOR.metal, { hidden: true })
   }
   // "So did the others": dead titans half sunk into the yard, near the arena and out in the wider yard.
-  wreck('wreck_head', Vector3.create(7, -1.6, 40.5), Quaternion.fromEulerDegrees(18, 140, -12))
-  wreck('wreck_forearm_l', Vector3.create(40.5, 0.6, 10), Quaternion.fromEulerDegrees(0, -35, 82))
-  wreck('wreck_thigh_r', Vector3.create(7.5, 0.5, 8.5), Quaternion.fromEulerDegrees(0, 25, 78))
+  wreck('wreck_head', Vector3.create(-2.5, -1.6, 50), Quaternion.fromEulerDegrees(18, 140, -12))
+  wreck('wreck_forearm_l', Vector3.create(50, 0.6, 2), Quaternion.fromEulerDegrees(0, -35, 82))
+  wreck('wreck_thigh_r', Vector3.create(-3, 0.5, -1.5), Quaternion.fromEulerDegrees(0, 25, 78))
   wreck('wreck_head', Vector3.create(62, -2.2, 52), Quaternion.fromEulerDegrees(-14, 230, 20))
   wreck('wreck_forearm_l', Vector3.create(-12, 0.6, 46), Quaternion.fromEulerDegrees(0, 60, 84))
   wreck('wreck_thigh_r', Vector3.create(58, 0.5, -6), Quaternion.fromEulerDegrees(0, -70, 80))
@@ -169,9 +173,35 @@ function wreck(src: string, pos: Vector3, rot: Quaternion): void {
   Transform.getMutable(e).rotation = rot
 }
 
+// Boss-fight mood (owner 2026-11-28): storm over a foundry. Bruised slate sky, ember horizon, heavy fast clouds,
+// a low red-orange sun and warm haze that swallows the yard walls. Ambient stays ~0.2+ so the dark titan still reads.
+// Desktop only: mobile and Bevy keep the default sky, so nothing here is gameplay-critical.
+const flat = (r: number, g: number, b: number): ColorGradient => ({ keys: [{ time: 0, color: Color4.create(r, g, b, 1) }] })
+
+function stormSky(): void {
+  Skybox.createOrReplace(engine.RootEntity, {
+    skyColors: {
+      zenith: flat(0.2, 0.2, 0.26),
+      horizon: flat(0.62, 0.32, 0.2),
+      nadir: flat(0.22, 0.16, 0.14),
+      rim: flat(1.6, 0.5, 0.18)
+    },
+    clouds: { opacity: 1, speed: 0.06, color: flat(0.1, 0.08, 0.09) },
+    stars: { brightness: 0 }
+  })
+  // Behind the titan (light travels toward -z), low, so its silhouette faces the player at the gate.
+  Sun.createOrReplace(engine.RootEntity, {
+    color: flat(1, 0.55, 0.32),
+    intensity: 0.85,
+    direction: Vector3.create(0.3, -0.45, -1)
+  })
+  EnvironmentFog.createOrReplace(engine.RootEntity, { color: flat(0.42, 0.25, 0.18), density: 0.011 })
+}
+
 export function buildArena(): ArenaRefs {
   // Fixed late-afternoon sky (15:30): the dark titan reads badly at night (review item 5).
   SkyboxTime.createOrReplace(engine.RootEntity, { fixedTime: 15.5 * 3600 })
+  stormSky()
   const c = ARENA_CENTER
   const floor = part(
     Vector3.create(c.x, -0.04, c.z),
@@ -196,17 +226,23 @@ export function buildArena(): ArenaRefs {
   )
   show(safeRing, false)
 
-  // Spawn platform and gate (arena edge at z = 6). Gate pillars at x +-3.6, plinths 2.2 x 2.4, 9.4 m tall incl. beam.
-  part(Vector3.create(24, 0.5, 3), Vector3.create(8, 1, 4), COLOR.metal, { collider: true })
-  prop('arena_gate', Vector3.create(24, 0, 6.5))
+  // Spawn platform and gate (arena edge at z = -6). Gate pillars at x +-3.6, plinths 2.2 x 2.4, 9.4 m tall incl. beam.
+  const gz = c.z - ARENA_RADIUS_M + 0.5
+  part(Vector3.create(24, 0.5, gz - 3.5), Vector3.create(8, 1, 4), COLOR.metal, { collider: true })
+  prop('arena_gate', Vector3.create(24, 0, gz))
   for (const dx of [-3.6, 3.6])
-    part(Vector3.create(24 + dx, 4.7, 6.5), Vector3.create(2.2, 9.4, 2.4), COLOR.metal, { hidden: true })
+    part(Vector3.create(24 + dx, 4.7, gz), Vector3.create(2.2, 9.4, 2.4), COLOR.metal, { hidden: true })
 
   // Rim: 12 segments of 30 degrees around the centre; segment 6 (facing -z) is where the gate stands.
-  for (let i = 0; i < 12; i++) if (i !== 6) prop('arena_rim', Vector3.create(c.x, 0, c.z), i * 30)
+  const rimK = ARENA_RADIUS_M / 18 // arena_rim.glb inner radius is 18 m
+  for (let i = 0; i < 12; i++) {
+    if (i === 6) continue
+    const rim = prop('arena_rim', Vector3.create(c.x, 0, c.z), i * 30)
+    Transform.getMutable(rim).scale = Vector3.create(rimK, 1, rimK)
+  }
   // One skyline prop, back-right corner outside the rim (footprint 4.4 m, 19.2 m tall); more stand in the yard.
-  prop('skyline_tower', Vector3.create(42.5, 0, 42.5))
-  part(Vector3.create(42.5, 9.6, 42.5), Vector3.create(4.4, 19.2, 4.4), COLOR.metal, { hidden: true })
+  prop('skyline_tower', Vector3.create(51, 0, 51))
+  part(Vector3.create(51, 9.6, 51), Vector3.create(4.4, 19.2, 4.4), COLOR.metal, { hidden: true })
 
   // Pylon model (5.6 m, base radius 1.4); the cap sphere above its crystal shows the charge state.
   const pylonCaps = PYLON_POS.map((p) => {
@@ -214,13 +250,14 @@ export function buildArena(): ArenaRefs {
     part(Vector3.create(p.x, 2.8, p.z), Vector3.create(2.4, 5.6, 2.4), COLOR.metal, { shape: 'cylinder', hidden: true })
     return part(Vector3.create(p.x, 6.3, p.z), Vector3.create(0.7, 0.7, 0.7), COLOR.white, { shape: 'sphere' })
   })
-  // Conduit from each pylon (r 13.2) to the titan's socket ring (r 8.8), so the pylon-shield link reads on the floor.
+  // Conduit from each pylon (r PYLON_RING_RADIUS_M - 1.8) to the titan's socket ring (r 8.8), so the pylon-shield link reads on the floor.
   const conduits = PYLON_POS.map((p) => {
     const dx = p.x - c.x
     const dz = p.z - c.z
-    const k = 11 / Math.hypot(dx, dz)
+    const len = Math.hypot(dx, dz) - 1.8 - 8.8
+    const k = (8.8 + len / 2) / Math.hypot(dx, dz)
     const yaw = (Math.atan2(dx, dz) * 180) / Math.PI
-    return part(Vector3.create(c.x + dx * k, 0.06, c.z + dz * k), Vector3.create(0.35, 0.06, 4.4), COLOR.cyan, {
+    return part(Vector3.create(c.x + dx * k, 0.06, c.z + dz * k), Vector3.create(0.35, 0.06, len), COLOR.cyan, {
       emissive: 0.4,
       yawDeg: yaw
     })

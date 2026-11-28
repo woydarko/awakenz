@@ -12,10 +12,11 @@ export const MAX_DT_MS = 100
 export const GROUND_Y = 0
 export const GROUNDED_EPS_M = 0.4
 export const ARENA_CENTER: Vec3 = { x: 24, y: 0, z: 24 }
-export const ARENA_RADIUS_M = 18
+// 30 m (was 18, owner 2026-11-28: the fight circle felt cramped); the rim GLB is built at 18 m and scaled up.
+export const ARENA_RADIUS_M = 30
 // F-01 controls card: shown from load until the player enters the arena or this time passes, once per session.
 export const CONTROLS_CARD_MS = 15000
-export const SPAWN_POS: Vec3 = { x: 24, y: 1, z: 4 }
+export const SPAWN_POS: Vec3 = { x: 24, y: 1, z: -8 }
 // Kneeling titan (assets/models/boss_rig.json anchors): boss origin BOSS_ORIGIN, turned 180 degrees, so a
 // boss-local point (x, y, z) sits at world (24 - x, y, 25 - z) and boss-local boxes swap min/max on x and z.
 export const BOSS_ORIGIN: Vec3 = { x: 24, y: 0, z: 25 }
@@ -31,8 +32,8 @@ export const CHECKPOINT_POS: Record<CheckpointId, Vec3> = {
 // Intro and phase 1
 export const INTRO_MS = 3000
 export const FIRST_ATTACK_DELAY_MS = 2000
-// 15 m keeps the pylons clear of the bigger titan (body footprint <= 11 m from BOSS_ORIGIN).
-export const PYLON_RING_RADIUS_M = 15
+// 22 m: clear of the titan (body footprint <= 11 m from BOSS_ORIGIN), spread over the wider arena.
+export const PYLON_RING_RADIUS_M = 22
 // Front (-z), right (+x) and left (-x): the titan's crane arm and planted hand take the back half (titan v2).
 export const PYLON_POS: Vec3[] = [0, 90, 270].map((deg) => {
   const a = (deg * Math.PI) / 180
