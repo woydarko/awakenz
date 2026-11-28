@@ -3,8 +3,8 @@ the submission needs. Fonts are the HUD fonts in assets/fonts (OFL).
 
   python -I assets/source/keyart.py <screenshot.png>
 
-Writes images/keyart.png (1920x1080), images/cover.png (630x500, itch cover) and images/scene-thumbnail.png
-(570x400, World thumbnail). The source screenshot must have the avatar's nametag outside the top 87% of the frame:
+Writes images/keyart.png and images/scene-thumbnail.png (1920x1080; Creator Hub asks for a 16:9 World thumbnail)
+and images/cover.png (630x500, itch cover). The source screenshot must have the avatar's nametag outside the top 87% of the frame:
 the bottom is cropped away so no account name ends up in the art.
 """
 import os
@@ -74,8 +74,9 @@ def main(src):
 
     os.makedirs(OUT, exist_ok=True)
     im.save(os.path.join(OUT, 'keyart.png'), optimize=True)
-    # itch cover 630x500 and World thumbnail 570x400: centre crops that keep the titan and the title.
-    for name, (w, h) in (('cover.png', (630, 500)), ('scene-thumbnail.png', (570, 400))):
+    im.save(os.path.join(OUT, 'scene-thumbnail.png'), optimize=True)
+    # itch cover 630x500: a centre crop that keeps the titan and the title.
+    for name, (w, h) in (('cover.png', (630, 500)),):
         cw = int(H * w / h)
         x0 = (W - cw) // 2
         im.crop((x0, 0, x0 + cw, H)).resize((w, h), Image.LANCZOS).save(os.path.join(OUT, name), optimize=True)
