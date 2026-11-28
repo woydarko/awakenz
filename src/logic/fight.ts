@@ -50,6 +50,7 @@ import {
   CHECKPOINT_POS,
   DRAIN_DELAY_MS,
   FIRST_ATTACK_DELAY_MS,
+  BLADE_HALF_M,
   FLOOR_GRACE_MS,
   CORE_OPEN_MS,
   CORE_SHUT_MS,
@@ -451,6 +452,18 @@ function stepFall(s: FightState, pos: Vec3, events: FightEvent[]): boolean {
   return true
 }
 
+// Where the sweep blade is right now (world x), or null when no sweep is under way.
+export function bladeX(s: FightState): number | null {
+  if (s.armState !== 'sweep') return null
+  const k = Math.min(1, s.armCycleMs / ARM_SWEEP_MS)
+  return ARM_ZONE.max.x - (ARM_ZONE.max.x - ARM_ZONE.min.x) * k
+}
+
+function bladeHits(s: FightState, pos: Vec3): boolean {
+  const x = bladeX(s)
+  return x !== null && inBox(pos, ARM_ZONE) && Math.abs(pos.x - x) < BLADE_HALF_M
+}
+
 export function coreOpen(s: FightState): boolean {
   return s.coreCycleMs % (CORE_OPEN_MS + CORE_SHUT_MS) < CORE_OPEN_MS
 }
@@ -481,7 +494,7 @@ function stepFinal(s: FightState, input: FrameInput, dt: number, events: FightEv
   }
   stepCycles(s, dt, events)
   if (stepFall(s, pos, events)) return
-  if (s.armState === 'sweep' && inBox(pos, ARM_ZONE)) applyHit(s, events, 'arm')
+  if (bladeHits(s, pos)) applyHit(s, events, 'arm')
   if (s.smash) {
     s.smash.remainingMs -= dt
     if (s.smash.remainingMs <= 0) {
@@ -520,7 +533,7 @@ function stepP2(s: FightState, input: FrameInput, dt: number, events: FightEvent
   const inSteam = s.steamOn && !s.steamHit && s.vents.some((v, i) => !v.broken && inBox(pos, STEAM_ZONES[i]))
   if (inSteam) s.steamHit = true
   if (inSteam) applyHit(s, events, 'steam')
-  else if (s.armState === 'sweep' && inBox(pos, ARM_ZONE)) applyHit(s, events, 'arm')
+  else if (bladeHits(s, pos)) applyHit(s, events, 'arm')
   s.vents.forEach((v, i) => {
     if (v.broken) return
     // The plate is the steam zone footprint, so charging always means standing in the steam's path.

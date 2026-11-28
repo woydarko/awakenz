@@ -139,6 +139,9 @@ export const SLAP_IMPACT_MS = 300
 export const ARM_PERIOD_MS = 8000
 export const ARM_TELEGRAPH_MS = 1500
 export const ARM_SWEEP_MS = 1200
+// The sweep is a red-hot blade crossing the back deck from +x to -x over ARM_SWEEP_MS; it hits only within this
+// distance of the blade (owner 2026-11-28: the whole deck used to hurt at once, with nothing visible there).
+export const BLADE_HALF_M = 1.2
 // Back deck the left arm sweeps across (rig armZone).
 export const ARM_ZONE: { min: Vec3; max: Vec3 } = {
   min: { x: 19.4, y: 16.6, z: 25.3 },

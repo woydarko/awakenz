@@ -47,6 +47,7 @@ export interface EffectRefs {
   safeSpot: Entity // cyan disc on the shoulder pad: out of the sweep
   steamWarn: Entity[] // red floor marker on each vent plate before a burst
   target: Entity // inverted amber triangle over the core the player should shoot
+  blade: Entity // the arm sweep: a red-hot bar crossing the back deck
 }
 
 const WALL_SEGMENTS = 60
@@ -77,7 +78,7 @@ export function buildEffects(): EffectRefs {
       Vector3.create((z.min.x + z.max.x) / 2, (z.min.y + z.max.y) / 2, (z.min.z + z.max.z) / 2),
       Vector3.create(z.max.x - z.min.x, z.max.y - z.min.y, z.max.z - z.min.z),
       COLOR.white,
-      { alpha: 0.35 }
+      { alpha: 0.6, emissive: 1 }
     )
     show(e, false)
     return e
@@ -92,8 +93,9 @@ export function buildEffects(): EffectRefs {
     show(e, false)
     return e
   }
-  const jets = ARM_JET_ZONES.map((z) => box(z, COLOR.white, 0.35))
-  const jetWarn = ARM_JET_ZONES.map((z) => box(z, COLOR.red, 0.7, 2, true))
+  const jets = ARM_JET_ZONES.map((z) => box(z, COLOR.white, 0.6, 1))
+  // Warnings are full-height red columns: a flat marker at the zone's min y sat under the ramp and was never seen.
+  const jetWarn = ARM_JET_ZONES.map((z) => box(z, COLOR.red, 0.35, 1))
   const sd = SLAP_RADIUS_M * 2
   const slap = part(Vector3.create(SLAP_POS.x, SLAP_POS.y + 0.1, SLAP_POS.z), Vector3.create(sd, 0.04, sd), COLOR.red, {
     shape: 'cylinder',
@@ -132,7 +134,14 @@ export function buildEffects(): EffectRefs {
   const gapEdges = [strip(3, 0.9), strip(3, 0.9)]
   const gapFill = Array.from({ length: 5 }, () => strip(1, 0.25))
   VisibilityComponent.createOrReplace(gap, { visible: false, propagateToChildren: true })
-  const armZone = box(ARM_ZONE, COLOR.red, 0.45, 2, true)
+  // On the deck surface (top y 17); ARM_ZONE.min.y is under it.
+  const armZone = part(
+    Vector3.create((ARM_ZONE.min.x + ARM_ZONE.max.x) / 2, 17.05, (ARM_ZONE.min.z + ARM_ZONE.max.z) / 2),
+    Vector3.create(ARM_ZONE.max.x - ARM_ZONE.min.x, 0.04, ARM_ZONE.max.z - ARM_ZONE.min.z),
+    COLOR.red,
+    { emissive: 1, alpha: 0.45 }
+  )
+  show(armZone, false)
   const sp = CHECKPOINT_POS.shoulder
   const safeSpot = part(Vector3.create(sp.x, sp.y - 0.12, sp.z), Vector3.create(2.4, 0.03, 2.4), COLOR.cyan, {
     shape: 'cylinder',
@@ -140,7 +149,7 @@ export function buildEffects(): EffectRefs {
     alpha: 0.5
   })
   show(safeSpot, false)
-  const steamWarn = STEAM_ZONES.map((z) => box(z, COLOR.red, 0.6, 2, true))
+  const steamWarn = STEAM_ZONES.map((z) => box(z, COLOR.red, 0.35, 1))
   // Unlit, so it reads the same in any light and never blooms; faces the camera on Y only.
   const target = engine.addEntity()
   Transform.create(target, { scale: Vector3.create(3, 3, 3) }) // readable from the pylons, ~20 m out
@@ -154,9 +163,17 @@ export function buildEffects(): EffectRefs {
   })
   Billboard.create(target, { billboardMode: BillboardMode.BM_Y })
   show(target, false)
+  const bz = ARM_ZONE
+  const blade = part(
+    Vector3.create(bz.max.x, bz.min.y + 1.2, (bz.min.z + bz.max.z) / 2),
+    Vector3.create(0.5, 2.4, bz.max.z - bz.min.z),
+    COLOR.red,
+    { emissive: 1, alpha: 0.95 } // emissive 1: brighter blooms to pale pink and reads as fog
+  )
+  show(blade, false)
   return {
     ring, slam, steam, jets, jetWarn, slap, rain, chunks, bursts, wall, gap, gapEdges, gapFill, armZone, safeSpot, steamWarn,
-    target
+    target, blade
   }
 }
 
@@ -340,4 +357,18 @@ export function setTarget(fx: EffectRefs, core: Vector3 | null, above: number, a
   targetShown = true
   const bob = 0.3 * Math.sin(nowMs / 260)
   Transform.getMutable(fx.target).position = Vector3.create(core.x, core.y + above + bob, core.z - ahead)
+}
+
+// The sweep blade at world x (null hides it). Driven from the logic every frame, so what you see is what hits.
+let bladeShown = false
+export function setBlade(fx: EffectRefs, x: number | null): void {
+  if (x === null) {
+    if (bladeShown) show(fx.blade, false)
+    bladeShown = false
+    return
+  }
+  if (!bladeShown) show(fx.blade, true)
+  bladeShown = true
+  const t = Transform.getMutable(fx.blade)
+  t.position = Vector3.create(x, t.position.y, t.position.z)
 }

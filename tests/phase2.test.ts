@@ -191,17 +191,21 @@ test('arm cycle', () => {
   r = run(r.state, pos, 100)
   assert.ok(types(r.events).includes('ArmSweep'))
   assert.equal(r.state.armState, 'sweep')
-  // in the zone during the sweep -> hit
-  const shoulder = at(DECK)
-  assert.ok(inBox(DECK, ARM_ZONE))
-  const hit = step(r.state, shoulder, 16)
-  assert.ok(types(hit.events).includes('PlayerHit'))
+  // the blade starts at the +x edge of the deck: standing there -> hit; across the deck -> not yet
+  const edge = { ...DECK, x: ARM_ZONE.max.x - 0.5 }
+  assert.ok(inBox(edge, ARM_ZONE))
+  assert.ok(types(step(r.state, at(edge), 16).events).includes('PlayerHit'))
+  const far = { ...DECK, x: ARM_ZONE.min.x + 0.5 }
+  assert.ok(!types(step(r.state, at(far), 16).events).includes('PlayerHit'))
+  // ...until the blade gets there near the end of the sweep
+  const late = run(r.state, at(far), ARM_SWEEP_MS - 80)
+  assert.ok(late.events.some((e) => e.type === 'PlayerHit' && e.cause === 'arm'))
   // sweep lasts ARM_SWEEP_MS
   r = run(r.state, pos, ARM_SWEEP_MS - 100)
   assert.equal(r.state.armState, 'sweep')
   r = run(r.state, pos, 100)
   assert.equal(r.state.armState, 'idle')
-  const miss = step(r.state, shoulder, 16)
+  const miss = step(r.state, at(edge), 16)
   assert.ok(!types(miss.events).includes('PlayerHit'))
 })
 
@@ -217,7 +221,7 @@ test('respawn grants invulnerability during an active sweep', () => {
     ],
     bossHp: 1
   })
-  const shoulder = at(DECK)
+  const shoulder = at({ ...DECK, x: ARM_ZONE.max.x - 0.5 }) // where the blade starts
   let r = step(s, shoulder, 16)
   assert.ok(types(r.events).includes('PlayerDied'))
   assert.equal(r.state.invulnMs, INVULN_MS)

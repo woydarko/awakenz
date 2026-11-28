@@ -2,7 +2,7 @@ import { EasingFunction, engine, Entity, InputAction, inputSystem, PointerEventT
 import { Vector3 } from '@dcl/sdk/math'
 import { movePlayerTo } from '~system/RestrictedActions'
 import type { FightEvent, FightState, Vec3 } from '../logic/types.ts'
-import { coreOpen, initialState, pickPylon, step } from '../logic/fight.ts'
+import { bladeX, coreOpen, initialState, pickPylon, step } from '../logic/fight.ts'
 import { inBox } from '../logic/hazards.ts'
 import {
   ARENA_CENTER,
@@ -50,6 +50,7 @@ import {
   setSlam,
   setSlapMark,
   setArmWarn,
+  setBlade,
   setGap,
   setSteam,
   setSteamWarn,
@@ -332,6 +333,7 @@ function applyEvents(events: FightEvent[]): void {
         if (e.attack === 'smash') {
           // Last stand: the free hand rises over the player's spot, the red circle closes, then it comes down.
           setSlapMark(fx, e.at, SMASH_DELAY_MS)
+          later(SMASH_DELAY_MS - FALL_MS, () => state.phase === 'final' && chunkAt.set(spotKey(e.at), dropChunk(fx, e.at, 2)))
           armSlapKneel(boss, e.at, 'raise', SMASH_DELAY_MS - SLAM_LEAD_MS)
           later(SMASH_DELAY_MS - SLAM_LEAD_MS, () => state.phase === 'final' && armSlapKneel(boss, e.at, 'hit', SLAM_LEAD_MS))
           break
@@ -355,7 +357,8 @@ function applyEvents(events: FightEvent[]): void {
       case 'AttackFired': {
         if (e.attack === 'smash') {
           setSlapMark(fx, null)
-          impact(fx, e.at, 2.2, undefined, later)
+          impact(fx, e.at, 2.2, chunkAt.get(spotKey(e.at)), later)
+          chunkAt.delete(spotKey(e.at))
           sfx('vent_break')
           later(500, () => state.phase === 'final' && sweepArm(boss, 'rest', 700))
           break
@@ -498,6 +501,7 @@ function applyEvents(events: FightEvent[]): void {
         break
       case 'Slap':
         setSlapMark(fx, null)
+        impact(fx, e.at, 2.2, undefined, later)
         sfx('arm_sweep')
         later(600, () => state.phase === 'p2' && sweepArm(boss, 'rest', 700))
         break
@@ -562,6 +566,7 @@ function applyEvents(events: FightEvent[]): void {
 // Visuals derived from state; each one writes only when its value changes.
 function sync(prev: FightState, s: FightState): void {
   setRing(fx, s.ring ? s.ring.radius : s.ringTelegraphMs !== null ? 1.5 : null)
+  setBlade(fx, bladeX(s))
   setWall(fx, s.wall && s.wall.delayMs <= 0 ? s.wall.radius : null, s.wallGapDeg ?? 0, WALL_GAP_DEG[s.round])
   setGap(fx, s.wallGapDeg, WALL_GAP_DEG[s.round])
   const sk = s.slam ? `${s.slam.at.x},${s.slam.at.z}` : ''
@@ -616,6 +621,7 @@ function resetVisuals(): void {
   setSlam(fx, null)
   setSteam(fx, [false, false])
   setWall(fx, null, 0, 0)
+  setBlade(fx, null)
   setArmWarn(fx, false)
   setSteamWarn(fx, [false, false])
   setGap(fx, null, 0)
