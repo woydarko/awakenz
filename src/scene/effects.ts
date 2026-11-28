@@ -56,7 +56,7 @@ const GAP_TO_M = 30
 
 // Falling scrap: visual only, the hit test is in src/logic. FALL_MS is how long a chunk drops before it lands.
 export const FALL_MS = 550
-const DROP_Y = 26
+const DROP_Y = 26 // above the landing spot (heights below are relative to the spot: the final smash lands on the deck)
 const SPARK_MS = 320
 const LIE_MS = 1100
 
@@ -111,8 +111,9 @@ export function buildEffects(): EffectRefs {
   })
   // shortcut: primitive scrap blocks (dark steel with a dead-red glow), swap for a Blender debris GLB if time allows.
   const chunks = Array.from({ length: RAIN_COUNT + 2 }, () => {
-    const c = part(Vector3.Zero(), Vector3.One(), COLOR.metal, {})
-    const strip = part(Vector3.create(0, 0.52, 0), Vector3.create(1.02, 0.08, 0.3), COLOR.red, { emissive: 2, parent: c })
+    // Red-hot scrap: dark steel on the dark titan did not read, a dull glow does (owner 2026-11-28).
+    const c = part(Vector3.Zero(), Vector3.One(), COLOR.red, { emissive: 0.5 })
+    const strip = part(Vector3.create(0, 0.52, 0), Vector3.create(1.02, 0.08, 0.3), COLOR.white, { emissive: 1.5, parent: c })
     VisibilityComponent.deleteFrom(strip)
     showTree(c, false)
     return c
@@ -247,8 +248,8 @@ export function dropChunk(fx: EffectRefs, at: Vec3, size: number): Entity {
   showTree(c, true)
   Tween.setMove(
     c,
-    Vector3.create(at.x, DROP_Y, at.z),
-    Vector3.create(at.x, size * 0.35, at.z),
+    Vector3.create(at.x, at.y + DROP_Y, at.z),
+    Vector3.create(at.x, at.y + size * 0.35, at.z),
     FALL_MS,
     EasingFunction.EF_EASEINQUAD
   )
@@ -265,14 +266,14 @@ export function impact(
   later: (ms: number, fn: () => void) => void
 ): void {
   const b = fx.bursts[nextBurst++ % fx.bursts.length]
-  Transform.getMutable(b).position = Vector3.create(at.x, 0.1, at.z)
+  Transform.getMutable(b).position = Vector3.create(at.x, at.y + 0.1, at.z)
   show(b, true)
   const from = Vector3.create(0.5, 0.05, 0.5)
   Tween.setScale(b, from, Vector3.create(radius * 2.4, 0.05, radius * 2.4), SPARK_MS, EasingFunction.EF_EASEOUTQUAD)
   later(SPARK_MS, () => show(b, false))
   if (!c) return
-  const lie = Vector3.create(at.x, Transform.get(c).scale.x * 0.35, at.z)
-  later(LIE_MS, () => Tween.setMove(c, lie, Vector3.create(at.x, -2, at.z), 600, EasingFunction.EF_EASEINQUAD))
+  const lie = Vector3.create(at.x, at.y + Transform.get(c).scale.x * 0.35, at.z)
+  later(LIE_MS, () => Tween.setMove(c, lie, Vector3.create(at.x, at.y - 2, at.z), 600, EasingFunction.EF_EASEINQUAD))
   later(LIE_MS + 600, () => showTree(c, false))
 }
 

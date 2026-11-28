@@ -333,7 +333,7 @@ function applyEvents(events: FightEvent[]): void {
         if (e.attack === 'smash') {
           // Last stand: the free hand rises over the player's spot, the red circle closes, then it comes down.
           setSlapMark(fx, e.at, SMASH_DELAY_MS)
-          later(SMASH_DELAY_MS - FALL_MS, () => state.phase === 'final' && chunkAt.set(spotKey(e.at), dropChunk(fx, e.at, 2)))
+          later(SMASH_DELAY_MS - FALL_MS, () => state.phase === 'final' && chunkAt.set(spotKey(e.at), dropChunk(fx, e.at, 2.8)))
           armSlapKneel(boss, e.at, 'raise', SMASH_DELAY_MS - SLAM_LEAD_MS)
           later(SMASH_DELAY_MS - SLAM_LEAD_MS, () => state.phase === 'final' && armSlapKneel(boss, e.at, 'hit', SLAM_LEAD_MS))
           break
