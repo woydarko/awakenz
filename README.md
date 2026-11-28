@@ -36,6 +36,7 @@ npm run start     # local preview
 - Code: written with AI coding assistance (Claude, Anthropic, via Claude Code).
 - 3D models: original, built procedurally in Blender 5.1 by Python (`bpy`) scripts in `assets/source/`, written and run by an AI coding agent (Claude) through BlenderMCP. No AI 3D-generation models and no third-party asset packs. Details and triangle counts: `docs/assets.md`.
 - Music: original, synthesized in code (`assets/source/audio_synth.py`, numpy) by the same AI coding agent.
+- Fonts: Cinzel (The Cinzel Project Authors) and Barlow Semi Condensed (The Barlow Project Authors), SIL Open Font License 1.1, from Google Fonts; licence texts in `assets/fonts/`.
 - Sound effects and boss voice: AI-generated with ElevenLabs (sound effects model and an original designed voice, no cloning; Starter plan with commercial license). Boss lines written for this game. Details: `docs/assets.md`.
 - Decentraland SDK7 (`@dcl/sdk`).
 

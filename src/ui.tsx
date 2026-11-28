@@ -17,7 +17,7 @@ import {
   getSubtitle,
   requestPlayAgain
 } from './systems/fight.ts'
-import { C, EDGE, RADIUS, SPACE, TYPE } from './ui/tokens.ts'
+import { C, EDGE, FACE, RADIUS, SPACE, TYPE } from './ui/tokens.ts'
 
 // Full HUD per docs/DESIGN_SYSTEM.md (components, screen states, wireframes W1-W4). Top-left stays empty
 // (explorer minimap/chat); the root has no mouse handlers; only Play Again is interactive.
@@ -39,15 +39,47 @@ function charging(s: FightState): number {
   )
 }
 
-function Text(props: { value: string; size: number; color?: Color4; width?: number | '100%' }) {
+type Face = keyof typeof FACE
+function Text(props: {
+  value: string
+  size: number
+  color?: Color4
+  width?: number | '100%'
+  face?: Face
+  align?: 'middle-center' | 'middle-left' | 'middle-right'
+}) {
+  const f = FACE[props.face ?? 'body']
   return (
     <Label
       value={props.value}
       fontSize={props.size}
+      font={f.font}
+      fontSrc={f.fontSrc}
+      textWrap="nowrap"
       color={props.color ?? C.text}
-      textAlign="middle-center"
-      uiTransform={{ width: props.width ?? '100%', height: props.size * 1.2 }}
+      textAlign={props.align ?? 'middle-center'}
+      uiTransform={{ width: props.width ?? '100%', height: props.size * 1.25 }}
     />
+  )
+}
+
+// A keyboard key, drawn as a light cap so it reads as "press this" at a glance.
+function KeyCap(props: { k: string }) {
+  const w = Math.max(48, 20 + props.k.length * 16)
+  return (
+    <UiEntity
+      uiTransform={{
+        width: w,
+        height: 48,
+        borderRadius: 6,
+        justifyContent: 'center',
+        alignItems: 'center',
+        margin: { right: SPACE }
+      }}
+      uiBackground={{ color: C.text }}
+    >
+      <Text value={props.k} size={TYPE.small} color={C.dark} face="bold" width={w} />
+    </UiEntity>
   )
 }
 
@@ -55,12 +87,15 @@ function BossBar(props: { s: FightState }) {
   const fill = phase2(props.s) ? C.danger : C.primary
   return (
     <UiEntity uiTransform={{ flexDirection: 'column', alignItems: 'center', margin: { top: 40 } }}>
-      <Text value={`${BOSS_NAME}  ·  ${phaseLabel(props.s.phase)}`} size={TYPE.h3} color={fill} width={960} />
-      <UiEntity uiTransform={{ width: 960, height: 28, flexDirection: 'row', margin: { top: SPACE } }}>
+      <UiEntity uiTransform={{ width: 960, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+        <Text value={BOSS_NAME} size={44} color={C.text} face="display" width={480} align="middle-left" />
+        <Text value={phaseLabel(props.s.phase)} size={TYPE.small} color={fill} face="bold" width={240} align="middle-right" />
+      </UiEntity>
+      <UiEntity uiTransform={{ width: 960, height: 16, flexDirection: 'row', margin: { top: SPACE / 2 } }}>
         {Array.from({ length: BOSS_MAX_HP }, (_, i) => (
           <UiEntity
             key={i}
-            uiTransform={{ flexGrow: 1, height: 28, margin: { left: i === 0 ? 0 : 4 }, borderRadius: 4 }}
+            uiTransform={{ flexGrow: 1, height: 16, margin: { left: i === 0 ? 0 : 4 }, borderRadius: 2 }}
             uiBackground={{ color: i < props.s.bossHp ? fill : C.empty }}
           />
         ))}
@@ -137,7 +172,7 @@ function HitEdges() {
 function CoreBar(props: { hits: number; of: number }) {
   return (
     <UiEntity uiTransform={{ flexDirection: 'column', alignItems: 'center', margin: { top: SPACE } }}>
-      <Text value={`CORE  ${props.hits}/${props.of}`} size={TYPE.small} color={C.primary} width={320} />
+      <Text value={`Core  ${props.hits} / ${props.of}`} size={TYPE.small} color={C.primary} face="bold" width={320} />
       <UiEntity uiTransform={{ width: 320, height: 12, flexDirection: 'row' }}>
         {Array.from({ length: props.of }, (_, i) => (
           <UiEntity
@@ -166,15 +201,8 @@ function KeyPrompt(props: { label: string }) {
       }}
       uiBackground={{ color: C.surface }}
     >
-      <UiEntity
-        uiTransform={{ width: 56, height: 56, borderRadius: 6, justifyContent: 'center', alignItems: 'center' }}
-        uiBackground={{ color: C.text }}
-      >
-        <Text value={key} size={TYPE.h3} color={C.dark} />
-      </UiEntity>
-      <UiEntity uiTransform={{ margin: { left: 2 * SPACE } }}>
-        <Text value={props.label.replace(` ${key} `, ' ')} size={TYPE.body} width={420} />
-      </UiEntity>
+      <KeyCap k={key} />
+      <Text value={props.label.replace(` ${key} `, ' ')} size={TYPE.body} width={380} align="middle-left" />
     </UiEntity>
   )
 }
@@ -224,20 +252,51 @@ function Card(props: { width: number; children?: ReactEcs.JSX.Element[] | ReactE
   )
 }
 
-function NameCard() {
+// Intro: the boss name in Cinzel over a cyan haze (the HUD's one glow), fading in over 600 ms, no box.
+function NameCard(props: { ms: number }) {
+  const a = Math.min(1, props.ms / 600)
+  const fade = (c: Color4) => Color4.create(c.r, c.g, c.b, c.a * a)
   return (
-    <Card width={720}>
-      <Text value={BOSS_NAME} size={TYPE.h1} color={C.primary} />
-      <Text value={BOSS_TITLE} size={TYPE.h3} />
-    </Card>
+    <UiEntity
+      uiTransform={{ width: 1024, height: 320, alignSelf: 'center', flexDirection: 'column', justifyContent: 'center' }}
+    >
+      <UiEntity
+        uiTransform={{ positionType: 'absolute', position: { top: 0, left: 0 }, width: 1024, height: 320 }}
+        uiBackground={{
+          texture: { src: 'images/augur_aura.png' },
+          textureMode: 'stretch',
+          color: Color4.create(1, 1, 1, a)
+        }}
+      />
+      <Text value={BOSS_NAME} size={TYPE.name} color={fade(C.text)} face="display" />
+      <Text value={BOSS_TITLE} size={TYPE.h3} color={fade(C.primary)} />
+    </UiEntity>
+  )
+}
+
+function ControlRow(props: { keys: string[]; label: string }) {
+  return (
+    <UiEntity uiTransform={{ flexDirection: 'row', alignItems: 'center', width: 560, margin: { top: SPACE } }}>
+      <UiEntity uiTransform={{ width: 260, flexDirection: 'row', justifyContent: 'flex-end' }}>
+        {props.keys.map((k) => (
+          <UiEntity key={k}>
+            <KeyCap k={k} />
+          </UiEntity>
+        ))}
+      </UiEntity>
+      <Text value={props.label} size={TYPE.body} width={300} align="middle-left" />
+    </UiEntity>
   )
 }
 
 function ControlsCard() {
   return (
-    <Card width={720}>
-      <Text value="WASD move  ·  Shift run  ·  Space jump" size={TYPE.body} />
-      <Text value="Hold E to charge  ·  Click: Spark fires at the reticle" size={TYPE.body} />
+    <Card width={640}>
+      <ControlRow keys={['W', 'A', 'S', 'D']} label="Move" />
+      <ControlRow keys={['Shift']} label="Run" />
+      <ControlRow keys={['Space']} label="Jump" />
+      <ControlRow keys={['E']} label="Hold to charge" />
+      <ControlRow keys={['Click']} label="Spark fires at the reticle" />
     </Card>
   )
 }
@@ -256,8 +315,8 @@ function VictoryPanel(props: { s: FightState }) {
       }}
       uiBackground={{ color: C.surface }}
     >
-      <Text value={`${BOSS_NAME} IS DOWN`} size={TYPE.h1} color={C.success} />
-      <Text value={`Time ${clock(props.s.elapsedMs)}  ·  Deaths ${props.s.deaths}`} size={TYPE.h3} />
+      <Text value={`${BOSS_NAME} IS DOWN`} size={TYPE.h1} color={C.success} face="display" />
+      <Text value={`Time ${clock(props.s.elapsedMs)}    Deaths ${props.s.deaths}`} size={TYPE.h3} />
       <Button
         value="Fight again"
         fontSize={TYPE.body}
@@ -295,16 +354,19 @@ export function Hud() {
       <Objective value={objectiveText(s, getInArena())} />
       {core !== null && <CoreBar hits={core.hits} of={core.of} />}
       <Timer ms={s.elapsedMs} />
-      <UiEntity uiTransform={{ width: '100%', flexGrow: 1, flexDirection: 'column', justifyContent: 'center' }}>
+      {/* Messages sit in the band above the reticle so they never cover the aim point. */}
+      <UiEntity
+        uiTransform={{ width: '100%', flexGrow: 1, flexDirection: 'column', justifyContent: 'flex-start', padding: { top: 3 * SPACE } }}
+      >
         {preFight && getControlsVisible() && <ControlsCard />}
-        {s.phase === 'intro' && <NameCard />}
-        {banner !== '' && <Text value={banner} size={TYPE.h2} color={phase2(s) ? C.danger : C.primary} />}
-        {hitText !== '' && <Text value={hitText} size={TYPE.h3} color={C.danger} />}
-        {getWarn() !== '' && <Text value={getWarn()} size={TYPE.h3} color={C.danger} />}
+        {s.phase === 'intro' && <NameCard ms={s.phaseMs} />}
+        {banner !== '' && <Text value={banner} size={TYPE.h2} color={phase2(s) ? C.danger : C.primary} face="bold" />}
+        {hitText !== '' && <Text value={hitText} size={TYPE.h3} color={C.danger} face="bold" />}
+        {getWarn() !== '' && <Text value={getWarn()} size={TYPE.h3} color={C.danger} face="bold" />}
         {toast !== '' && <Text value={toast} size={TYPE.h3} />}
-        {progress > 0 && <ChargeRing progress={progress} />}
         {s.phase === 'victory' && <VictoryPanel s={s} />}
       </UiEntity>
+      {progress > 0 && <ChargeRing progress={progress} />}
       {getSubtitle() !== '' && (
         <UiEntity
           uiTransform={{
@@ -321,7 +383,7 @@ export function Hud() {
       {!preFight && s.phase !== 'victory' && <Hearts hearts={s.hearts} flash={getHitFlash()} />}
       {fighting && (
         <UiEntity uiTransform={{ positionType: 'absolute', position: { bottom: EDGE, right: EDGE } }}>
-          <Text value="Hold E charge  ·  Click fire" size={TYPE.small} color={C.muted} width={320} />
+          <Text value="E charge    Click fire" size={TYPE.small} color={C.muted} width={320} align="middle-right" />
         </UiEntity>
       )}
     </UiEntity>

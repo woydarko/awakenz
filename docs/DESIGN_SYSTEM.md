@@ -16,7 +16,8 @@ Scope: the in-world 3D look of the arena/boss and the React-ECS HUD. There are n
 | color.danger | `#FF5A36` (red-orange) | Phase 2 accents, damage flash, telegraph circles, electrified floor |
 | color.success | `#7CF29A` | Pylon charged, vent broken, VICTORY |
 | color.error | `#FF5A36` + text label | Same as danger; always paired with text ("SHIELDED", "-1") |
-| font.body | React-ECS default sans-serif, 24-28 px, regular; headings 48-72 px bold | All HUD text (font options limited by SDK; verify) |
+| font.display | Cinzel (OFL, `assets/fonts/Cinzel-VF.ttf`), fallback serif | Boss name only: name card 144 px, boss bar 44 px, victory line |
+| font.body | Barlow Semi Condensed Medium/Bold (OFL, `assets/fonts/`), fallback sans-serif | All other HUD text |
 | space.unit | 8 px (virtual) | Margins/padding multiples of 8 |
 | radius.control | 8 px | Panels and the Play Again button |
 
@@ -122,7 +123,7 @@ W4 Victory
 ```
 
 ## 4. Type scale
-SDK default sans-serif (no custom fonts). h1 72 px bold (name card, VICTORY), h2 64 px bold (banners), h3 32 px (subtitle, phase label), body 28 px (objective), small 24 px (controls hint, timer). Line height 1.2. Max one line per text element except the controls card.
+Cinzel for AUGUR (name card 144 px over the aura image, boss bar 44 px, victory 72 px); Barlow Semi Condensed for the rest. h2 56 px bold (banners), h3 32 px (subtitle, phase label), body 28 px (objective), small 24 px (controls hint, timer). Line height 1.2. Max one line per text element except the controls card.
 
 ## 5. Color roles
 Background/surface `#0B0F14` 80%; border none; text `#F2F5F7`; muted `#F2F5F7` at 60%; primary `#22D3EE`; accent (phase 2) `#FF5A36`; success `#7CF29A`; warning = danger; error = danger + label; focus ring n.a. Dark HUD only. Contrast checked in Phase 5 (status: Not run).
@@ -152,7 +153,8 @@ UI library: React-ECS only (also in ARCHITECTURE.md). Custom components in `src/
 - Do keep the root UiEntity free of mouse handlers.
 - Do keep HUD out of the top-left and the lower-left joystick area.
 - Do show every state listed in Screen states.
-- Don't add fonts or UI libraries.
+- Don't add fonts beyond Cinzel and Barlow Semi Condensed, or any UI library. Size every text box for the fallback face (mobile ignores `fontSrc`).
+- Don't put transient text over the reticle: messages sit in the band above it.
 - Don't put more than one banner on screen at once.
 - Don't block the center of the screen during attacks except the small charge ring.
 - Don't use text smaller than 24 px virtual.
@@ -162,5 +164,6 @@ UI library: React-ECS only (also in ARCHITECTURE.md). Custom components in `src/
 | Date | Decision | Reason |
 | --- | --- | --- |
 | 2026-11-24 | Dark HUD, cyan phase 1 / red-orange phase 2 | Phase change must be visible at a glance |
+| 2026-11-28 | Cinzel for AUGUR, Barlow Semi Condensed for HUD text; key caps for controls and the E prompt | Owner asked for a distinct boss-name face; an augur is a Roman omen-reader, so inscription capitals; Barlow reads as industrial gauges and stays compact |
 | 2026-11-24 | English UI copy | International jury |
 | 2026-11-24 | Desktop primary, mobile best effort | Jury most likely on desktop; mobile hold-E unverified |

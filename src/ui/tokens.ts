@@ -20,7 +20,16 @@ export const C = {
   dark: hex('#0B0F14')
 }
 
-export const TYPE = { h1: 72, h2: 64, h3: 32, body: 28, small: 24 }
+export const TYPE = { name: 144, h1: 72, h2: 56, h3: 32, body: 28, small: 24 }
+
+// Faces (owner 2026-11-28). Display: Cinzel, Roman inscription capitals for AUGUR, the omen-reader; only the boss
+// name and the victory line use it. Body: Barlow Semi Condensed, an industrial gauge face that stays compact.
+// `font` is the fallback (mobile always, desktop until the font bundle loads), so every box is sized for it.
+export const FACE = {
+  display: { font: 'serif' as const, fontSrc: 'assets/fonts/Cinzel-VF.ttf' },
+  body: { font: 'sans-serif' as const, fontSrc: 'assets/fonts/BarlowSemiCondensed-Medium.ttf' },
+  bold: { font: 'sans-serif' as const, fontSrc: 'assets/fonts/BarlowSemiCondensed-Bold.ttf' }
+}
 export const SPACE = 8
 export const EDGE = 32 // margin from the screen edges
 export const RADIUS = 8
