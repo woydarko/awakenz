@@ -94,6 +94,79 @@ export interface ArenaRefs {
   floor: Entity
   safeRing: Entity
   pylonCaps: Entity[]
+  conduits: Entity[] // floor channel from each pylon to the titan; lights up when that pylon is charged
+}
+
+// Engine yard around the arena (owner 2026-11-28: the map did not match the titan): steel ground over the whole
+// scene, a 9.6 m machine wall on every edge so the default grass and trees stay out of sight, deck detail on the
+// arena floor and dead titans from before AUGUR in the corners. Models: assets/source/yard_*.py, arena_deck.py.
+// The scene is 7 x 7 parcels (-2..4, base 0,0): local x and z run from YARD_MIN to YARD_MAX, the arena sits in the
+// middle 3 x 3 (owner: the yard should be as wide as the wooded island the explorer draws around a scene).
+const YARD_MIN = -32
+const YARD_MAX = 80
+const WALL_MODULES = 10 // per edge; the 12 m module is squeezed to 11.2 m so 10 fill the 112 m edge
+const WALL_TALL = 1.8 // 9.6 m module stretched to ~17 m: the explorer's trees outside the scene stay hidden
+
+function buildYard(): void {
+  prop('yard_ground', Vector3.create(24, 0, 24))
+  prop('arena_deck', Vector3.create(24, 0, 24))
+  const len = YARD_MAX - YARD_MIN
+  const step = len / WALL_MODULES
+  const mid = (YARD_MIN + YARD_MAX) / 2
+  const lo = YARD_MIN + 1.2 // module origin on the inner face, 1.2 m inside the edge, facing the arena
+  const hi = YARD_MAX - 1.2
+  const edges: { yaw: number; at: (k: number) => Vector3; box: [Vector3, Vector3] }[] = [
+    {
+      yaw: 0,
+      at: (k) => Vector3.create(k, 0, lo),
+      box: [Vector3.create(mid, 9, lo - 0.6), Vector3.create(len, 18, 1.2)]
+    },
+    {
+      yaw: 180,
+      at: (k) => Vector3.create(k, 0, hi),
+      box: [Vector3.create(mid, 9, hi + 0.6), Vector3.create(len, 18, 1.2)]
+    },
+    {
+      yaw: 90,
+      at: (k) => Vector3.create(lo, 0, k),
+      box: [Vector3.create(lo - 0.6, 9, mid), Vector3.create(1.2, 18, len)]
+    },
+    {
+      yaw: 270,
+      at: (k) => Vector3.create(hi, 0, k),
+      box: [Vector3.create(hi + 0.6, 9, mid), Vector3.create(1.2, 18, len)]
+    }
+  ]
+  for (const e of edges) {
+    for (let i = 0; i < WALL_MODULES; i++) {
+      const w = prop('yard_wall', e.at(YARD_MIN + step * (i + 0.5)), e.yaw)
+      Transform.getMutable(w).scale = Vector3.create(step / 12, WALL_TALL, 1)
+    }
+    part(e.box[0], e.box[1], COLOR.metal, { hidden: true })
+  }
+  // Cooling stacks in the yard corners (footprint 4.4 m, 19.2 m tall) give the skyline its machine silhouette.
+  for (const [x, z] of [
+    [-20, -20],
+    [68, -20],
+    [-20, 68],
+    [68, 68]
+  ]) {
+    prop('skyline_tower', Vector3.create(x, 0, z))
+    part(Vector3.create(x, 9.6, z), Vector3.create(4.4, 19.2, 4.4), COLOR.metal, { hidden: true })
+  }
+  // "So did the others": dead titans half sunk into the yard, near the arena and out in the wider yard.
+  wreck('wreck_head', Vector3.create(7, -1.6, 40.5), Quaternion.fromEulerDegrees(18, 140, -12))
+  wreck('wreck_forearm_l', Vector3.create(40.5, 0.6, 10), Quaternion.fromEulerDegrees(0, -35, 82))
+  wreck('wreck_thigh_r', Vector3.create(7.5, 0.5, 8.5), Quaternion.fromEulerDegrees(0, 25, 78))
+  wreck('wreck_head', Vector3.create(62, -2.2, 52), Quaternion.fromEulerDegrees(-14, 230, 20))
+  wreck('wreck_forearm_l', Vector3.create(-12, 0.6, 46), Quaternion.fromEulerDegrees(0, 60, 84))
+  wreck('wreck_thigh_r', Vector3.create(58, 0.5, -6), Quaternion.fromEulerDegrees(0, -70, 80))
+  wreck('wreck_head', Vector3.create(-14, -2, -8), Quaternion.fromEulerDegrees(10, 40, -16))
+}
+
+function wreck(src: string, pos: Vector3, rot: Quaternion): void {
+  const e = prop(src, pos)
+  Transform.getMutable(e).rotation = rot
 }
 
 export function buildArena(): ArenaRefs {
@@ -131,7 +204,7 @@ export function buildArena(): ArenaRefs {
 
   // Rim: 12 segments of 30 degrees around the centre; segment 6 (facing -z) is where the gate stands.
   for (let i = 0; i < 12; i++) if (i !== 6) prop('arena_rim', Vector3.create(c.x, 0, c.z), i * 30)
-  // One skyline prop, back-right corner outside the rim (footprint 4.4 m, 19.2 m tall).
+  // One skyline prop, back-right corner outside the rim (footprint 4.4 m, 19.2 m tall); more stand in the yard.
   prop('skyline_tower', Vector3.create(42.5, 0, 42.5))
   part(Vector3.create(42.5, 9.6, 42.5), Vector3.create(4.4, 19.2, 4.4), COLOR.metal, { hidden: true })
 
@@ -141,5 +214,17 @@ export function buildArena(): ArenaRefs {
     part(Vector3.create(p.x, 2.8, p.z), Vector3.create(2.4, 5.6, 2.4), COLOR.metal, { shape: 'cylinder', hidden: true })
     return part(Vector3.create(p.x, 6.3, p.z), Vector3.create(0.7, 0.7, 0.7), COLOR.white, { shape: 'sphere' })
   })
-  return { floor, safeRing, pylonCaps }
+  // Conduit from each pylon (r 13.2) to the titan's socket ring (r 8.8), so the pylon-shield link reads on the floor.
+  const conduits = PYLON_POS.map((p) => {
+    const dx = p.x - c.x
+    const dz = p.z - c.z
+    const k = 11 / Math.hypot(dx, dz)
+    const yaw = (Math.atan2(dx, dz) * 180) / Math.PI
+    return part(Vector3.create(c.x + dx * k, 0.06, c.z + dz * k), Vector3.create(0.35, 0.06, 4.4), COLOR.cyan, {
+      emissive: 0.4,
+      yawDeg: yaw
+    })
+  })
+  buildYard()
+  return { floor, safeRing, pylonCaps, conduits }
 }

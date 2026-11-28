@@ -52,6 +52,11 @@ MATERIALS = {
     'boss_trim_worn': ('#6B7785', 0.7, 0.55, 0),
     'seam_emissive': ('#22D3EE', 0.0, 0.3, 2.5),
     'core_head_emissive': ('#22D3EE', 0.0, 0.3, 4.0),
+    'hazard_paint': ('#C8452A', 0.2, 0.7, 0),
+    'yard_plate': ('#232B35', 0.7, 0.65, 0),
+    'yard_base': ('#0E1217', 0.5, 0.8, 0),
+    'deck_seam': ('#3A4654', 0.85, 0.4, 0),
+    'dead_core': ('#141A21', 0.6, 0.5, 0),
     'collider': ('#FF00FF', 0.0, 1.0, 0),
 }
 

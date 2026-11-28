@@ -79,6 +79,12 @@ Fingers (start, on the floor) -> back of the hand -> forearm: 29 degree ramp of 
 | `assets/models/arena_gate.glb` | Entrance gate, opening 5.6 x 7.9 m | `assets/source/arena_gate.py` | 1,120 | 65 KB |
 | `assets/models/arena_rim.glb` | One 30 degree rim segment (tile 12x), 18 m radius | `assets/source/arena_rim.py` | 212 | 13 KB |
 | `assets/models/skyline_tower.glb` | Cooling stack, 19.2 m | `assets/source/skyline_tower.py` | 404 | 23 KB |
+| `assets/models/yard_wall.glb` | Engine-yard perimeter wall module, 12 x 9.6 m (16 copies) | `assets/source/yard_wall.py` | 940 | 56 KB |
+| `assets/models/yard_ground.glb` | Steel deck plates over the 48 x 48 m yard outside the arena | `assets/source/yard_ground.py` | 1,212 | 67 KB |
+| `assets/models/arena_deck.glb` | Arena floor detail: panel seams, hazard ring, socket bolts | `assets/source/arena_deck.py` | 2,896 | 132 KB |
+| `assets/models/wreck_head.glb` | Dead titan head (boss_head with dark cores) | `assets/source/yard_wrecks.py` | 2,544 | 143 KB |
+| `assets/models/wreck_forearm_l.glb` | Dead titan forearm (boss_forearm_l, dark) | `assets/source/yard_wrecks.py` | 1,552 | 89 KB |
+| `assets/models/wreck_thigh_r.glb` | Dead titan thigh (boss_thigh_r, dark) | `assets/source/yard_wrecks.py` | 536 | 33 KB |
 
 Placement: `arena_rim` origin at the arena centre, 12 copies at Y 0, 30, ..., 330 (skip the gate segment); `arena_gate` origin at base centre, walk through along Z; `arena_pylon` footprint radius 1.4 m; `skyline_tower` 4.4 x 4.4 m. The kneeling body stays within 11 m at floor level except the right forearm and planted hand (see Rig, Arena fit).
 

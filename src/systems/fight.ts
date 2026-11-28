@@ -381,8 +381,10 @@ function sync(prev: FightState, s: FightState): void {
     if (s.phase === 'p1') paint(boss.chestCore, COLOR.cyan, shieldUp(s) ? 1 : 5)
   }
   s.pylons.forEach((y, i) => {
-    if (y.charged !== prev.pylons[i].charged)
+    if (y.charged !== prev.pylons[i].charged) {
       paint(arena.pylonCaps[i], y.charged ? COLOR.cyan : COLOR.white, y.charged ? 3 : 0)
+      paint(arena.conduits[i], COLOR.cyan, y.charged ? 4 : 0.4)
+    }
   })
 }
 
@@ -393,6 +395,7 @@ function resetVisuals(): void {
   paint(arena.floor, COLOR.floor)
   show(arena.safeRing, false)
   arena.pylonCaps.forEach((c) => paint(c, COLOR.white))
+  arena.conduits.forEach((c) => paint(c, COLOR.cyan, 0.4))
   paint(boss.chestCore, COLOR.cyan, 1)
   paint(boss.headCore, COLOR.dark)
   boss.vents.forEach((v) => paint(v, COLOR.red, 1))
