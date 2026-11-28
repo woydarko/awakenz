@@ -50,6 +50,14 @@
 | F-14 | As a juror browsing itch, I want to see it before playing | 30-60 s gameplay trailer | Trailer on itch page | Stretch |
 | F-15 | As a returning player, I want more challenge | Hard mode after first clear: no assist, faster attacks | Toggle appears only after a clear | Stretch |
 
+### Changes approved by the owner on 2026-11-28 (supersede the rows above where they differ)
+- F-04: pylons relocate to the next of 3 layouts every time the shield comes back (AUGUR smashes the old ones); a key prompt and a floor ring show the E range; charged pylons glow amber with crawling arcs. The chest core takes 6 Spark bolts per shield window (click fires the drone), marked by an amber triangle. Aim assist counts a shot that faces the open core when the camera cannot pitch up to it.
+- F-05: three attacks cycle: shockwave (low wave to jump, then a 3 m energy wall with one gap marked by a cyan wedge), slam (scrap block drops on the red circle) and debris rain (5 circles around the player). Every hit has a visible attacker and a red warning; slam and rain also warn in text. Leaving the arena cancels attacks in flight.
+- F-07: no teleport at the transform: a cyan beacon marks the planted hand and the floor goes live 6 s after the titan rises (12 s in all, with a countdown).
+- F-08: arm sweep is a red-hot blade crossing the back deck that hits only where it is; steam and jet warnings are full-height red columns; the slap circle shrinks to the hit.
+- F-09: last stand: the head core opens 2.4 s / seals 1.6 s and takes 10 bolts; the free hand smashes the player's spot every 3.2 s (closing circle, scrap block); the sweep continues 30% faster.
+- F-10: arena radius 30 m in a 7x7-parcel engine yard; storm-foundry sky; card HUD (Cinzel boss name, Barlow body); 150 BPM code-made music; Spark drone with tracer, muzzle and impact effects. Measured 2026-11-28: 361 entities, 109,864 triangles (cap 490,000 for 49 parcels), 2 textures.
+
 ## Success measures
 - Clear time: 3 playtesters (owner + 2 others if possible) who never played finish in under 5:00; median 3:00-4:00. Measured from the HUD timer.
 - First-10-seconds: playtester can say what to do (charge pylons) without help.
