@@ -124,7 +124,7 @@ export function buildEffects(): EffectRefs {
     return b
   })
   const wall = Array.from({ length: WALL_SEGMENTS }, () => {
-    const w = part(Vector3.Zero(), Vector3.One(), COLOR.red, { emissive: 3, alpha: 0.75 })
+    const w = part(Vector3.Zero(), Vector3.One(), COLOR.red, { emissive: 1, alpha: 0.45 }) // glow 3 / alpha 0.75 whited out the view as it passed the camera
     show(w, false)
     return w
   })

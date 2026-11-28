@@ -339,6 +339,8 @@ function applyEvents(events: FightEvent[]): void {
           break
         }
         if (e.attack === 'ring' && wallTips++ < 2) flash('Jump the wave, then run to the cyan gap', 2500)
+        // The circle sits under the avatar and the bottom HUD in third person, so say it in words too.
+        if (e.attack === 'slam' || e.attack === 'rain') warn('Scrap falling on you. Get off the red circle', e.attack === 'slam' ? SLAM_DELAY_MS : RAIN_DELAY_MS)
         // Slam: the arm swings toward the circle and a big scrap block drops onto it from the sky.
         // Ring: the fist hits the floor in front and the shockwave goes out.
         // Rain: the fist pounds the floor and scrap rains down on every circle, one after another.
@@ -348,7 +350,7 @@ function applyEvents(events: FightEvent[]): void {
         const at = e.attack === 'slam' ? e.at : null
         armRaise(boss, sides, lead)
         laterAttack(lead, () => armSlam(boss, sides, at, SLAM_LEAD_MS))
-        if (e.attack === 'slam') laterAttack(total - FALL_MS, () => chunkAt.set(spotKey(e.at), dropChunk(fx, e.at, 3.2)))
+        if (e.attack === 'slam') laterAttack(total - FALL_MS, () => chunkAt.set(spotKey(e.at), dropChunk(fx, e.at, 2.4)))
         if (e.attack === 'rain')
           for (const r of state.rain)
             laterAttack(r.remainingMs - FALL_MS, () => chunkAt.set(spotKey(r.at), dropChunk(fx, r.at, 1.6)))
