@@ -86,7 +86,7 @@ function KeyCap(props: { k: string }) {
 
 // Top centre: the boss. A panel with a phase-coloured top edge (cyan phase 1, red-orange phase 2), the name in
 // Cinzel, the phase on the right, the HP segments, and the bolt count while a core is open.
-function BossCard(props: { s: FightState; core: { hits: number; of: number } | null }) {
+function BossCard(props: { s: FightState; core: { hits: number; of: number; open: boolean } | null }) {
   const fill = phase2(props.s) ? C.danger : C.primary
   const W = 1000
   return (
@@ -117,7 +117,7 @@ function BossCard(props: { s: FightState; core: { hits: number; of: number } | n
           />
         ))}
       </UiEntity>
-      {props.core !== null && <CoreBar hits={props.core.hits} of={props.core.of} />}
+      {props.core !== null && <CoreBar hits={props.core.hits} of={props.core.of} open={props.core.open} />}
     </UiEntity>
   )
 }
@@ -207,10 +207,11 @@ function HitMark() {
 }
 
 // Bolts landed on the open core (inside the boss card).
-function CoreBar(props: { hits: number; of: number }) {
+function CoreBar(props: { hits: number; of: number; open: boolean }) {
+  const label = props.open ? `Core open  ${props.hits} / ${props.of}` : `Core sealed  ${props.hits} / ${props.of}`
   return (
     <UiEntity uiTransform={{ width: '100%', flexDirection: 'row', alignItems: 'center', margin: { top: SPACE } }}>
-      <Text value={`Core open  ${props.hits} / ${props.of}`} size={TYPE.small} color={C.power} face="bold" width={220} align="middle-left" />
+      <Text value={label} size={TYPE.small} color={props.open ? C.power : C.muted} face="bold" width={220} align="middle-left" />
       <UiEntity uiTransform={{ flexGrow: 1, height: 10, flexDirection: 'row' }}>
         {Array.from({ length: props.of }, (_, i) => (
           <UiEntity

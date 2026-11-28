@@ -41,7 +41,7 @@ export function objectiveText(s: FightState, inArena: boolean): string {
     case 'p2':
       return `Break the back vents  ${s.vents.filter((v) => v.broken).length}/2`
     case 'final':
-      return 'Shoot the head core'
+      return 'Shoot the head core while it is open'
     default:
       return ''
   }
@@ -51,6 +51,7 @@ export function objectiveText(s: FightState, inArena: boolean): string {
 export function hitLabel(cause: HitCause): string {
   return {
     ring: 'Shockwave. Jump it',
+    smash: 'Smash. Keep moving',
     wall: 'Energy wall. Run to the cyan gap',
     slam: 'Falling scrap. Keep moving',
     rain: 'Debris. Watch the circles',

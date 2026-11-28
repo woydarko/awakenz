@@ -142,5 +142,14 @@ export const ARM_ZONE: { min: Vec3; max: Vec3 } = {
   max: { x: 28.6, y: 20, z: 30.5 }
 }
 
-// Final blow and victory
+// Final blow and victory. Last stand (owner 2026-11-28: the final was only clicking): the head core opens and
+// seals in a cycle (bolts on a sealed core are deflected), the arm sweep keeps crossing the back deck faster, and
+// the free hand smashes wherever the player stands, telegraphed by a shrinking red circle.
+export const FINAL_CORE_HITS = 10
+export const CORE_OPEN_MS = 2400
+export const CORE_SHUT_MS = 1600
+export const FINAL_ARM_FACTOR = 0.7
+export const SMASH_EVERY_MS = 3200
+export const SMASH_DELAY_MS = 1100
+export const SMASH_RADIUS_M = 2.2
 export const COLLAPSE_MS = 4000

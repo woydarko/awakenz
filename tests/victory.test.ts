@@ -5,6 +5,7 @@ import {
   ARENA_CENTER,
   COLLAPSE_MS,
   CORE_HITS,
+  FINAL_CORE_HITS,
   FOOT_SAFE_POS,
   PYLON_LAYOUTS,
   SPAWN_POS,
@@ -34,12 +35,12 @@ test('second vent starts final', () => {
   assert.ok(types(r.events).includes('FinalStarted'))
 })
 
-test('no hazards fire in final', () => {
+test('final keeps the deck sweep and the smash, but no steam (both vents are broken)', () => {
   const s = at('final', { bossHp: 0, vents: [broken(), broken()], steamCycleMs: STEAM_OFF_MS - 100 })
-  const r = run(s, input({ playerPos: FLOOR }), 10000)
-  for (const t of ['PlayerHit', 'SteamOn', 'ArmTelegraph', 'ArmSweep', 'Respawn', 'AttackTelegraph']) {
-    assert.ok(!types(r.events).includes(t), t)
-  }
+  const r = run(s, input({ playerPos: SAFE }), 10000)
+  assert.ok(types(r.events).includes('ArmSweep'))
+  assert.ok(types(r.events).includes('AttackTelegraph'))
+  assert.ok(!r.events.some((e) => e.type === 'PlayerHit' && e.cause === 'steam'))
 })
 
 test('head click only counts in final', () => {
@@ -56,7 +57,7 @@ test('head click starts collapse then victory', () => {
     vents: [broken(), broken()],
     elapsedMs: 200000,
     deaths: 2,
-    coreHits: CORE_HITS - 1
+    coreHits: FINAL_CORE_HITS - 1
   })
   let r = step(s, input({ clickedHeadCore: true }), 50)
   assert.deepEqual(types(r.events), ['CoreHit', 'CollapseStarted'])
@@ -72,7 +73,7 @@ test('head click starts collapse then victory', () => {
 })
 
 test('double head click emits one collapse', () => {
-  const s = at('final', { bossHp: 0, vents: [broken(), broken()], coreHits: CORE_HITS - 1 })
+  const s = at('final', { bossHp: 0, vents: [broken(), broken()], coreHits: FINAL_CORE_HITS - 1 })
   const click = input({ clickedHeadCore: true })
   const r1 = step(s, click, 16)
   const r2 = step(r1.state, click, 16)
@@ -130,7 +131,10 @@ test('full golden path', () => {
       return input({ playerPos: VENT_PLATE_POS[i < 0 ? 0 : i], holdingE: true })
     }
   )
-  for (let i = 0; i < CORE_HITS; i++) frame(input({ playerPos: SAFE, clickedHeadCore: true }))
+  until(
+    () => s.phase !== 'final',
+    () => input({ playerPos: SAFE, clickedHeadCore: true })
+  )
   until(
     () => s.phase === 'victory',
     () => input({ playerPos: SAFE })

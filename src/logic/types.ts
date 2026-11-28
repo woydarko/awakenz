@@ -1,7 +1,7 @@
 export type Vec3 = { x: number; y: number; z: number }
 export type Phase = 'idle' | 'intro' | 'p1' | 'transform' | 'p2' | 'final' | 'collapse' | 'victory'
 export type CheckpointId = 'arena' | 'foot' | 'shoulder'
-export type AttackKind = 'ring' | 'slam' | 'rain'
+export type AttackKind = 'ring' | 'slam' | 'rain' | 'smash'
 export interface Pylon {
   charge: number // 0..1
   charged: boolean
@@ -39,6 +39,9 @@ export interface FightState {
   slam: { at: Vec3; remainingMs: number } | null
   rain: { at: Vec3; remainingMs: number }[] // debris still falling (empty = none)
   pylonLayout: number // index into PYLON_LAYOUTS; advances every time the shield comes back
+  coreCycleMs: number // final: open for CORE_OPEN_MS, then sealed for CORE_SHUT_MS
+  smash: { at: Vec3; remainingMs: number } | null // final: the hand coming down where the player stood
+  smashCooldownMs: number
   rainCount: number // rains so far; turns the scatter pattern so it never repeats exactly
   vents: Vent[]
   steamOn: boolean
@@ -52,7 +55,7 @@ export interface FightState {
   coreHits: number // Spark bolts landed on the open core (resets with the shield window)
   onBossMs: number // phase 1: time spent standing on the seated boss (shrug-off timer)
 }
-export type HitCause = 'ring' | 'wall' | 'slam' | 'rain' | 'steam' | 'jet' | 'slap' | 'arm' | 'floor'
+export type HitCause = 'ring' | 'wall' | 'smash' | 'slam' | 'rain' | 'steam' | 'jet' | 'slap' | 'arm' | 'floor'
 export interface FrameInput {
   playerPos: Vec3
   inArena: boolean
@@ -74,6 +77,9 @@ export type FightEvent =
   | { type: 'AttackTelegraph'; attack: AttackKind; at: Vec3 }
   | { type: 'AttackFired'; attack: AttackKind; at: Vec3 }
   | { type: 'AttackCancelled' }
+  | { type: 'CoreSealed' }
+  | { type: 'CoreOpened' }
+  | { type: 'CoreDeflected' }
   | { type: 'PylonsMoved'; from: number; to: number }
   | { type: 'PlayerHit'; hearts: number; cause: HitCause }
   | { type: 'CoreHit'; core: 'chest' | 'head'; hits: number; of: number }

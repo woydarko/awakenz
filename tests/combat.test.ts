@@ -5,6 +5,10 @@ import {
   BOSS_ORIGIN,
   CHECKPOINT_POS,
   CORE_HITS,
+  CORE_OPEN_MS,
+  FINAL_CORE_HITS,
+  SMASH_DELAY_MS,
+  SMASH_EVERY_MS,
   FIRST_ATTACK_DELAY_MS,
   SHIELD_DOWN_MS,
   SHRUG_MS,
@@ -94,10 +98,44 @@ test('bolts on a shielded core do not count', () => {
   assert.deepEqual(types(r.events), ['Shielded'])
 })
 
-test('head core also takes CORE_HITS bolts before the collapse', () => {
+test('head core takes FINAL_CORE_HITS bolts before the collapse', () => {
   let s: FightState = { ...initialState(), phase: 'final', bossHp: 0, timerRunning: true, introSeen: true }
-  for (let i = 0; i < CORE_HITS - 1; i++) s = step(s, input({ clickedHeadCore: true }), 16).state
+  for (let i = 0; i < FINAL_CORE_HITS - 1; i++) s = step({ ...s, coreCycleMs: 0 }, input({ clickedHeadCore: true }), 16).state
   assert.equal(s.phase, 'final')
   const r = step(s, input({ clickedHeadCore: true }), 16)
   assert.equal(r.state.phase, 'collapse')
+})
+
+// (4) Last stand: the head core seals in a cycle, and the free hand smashes where the player stands.
+test('a sealed head core deflects bolts; the open one counts', () => {
+  const s: FightState = { ...initialState(), phase: 'final', bossHp: 0, timerRunning: true, introSeen: true }
+  const sealed = step({ ...s, coreCycleMs: CORE_OPEN_MS + 100 }, input({ clickedHeadCore: true }), 16)
+  assert.deepEqual(sealed.events.filter((e) => e.type.startsWith('Core')).map((e) => e.type), ['CoreDeflected'])
+  assert.equal(sealed.state.coreHits, 0)
+  const open = step({ ...s, coreCycleMs: 0 }, input({ clickedHeadCore: true }), 16)
+  assert.equal(open.state.coreHits, 1)
+  const edge = step({ ...s, coreCycleMs: CORE_OPEN_MS - 10 }, input(), 20)
+  assert.ok(edge.events.some((e) => e.type === 'CoreSealed'))
+})
+
+test('final smash lands where the player stood when it was telegraphed', () => {
+  const deck = { x: 24, y: 17, z: 28 }
+  const s: FightState = {
+    ...initialState(),
+    phase: 'final',
+    bossHp: 0,
+    timerRunning: true,
+    introSeen: true,
+    smashCooldownMs: 0
+  }
+  const r = step(s, input({ playerPos: deck }), 16)
+  assert.deepEqual(
+    r.events.filter((e) => e.type === 'AttackTelegraph'),
+    [{ type: 'AttackTelegraph', attack: 'smash', at: deck }]
+  )
+  const stay = run(r.state, input({ playerPos: deck }), SMASH_DELAY_MS + 50)
+  assert.deepEqual(causes(stay.events), ['smash'])
+  const away = run(r.state, input({ playerPos: { ...deck, x: deck.x + 3 } }), SMASH_DELAY_MS + 50)
+  assert.equal(causes(away.events).length, 0)
+  assert.ok(away.state.smashCooldownMs > SMASH_EVERY_MS - 200)
 })

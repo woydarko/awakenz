@@ -91,9 +91,9 @@ test('arm hazards never cover a checkpoint or the safe start', () => {
   }
 })
 
-test('arm hazards stop in the final phase', () => {
+test('forearm jets and slaps stop in the final phase', () => {
   const r = run({ ...p2(), phase: 'final' }, at(centre(ARM_JET_ZONES[0])), JET_PERIOD_MS * 2)
-  assert.ok(!r.events.some((e) => e.type.startsWith('Jet') || e.type.startsWith('Slap') || e.type === 'PlayerHit'))
+  assert.ok(!r.events.some((e) => e.type.startsWith('Jet') || e.type.startsWith('Slap')))
 })
 
 test('three jets (two on the forearm, one on the upper arm) and a second slap on the upper arm', () => {

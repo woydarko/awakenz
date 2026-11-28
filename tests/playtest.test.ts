@@ -159,7 +159,7 @@ test('HUD objective copy per state (plan Task 10)', () => {
   ]
   assert.equal(objectiveText(s({ phase: 'p2', vents: broken }), true), 'Break the back vents  1/2')
   assert.equal(objectiveText(s({ phase: 'p2' }), false), 'Get back in the arena')
-  assert.equal(objectiveText(s({ phase: 'final' }), true), 'Shoot the head core')
+  assert.equal(objectiveText(s({ phase: 'final' }), true), 'Shoot the head core while it is open')
   assert.equal(objectiveText(s({ phase: 'victory' }), true), '')
 })
 

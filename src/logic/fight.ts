@@ -50,6 +50,13 @@ import {
   CHECKPOINT_POS,
   DRAIN_DELAY_MS,
   FIRST_ATTACK_DELAY_MS,
+  CORE_OPEN_MS,
+  CORE_SHUT_MS,
+  FINAL_ARM_FACTOR,
+  FINAL_CORE_HITS,
+  SMASH_DELAY_MS,
+  SMASH_EVERY_MS,
+  SMASH_RADIUS_M,
   WALL_DELAY_MS,
   WALL_GAP_DEG,
   WALL_GAP_OFFSET_DEG,
@@ -106,6 +113,9 @@ export function initialState(): FightState {
     armCycleMs: 0,
     armState: 'idle',
     rain: [],
+    coreCycleMs: 0,
+    smash: null,
+    smashCooldownMs: SMASH_EVERY_MS,
     rainCount: 0,
     pylonLayout: 0,
     coreHits: 0,
@@ -369,7 +379,7 @@ function stepCycles(s: FightState, dt: number, events: FightEvent[]): void {
     events.push({ type: 'SteamOff' })
   }
   // Sweep starts when the cycle wraps at `period` and occupies the first ARM_SWEEP_MS of the next cycle.
-  const period = ARM_PERIOD_MS * (s.assist ? ASSIST_FACTOR : 1)
+  const period = ARM_PERIOD_MS * (s.assist ? ASSIST_FACTOR : 1) * (s.phase === 'final' ? FINAL_ARM_FACTOR : 1)
   s.armCycleMs += dt
   if (s.armState === 'sweep' && s.armCycleMs >= ARM_SWEEP_MS) s.armState = 'idle'
   if (s.armState === 'idle' && s.armCycleMs >= period - ARM_TELEGRAPH_MS) {
@@ -424,22 +434,76 @@ function onFloor(p: Vec3): boolean {
   return isGrounded(p) && dist2d(p, ARENA_CENTER) < ARENA_RADIUS_M && dist2d(p, FOOT_SAFE_POS) > FOOT_SAFE_RADIUS_M
 }
 
+// Falling off always puts the player back on the checkpoint, even with hearts left. One fall costs one heart:
+// frames spent on the floor until the teleport lands (can exceed INVULN_MS in the Explorer) only re-request it.
+function stepFall(s: FightState, pos: Vec3, events: FightEvent[]): boolean {
+  if (!onFloor(pos)) {
+    s.fallPending = false
+    return false
+  }
+  const n = events.length
+  if (!s.fallPending) applyHit(s, events, 'floor')
+  s.fallPending = true
+  if (!events.slice(n).some((e) => e.type === 'Respawn')) {
+    events.push({ type: 'Respawn', checkpoint: s.checkpoint, at: CHECKPOINT_POS[s.checkpoint] })
+  }
+  return true
+}
+
+export function coreOpen(s: FightState): boolean {
+  return s.coreCycleMs % (CORE_OPEN_MS + CORE_SHUT_MS) < CORE_OPEN_MS
+}
+
+// Last stand: shoot the head core while it is open, keep off the smash circles and out of the arm sweep.
+function stepFinal(s: FightState, input: FrameInput, dt: number, events: FightEvent[]): void {
+  const pos = input.playerPos
+  const wasOpen = coreOpen(s)
+  s.coreCycleMs += dt
+  if (wasOpen !== coreOpen(s)) events.push({ type: coreOpen(s) ? 'CoreOpened' : 'CoreSealed' })
+  if (input.clickedHeadCore) {
+    if (!coreOpen(s)) events.push({ type: 'CoreDeflected' })
+    else {
+      s.coreHits += 1
+      events.push({ type: 'CoreHit', core: 'head', hits: s.coreHits, of: FINAL_CORE_HITS })
+      if (s.coreHits >= FINAL_CORE_HITS) {
+        // Timer stops at the last bolt; elapsedMs is the clear time.
+        s.coreHits = 0
+        s.phase = 'collapse'
+        s.phaseMs = 0
+        s.timerRunning = false
+        s.smash = null
+        s.armState = 'idle'
+        events.push({ type: 'CollapseStarted' })
+        return
+      }
+    }
+  }
+  stepCycles(s, dt, events)
+  if (stepFall(s, pos, events)) return
+  if (s.armState === 'sweep' && inBox(pos, ARM_ZONE)) applyHit(s, events, 'arm')
+  if (s.smash) {
+    s.smash.remainingMs -= dt
+    if (s.smash.remainingMs <= 0) {
+      const at = s.smash.at
+      s.smash = null
+      s.smashCooldownMs = SMASH_EVERY_MS
+      events.push({ type: 'AttackFired', attack: 'smash', at })
+      if (dist2d(pos, at) <= SMASH_RADIUS_M && Math.abs(pos.y - at.y) < 3) applyHit(s, events, 'smash')
+    }
+    return
+  }
+  s.smashCooldownMs -= dt
+  if (s.smashCooldownMs > 0) return
+  const at = { ...pos }
+  s.smash = { at, remainingMs: SMASH_DELAY_MS }
+  events.push({ type: 'AttackTelegraph', attack: 'smash', at })
+}
+
 function stepP2(s: FightState, input: FrameInput, dt: number, events: FightEvent[]): void {
   const pos = input.playerPos
   const armBefore = s.armCycleMs
   stepCycles(s, dt, events)
-  if (onFloor(pos)) {
-    // Falling off always puts the player back on the checkpoint, even with hearts left. One fall costs one heart:
-    // frames spent on the floor until the teleport lands (can exceed INVULN_MS in the Explorer) only re-request it.
-    const n = events.length
-    if (!s.fallPending) applyHit(s, events, 'floor')
-    s.fallPending = true
-    if (!events.slice(n).some((e) => e.type === 'Respawn')) {
-      events.push({ type: 'Respawn', checkpoint: s.checkpoint, at: CHECKPOINT_POS[s.checkpoint] })
-    }
-    return
-  }
-  s.fallPending = false
+  if (stepFall(s, pos, events)) return
   stepArmHazards(s, pos, dt, armBefore, events)
   if (s.checkpoint !== 'shoulder' && inBox(pos, SHOULDER_ZONE)) {
     s.checkpoint = 'shoulder'
@@ -469,6 +533,10 @@ function stepP2(s: FightState, input: FrameInput, dt: number, events: FightEvent
     s.phaseMs = 0
     s.steamOn = false
     s.armState = 'idle'
+    s.armCycleMs = 0
+    s.coreCycleMs = 0
+    s.coreHits = 0
+    s.smashCooldownMs = SMASH_EVERY_MS
     events.push({ type: 'FinalStarted' })
   }
 }
@@ -482,6 +550,7 @@ function copyState(p: FightState): FightState {
     wall: p.wall && { ...p.wall },
     slam: p.slam && { at: { ...p.slam.at }, remainingMs: p.slam.remainingMs },
     rain: p.rain.map((r) => ({ at: { ...r.at }, remainingMs: r.remainingMs })),
+    smash: p.smash && { at: { ...p.smash.at }, remainingMs: p.smash.remainingMs },
     vents: p.vents.map((v) => ({ ...v })),
     jetHit: [...p.jetHit]
   }
@@ -526,16 +595,7 @@ export function step(prev: FightState, input: FrameInput, dtMs: number): StepRes
       events.push({ type: 'TransformEnded' })
     }
   } else if (s.phase === 'final') {
-    if (input.clickedHeadCore) s.coreHits += 1
-    if (input.clickedHeadCore) events.push({ type: 'CoreHit', core: 'head', hits: s.coreHits, of: CORE_HITS })
-    if (s.coreHits >= CORE_HITS) {
-      // Timer stops at the last bolt; elapsedMs is the clear time.
-      s.coreHits = 0
-      s.phase = 'collapse'
-      s.phaseMs = 0
-      s.timerRunning = false
-      events.push({ type: 'CollapseStarted' })
-    }
+    stepFinal(s, input, dt, events)
   } else if (s.phase === 'collapse') {
     s.phaseMs += dt
     if (s.phaseMs >= COLLAPSE_MS) {

@@ -2,7 +2,7 @@ import { EasingFunction, engine, Entity, InputAction, inputSystem, PointerEventT
 import { Vector3 } from '@dcl/sdk/math'
 import { movePlayerTo } from '~system/RestrictedActions'
 import type { FightEvent, FightState, Vec3 } from '../logic/types.ts'
-import { initialState, pickPylon, step } from '../logic/fight.ts'
+import { coreOpen, initialState, pickPylon, step } from '../logic/fight.ts'
 import { inBox } from '../logic/hazards.ts'
 import {
   ARENA_CENTER,
@@ -20,6 +20,8 @@ import {
   SLAM_DELAY_MS,
   SLAM_RADIUS_M,
   SLAP_TELEGRAPH_MS,
+  FINAL_CORE_HITS,
+  SMASH_DELAY_MS,
   TRANSFORM_MS
 } from '../logic/constants.ts'
 import { ArenaRefs, buildArena, COLOR, crawlArcs, paint, placeConduit, setPylonPower, show } from '../scene/arena.ts'
@@ -112,6 +114,7 @@ const pylonKey: string[] = []
 let arcsAtMs = 0
 const arcsOn: boolean[] = []
 let wallTips = 0
+let deflectTipMs = -1e9
 // Where the attacking (left) fist meets the floor for the shockwave: in front of the titan's left shoulder.
 const FIST_SPOT: Vec3 = { x: 29, y: 0, z: 16 }
 
@@ -185,9 +188,11 @@ export function getPrompt(): string {
 }
 
 // Bolts landed on the open core this window, or null when no core is open.
-export function getCore(): { hits: number; of: number } | null {
-  const open = (state.phase === 'p1' && state.shieldDownMs > 0) || state.phase === 'final'
-  return open ? { hits: state.coreHits, of: CORE_HITS } : null
+// The core that takes bolts right now: hits so far, how many it needs, and whether it is open (the head seals).
+export function getCore(): { hits: number; of: number; open: boolean } | null {
+  if (state.phase === 'p1' && state.shieldDownMs > 0) return { hits: state.coreHits, of: CORE_HITS, open: true }
+  if (state.phase === 'final') return { hits: state.coreHits, of: FINAL_CORE_HITS, open: coreOpen(state) }
+  return null
 }
 
 export function requestPlayAgain(): void {
@@ -252,7 +257,8 @@ function fightSystem(dt: number): void {
     ph === 'idle' || ph === 'intro' || ph === 'p1' ? 'seated' : ph === 'p2' || ph === 'final' ? 'kneel' : 'off'
   animateBoss(boss, mode, nowMs, dt * 1000, p)
   // Point at the core that takes damage right now: chest while the shield is down, head in the final.
-  const core = ph === 'p1' && state.shieldDownMs > 0 ? boss.chestCore : ph === 'final' ? boss.headCore : null
+  const core =
+    ph === 'p1' && state.shieldDownMs > 0 ? boss.chestCore : ph === 'final' && coreOpen(state) ? boss.headCore : null
   // Chest: 5 m in front (the seated titan leans its head and chest plate out over the core). Head: just above it.
   const head = core === boss.headCore
   setTarget(fx, core ? Transform.get(core).position : null, head ? 2.4 : 1.8, head ? 0.5 : 5, nowMs)
@@ -318,6 +324,13 @@ function applyEvents(events: FightEvent[]): void {
         break
       case 'AttackTelegraph': {
         sfx('rumble')
+        if (e.attack === 'smash') {
+          // Last stand: the free hand rises over the player's spot, the red circle closes, then it comes down.
+          setSlapMark(fx, e.at, SMASH_DELAY_MS)
+          armSlapKneel(boss, e.at, 'raise', SMASH_DELAY_MS - SLAM_LEAD_MS)
+          later(SMASH_DELAY_MS - SLAM_LEAD_MS, () => state.phase === 'final' && armSlapKneel(boss, e.at, 'hit', SLAM_LEAD_MS))
+          break
+        }
         if (e.attack === 'ring' && wallTips++ < 2) flash('Jump the wave, then run to the cyan gap', 2500)
         // Slam: the arm swings toward the circle and a big scrap block drops onto it from the sky.
         // Ring: the fist hits the floor in front and the shockwave goes out.
@@ -335,6 +348,13 @@ function applyEvents(events: FightEvent[]): void {
         break
       }
       case 'AttackFired': {
+        if (e.attack === 'smash') {
+          setSlapMark(fx, null)
+          impact(fx, e.at, 2.2, undefined, later)
+          sfx('vent_break')
+          later(500, () => state.phase === 'final' && sweepArm(boss, 'rest', 700))
+          break
+        }
         // Every landing shows on the floor: a flash on the circle (or in front of the boss for the ring).
         const at = e.attack === 'ring' ? FIST_SPOT : e.at
         const radius = e.attack === 'slam' ? SLAM_RADIUS_M : e.attack === 'rain' ? RAIN_RADIUS_M : 3
@@ -372,6 +392,18 @@ function applyEvents(events: FightEvent[]): void {
         )
         break
       }
+      case 'CoreSealed':
+        // Armour shutters over the head core: dark, no target marker, bolts glance off.
+        paint(boss.headCore, COLOR.metal, 0.2)
+        break
+      case 'CoreOpened':
+        paint(boss.headCore, COLOR.red, 8)
+        sfx('charge')
+        break
+      case 'CoreDeflected':
+        if (nowMs - deflectTipMs > 2500) flash('Sealed. Wait for it to open', 1400)
+        deflectTipMs = nowMs
+        break
       case 'AttackCancelled':
         // Player left the arena: drop the swing, the boss goes back to its seated idle.
         attackGen++
@@ -401,7 +433,7 @@ function applyEvents(events: FightEvent[]): void {
         paint(c, COLOR.white, 2)
         later(90, () => {
           if (state.phase === 'p1' && state.shieldDownMs > 0) paint(boss.chestCore, COLOR.cyan, 5)
-          else if (state.phase === 'final') paint(boss.headCore, COLOR.red, 8)
+          else if (state.phase === 'final' && coreOpen(state)) paint(boss.headCore, COLOR.red, 8)
         })
         if (e.core === 'chest') flinch(nowMs, false)
         break
