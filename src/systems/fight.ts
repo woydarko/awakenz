@@ -171,6 +171,12 @@ export function getWarn(): string {
   return nowMs < warnUntilMs ? warnText : ''
 }
 
+// Hit marker at the reticle for a moment after a bolt lands on a core.
+let hitMarkUntilMs = 0
+export function getHitMark(): boolean {
+  return nowMs < hitMarkUntilMs
+}
+
 // The E prompt ('' = none): what holding E would do where the player stands.
 let prompt = ''
 let ringLit: number | null = null
@@ -387,10 +393,19 @@ function applyEvents(events: FightEvent[]): void {
         hitText = hitLabel(e.cause)
         sfx('hit')
         break
-      case 'CoreHit':
+      case 'CoreHit': {
         sfx('arc_hit')
+        hitMarkUntilMs = nowMs + 160
+        // The struck core blinks white, then back to its live colour.
+        const c = e.core === 'chest' ? boss.chestCore : boss.headCore
+        paint(c, COLOR.white, 2)
+        later(90, () => {
+          if (state.phase === 'p1' && state.shieldDownMs > 0) paint(boss.chestCore, COLOR.cyan, 5)
+          else if (state.phase === 'final') paint(boss.headCore, COLOR.red, 8)
+        })
         if (e.core === 'chest') flinch(nowMs, false)
         break
+      }
       case 'ShrugTelegraph':
         flash('It feels you. Get off', 1200)
         sfx('rumble')

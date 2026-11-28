@@ -10,6 +10,7 @@ import {
   getFlash,
   getHitFlash,
   getHitText,
+  getHitMark,
   getInArena,
   getPrompt,
   getWarn,
@@ -164,6 +165,24 @@ function HitEdges() {
       {edge({ bottom: 0, left: 0 }, '100%', 36)}
       {edge({ top: 0, left: 0 }, 36, '100%')}
       {edge({ top: 0, right: 0 }, 36, '100%')}
+    </UiEntity>
+  )
+}
+
+// Four small ticks around the reticle: "that bolt landed".
+function HitMark() {
+  const tick = (dx: number, dy: number) => (
+    <UiEntity
+      uiTransform={{ positionType: 'absolute', position: { top: 540 + dy - 5, left: 960 + dx - 5 }, width: 10, height: 10 }}
+      uiBackground={{ color: C.text }}
+    />
+  )
+  return (
+    <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 0, left: 0 }, width: '100%', height: '100%' }}>
+      {tick(-20, -20)}
+      {tick(20, -20)}
+      {tick(-20, 20)}
+      {tick(20, 20)}
     </UiEntity>
   )
 }
@@ -350,6 +369,7 @@ export function Hud() {
       }}
     >
       {getHitFlash() && <HitEdges />}
+      {getHitMark() && <HitMark />}
       {showBar ? <BossBar s={s} /> : <UiEntity uiTransform={{ height: 40 }} />}
       <Objective value={objectiveText(s, getInArena())} />
       {core !== null && <CoreBar hits={core.hits} of={core.of} />}
