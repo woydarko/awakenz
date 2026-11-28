@@ -6,9 +6,9 @@ Draft for the owner to paste into the itch.io jam submission. Wallet addresses g
 Awakenz
 
 ## Short description (tagline)
-Fight a waking titan on the ground, then climb its body while it tries to shake you off.
+Fight a waking machine titan on the ground, break its shield with your drone, then climb its body and destroy its core while it tries to shake you off.
 
-Alternatives: "The boss is the level: break AUGUR's shield from the floor, then scale the titan to its heart." / "Charge, dodge, climb. Wake a machine titan, then fight your way up its arm to its core."
+Alternatives: "The boss is the level. Charge pylons and dodge falling scrap to break AUGUR's shield, then scale the titan's arm and back to strike the core in its head." / "Wake AUGUR, a titan built to wait. Out-dodge its shockwaves and falling scrap on the arena floor, then climb its body as it fights back, all the way to its heart."
 
 ## Description
 AUGUR, the Engine That Waits, has been sitting in its foundry arena for a long time. Walk through the gate and it wakes.
