@@ -35,7 +35,7 @@
 - No magic numbers outside `constants.ts`.
 
 ## Verified commands
-- Format: Not configured
+- Format: Not configured (prettier config in package.json, no script)
 - Lint: Not configured
-- Type check: Not configured (expected `npm run build` after scaffold; verify in Phase 3/4)
+- Type check + bundle: `npm run build` (Passed 2026-11-24, SDK 7.33.0)
 Never invent commands or claim checks passed without running them.

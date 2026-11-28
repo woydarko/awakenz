@@ -1,0 +1,97 @@
+{
+  "ecs7": true,
+  "runtimeVersion": "7",
+  "display": {
+    "title": "Awakenz",
+    "description": "A sleeping machine titan wakes up mid-fight: break its shield from the ground, then climb its body to destroy it. Under 5 minutes.",
+    "navmapThumbnail": "images/scene-thumbnail.png",
+    "favicon": "favicon_asset"
+  },
+  "owner": "",
+  "contact": {
+    "name": "SDK",
+    "email": ""
+  },
+  "main": "bin/index.js",
+  "tags": [],
+  "scene": {
+    "parcels": [
+      "-2,-2",
+      "-2,-1",
+      "-2,0",
+      "-2,1",
+      "-2,2",
+      "-2,3",
+      "-2,4",
+      "-1,-2",
+      "-1,-1",
+      "-1,0",
+      "-1,1",
+      "-1,2",
+      "-1,3",
+      "-1,4",
+      "0,-2",
+      "0,-1",
+      "0,0",
+      "0,1",
+      "0,2",
+      "0,3",
+      "0,4",
+      "1,-2",
+      "1,-1",
+      "1,0",
+      "1,1",
+      "1,2",
+      "1,3",
+      "1,4",
+      "2,-2",
+      "2,-1",
+      "2,0",
+      "2,1",
+      "2,2",
+      "2,3",
+      "2,4",
+      "3,-2",
+      "3,-1",
+      "3,0",
+      "3,1",
+      "3,2",
+      "3,3",
+      "3,4",
+      "4,-2",
+      "4,-1",
+      "4,0",
+      "4,1",
+      "4,2",
+      "4,3",
+      "4,4"
+    ],
+    "base": "0,0"
+  },
+  "spawnPoints": [
+    {
+      "name": "spawn1",
+      "default": true,
+      "position": {
+        "x": 24,
+        "y": 1,
+        "z": -8
+      },
+      "cameraTarget": {
+        "x": 24,
+        "y": 6,
+        "z": 24
+      }
+    }
+  ],
+  "featureToggles": {
+    "voiceChat": "enabled",
+    "portableExperiences": "enabled"
+  },
+  "worldConfiguration": {
+    "name": "rgl14.dcl.eth",
+    "skyboxConfig": {
+      "fixedTime": 55800
+    }
+  }
+}

@@ -1,0 +1,103 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { initialState, step } from '../src/logic/fight.ts'
+import {
+  BOSS_ORIGIN,
+  CHECKPOINT_POS,
+  CORE_HITS,
+  FIRST_ATTACK_DELAY_MS,
+  SHIELD_DOWN_MS,
+  SHRUG_MS,
+  SLAM_DELAY_MS
+} from '../src/logic/constants.ts'
+import type { FightEvent, FightState, Vec3 } from '../src/logic/types.ts'
+import { input, run, types } from './helpers.ts'
+
+function p1(over: Partial<FightState> = {}): FightState {
+  return { ...initialState(), phase: 'p1', timerRunning: true, introSeen: true, attackCooldownMs: 1e9, ...over }
+}
+const C = () => ({ charge: 1, charged: true })
+const ON_HEAD: Vec3 = { x: BOSS_ORIGIN.x, y: 16, z: BOSS_ORIGIN.z }
+const causes = (ev: FightEvent[]) => ev.flatMap((e) => (e.type === 'PlayerHit' ? [e.cause] : []))
+
+// (1) Hitbox: the slam is a floor attack.
+test('slam aims at the floor under the player and misses a player standing on the boss', () => {
+  const s = p1({ nextAttack: 'slam', attackCooldownMs: 0 })
+  const tele = step(s, input({ playerPos: ON_HEAD }), 16)
+  const e = tele.events.find((x) => x.type === 'AttackTelegraph')
+  assert.ok(e && e.type === 'AttackTelegraph' && e.at.y === 0)
+  const r = run(tele.state, input({ playerPos: ON_HEAD }), SLAM_DELAY_MS + 100)
+  assert.ok(types(r.events).includes('AttackFired'))
+  assert.equal(causes(r.events).length, 0)
+})
+
+test('slam still hits a grounded player inside its circle, cause slam', () => {
+  const at = { x: 24, y: 0, z: 10 }
+  const r = step(p1({ slam: { at, remainingMs: 10 } }), input({ playerPos: { ...at, y: 0.1 } }), 16)
+  assert.deepEqual(causes(r.events), ['slam'])
+})
+
+// (1) Standing on the seated boss in phase 1 is not a safe spot: it shrugs you off, no damage.
+test('phase 1: standing on the boss gets shrugged off to the arena checkpoint after a warning', () => {
+  const r = run(p1(), input({ playerPos: ON_HEAD }), SHRUG_MS + 200)
+  const t = types(r.events)
+  assert.ok(t.indexOf('ShrugTelegraph') >= 0 && t.indexOf('ShruggedOff') > t.indexOf('ShrugTelegraph'))
+  assert.ok(r.events.some((e) => e.type === 'Respawn' && e.at === CHECKPOINT_POS.arena))
+  assert.equal(causes(r.events).length, 0)
+  assert.equal(r.state.hearts, 3)
+})
+
+test('phase 1: stepping off the boss before the shrug cancels it', () => {
+  let r = run(p1(), input({ playerPos: ON_HEAD }), SHRUG_MS / 2)
+  r = run(r.state, input({ playerPos: CHECKPOINT_POS.arena }), SHRUG_MS)
+  assert.ok(!types(r.events).includes('ShruggedOff'))
+})
+
+// (2) Every hit names its cause so the HUD can say what hit you.
+test('ring hit carries cause ring', () => {
+  const p = { x: 24 + 10, y: 0, z: 24 }
+  const r = step(p1({ ring: { radius: 9.95 }, attackCooldownMs: FIRST_ATTACK_DELAY_MS }), input({ playerPos: p }), 16)
+  assert.deepEqual(causes(r.events), ['ring'])
+})
+
+// (3) Arc gauntlet: the chest core needs CORE_HITS bolts in one shield window.
+test('chest core takes CORE_HITS bolts per window; fewer do no damage', () => {
+  let s = p1({ pylons: [C(), C(), C()], shieldDownMs: SHIELD_DOWN_MS })
+  const all: FightEvent[] = []
+  for (let i = 0; i < CORE_HITS - 1; i++) {
+    const r = step(s, input({ clickedChestCore: true }), 16)
+    s = r.state
+    all.push(...r.events)
+  }
+  assert.equal(s.bossHp, 4)
+  assert.deepEqual(
+    all.flatMap((e) => (e.type === 'CoreHit' ? [e.hits] : [])),
+    Array.from({ length: CORE_HITS - 1 }, (_, i) => i + 1)
+  )
+  const r = step(s, input({ clickedChestCore: true }), 16)
+  assert.equal(r.state.bossHp, 3)
+  assert.ok(types(r.events).includes('BossHit'))
+  assert.equal(r.state.coreHits, 0)
+})
+
+test('window expiry clears partial core damage', () => {
+  let r = step(p1({ pylons: [C(), C(), C()], shieldDownMs: 50 }), input({ clickedChestCore: true }), 16)
+  assert.equal(r.state.coreHits, 1)
+  r = run(r.state, input(), 100)
+  assert.equal(r.state.coreHits, 0)
+  assert.ok(types(r.events).includes('ShieldRestored'))
+})
+
+test('bolts on a shielded core do not count', () => {
+  const r = step(p1(), input({ clickedChestCore: true }), 16)
+  assert.equal(r.state.coreHits, 0)
+  assert.deepEqual(types(r.events), ['Shielded'])
+})
+
+test('head core also takes CORE_HITS bolts before the collapse', () => {
+  let s: FightState = { ...initialState(), phase: 'final', bossHp: 0, timerRunning: true, introSeen: true }
+  for (let i = 0; i < CORE_HITS - 1; i++) s = step(s, input({ clickedHeadCore: true }), 16).state
+  assert.equal(s.phase, 'final')
+  const r = step(s, input({ clickedHeadCore: true }), 16)
+  assert.equal(r.state.phase, 'collapse')
+})

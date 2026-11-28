@@ -31,7 +31,7 @@ Why this concept wins on the jury's criteria: the 50% HP moment flips the whole 
 - Platform: Decentraland SDK7, TypeScript, scene runs in sandbox (no DOM/WebGL), rendered by the Decentraland explorer.
 - Submission World: RGL-assigned World (name pending). Deploy needs the owner's MetaMask signature each time.
 - Scene limits for 3x3 parcels (n=9): 90,000 triangles, 1,800 entities, 2,700 bodies, ~66 materials, ~33 textures; textures power-of-two max 1024; glTF/GLB only. World storage budget unknown for RGL Worlds: keep total assets under 40 MB.
-- Solo, 7 days, 3D from AI generation (ForgeGUI) or free assets; Blender + BlenderMCP available for decimation.
+- Solo, 7 days, 3D built procedurally in Blender (BlenderMCP) or free assets; no ForgeGUI (owner decision 2026-11-24).
 
 ## Approaches (decided in conversation)
 | Approach | Trade-off | Decision |
@@ -49,8 +49,8 @@ Times are targets for a first-time player with one death.
 | Time | Beat | What happens |
 | --- | --- | --- |
 | 0:00 | Spawn | Player spawns on a platform outside the arena, facing the seated titan. HUD shows controls (Run Shift, Jump Space, Charge hold E, Strike click). |
-| 0:20 | Intro | Entering the arena gate trigger plays the boss name card ("TITAN, the Sleeping Core") for 3 s, music starts, the titan's eyes light up. |
-| 0:30 | Phase 1, round 1 | Three pylons around the arena. Player holds E for 2.0 s within 3 m of a pylon to charge it. Boss attacks: shockwave ring (jump over) and slam (step out of the red circle). All 3 pylons charged: beams hit the boss, shield breaks for 6 s, core on its chest glows. Player clicks the core: boss loses 1 of 4 HP segments, shield returns, pylons reset. If the 6 s window passes without a click, shield returns and pylons reset. |
+| 0:20 | Intro | Entering the arena gate trigger plays the boss name card ("AUGUR, the Engine That Waits") for 3 s, music starts, the titan's eyes light up. |
+| 0:30 | Phase 1, round 1 | Three pylons around the arena. Player holds E for 2.0 s within 3 m of a pylon to charge it. Boss attacks: shockwave ring (jump over) and slam (step out of the red circle). All 3 pylons charged: beams hit the boss, shield breaks for 9 s, core on its chest glows. Player clicks the core: boss loses 1 of 4 HP segments, shield returns, pylons reset. If the 9 s window passes without a click, shield returns and pylons reset. |
 | 1:20 | Phase 1, round 2 | Same loop, faster: charge 2.5 s, attacks more frequent, and the boss drains one charged pylon once (twist). Second core hit: HP 2/4. |
 | 2:10 | Transform | Boss stands up (parts tween upward over ~6 s), flash + rumble sound, arena floor turns electrified (color swap). Player is auto-placed on the safe ring at the titan's foot. HUD: "CLIMB!". Player cannot be damaged during the transform. |
 | 2:25 | Phase 2, climb | Route on the boss's body: foot, knee ledge, open palm, forearm ramp, shoulder, back. Two steam vents on the back. Standing on a vent's plate and holding E for 1.5 s breaks it (1 HP segment each). Vents blast steam on a cycle (2 s on, 3 s off); standing in steam costs a heart; charging only progresses while steam is off. The free arm sweeps across the shoulder path every 8 s with a 1.5 s rumble telegraph. Breaking vent 1 sets a checkpoint at the shoulder. |
@@ -75,10 +75,10 @@ Times are targets for a first-time player with one death.
 - All rules above live in a pure TypeScript game-logic module (no `@dcl` imports) so they are unit-testable with Node's built-in test runner.
 
 ## Art and audio
-- Boss: modular parts generated with ForgeGUI 3D (torso, head with core, left arm, right arm, legs/base), decimated in Blender to fit the triangle budget (target under 40k triangles for the whole boss), exported GLB without Draco. Fallback: primitive-built boss with emissive materials if generation quality or credits fail.
+- Boss: modular parts built in Blender via BlenderMCP bpy scripts (torso, head with core, left arm, right arm, legs/base), kept within the triangle budget (target under 40k triangles for the whole boss), exported GLB without Draco. Fallback: primitive-built boss with emissive materials if Blender modeling runs out of time.
 - Arena: low-poly circular platform (radius ~18 m), three pylons, gate, spawn platform; from the OpenDCL asset catalog or primitives.
 - Look: dark industrial metal, cyan core glow (phase 1), red/orange glow (phase 2). Readable from a distance.
-- Audio: one boss music loop, hit, charge, shield-break, steam, victory SFX. Source: ForgeGUI music/SFX generation or licensed free assets; all credited.
+- Audio: one boss music loop, hit, charge, shield-break, steam, victory SFX. Source: earshot forge (code-made SFX) and CC0/licensed free packs; all credited.
 
 ## HUD
 Boss HP bar with 4 segments and phase label (top center), hearts (bottom center), objective text (under boss bar), run timer (top right), pylon/vent charge ring (center, only while holding E), intro name card, transform banner, victory panel. Avoid top-left (explorer minimap/chat) and the mobile joystick area.
@@ -96,7 +96,7 @@ Boss HP bar with 4 segments and phase label (top center), hearts (bottom center)
 - MIT license.
 - Node built-in test runner for logic tests (no new test dependency).
 - Mobile best effort (builder check): jury most likely on desktop; one mobile input check (hold E, jump, click) in the day-1 spikes.
-- Credit priority (builder check): if ForgeGUI credits are short, spend them on the boss model first (Boss Design criterion); audio falls back to free licensed packs.
+- Effort priority: boss model first (Boss Design criterion); audio from earshot forge + free licensed packs.
 - Public docs (builder check): `docs/` ships in the public repo as build evidence; no wallet addresses, keys or personal data ever go there.
 - Before the RGL World is assigned (builder check): build and verify in local preview; redeploys to the World before the deadline are allowed by the rules, so the first World deploy happens as soon as the name arrives.
 
@@ -105,7 +105,7 @@ Boss HP bar with 4 segments and phase label (top center), hearts (bottom center)
 2. Reliable player position + grounded check (`Transform.get(engine.PlayerEntity)`).
 3. Respawn teleport API (`movePlayerTo`, unverified name).
 4. RGL World deploy pipeline works end to end with the owner's wallet.
-5. ForgeGUI output quality and triangle counts after decimation.
+5. Blender-built model quality and triangle counts.
 6. Tween/Animator/AudioSource exact APIs (marked unverified in the skill notes).
 7. Mobile app: hold E, jump, click work (best effort, not blocking).
 

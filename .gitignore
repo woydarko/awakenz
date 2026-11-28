@@ -1,6 +1,9 @@
+*.js
 node_modules/
 bin/
 .env
 *.log
+npm-debug.log*
 .DS_Store
+**/.DS_Store
 .worktrees/

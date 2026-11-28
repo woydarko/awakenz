@@ -1,0 +1,343 @@
+import {
+  Billboard,
+  BillboardMode,
+  EasingFunction,
+  engine,
+  Entity,
+  Material,
+  MeshRenderer,
+  Transform,
+  Tween,
+  VisibilityComponent
+} from '@dcl/sdk/ecs'
+import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
+import type { Vec3 } from '../logic/types.ts'
+import {
+  ARENA_CENTER,
+  ARM_JET_ZONES,
+  RAIN_COUNT,
+  RAIN_RADIUS_M,
+  SLAM_RADIUS_M,
+  SLAP_POS,
+  SLAP_RADIUS_M,
+  ARM_ZONE,
+  CHECKPOINT_POS,
+  STEAM_ZONES,
+  WALL_HEIGHT_M
+} from '../logic/constants.ts'
+import { COLOR, part, show } from './arena.ts'
+
+const RING_SEGMENTS = 36
+
+export interface EffectRefs {
+  ring: Entity[]
+  slam: Entity
+  steam: Entity[]
+  jets: Entity[] // forearm steam jets
+  jetWarn: Entity[] // red glow at each jet base during its telegraph
+  slap: Entity // red circle on the climb while a slap is telegraphed
+  rain: Entity[] // red circles where debris will land
+  chunks: Entity[] // falling scrap (slam + rain)
+  bursts: Entity[] // flat flash on the floor where something lands
+  wall: Entity[] // energy wall segments behind the shockwave
+  gap: Entity // pivot at the arena centre, turned to face the wall gap
+  gapEdges: Entity[] // two cyan lines on the floor bounding the gap
+  gapFill: Entity[] // faint cyan strips inside the gap
+  armZone: Entity // red floor marker on the back deck while the arm sweep is coming
+  safeSpot: Entity // cyan disc on the shoulder pad: out of the sweep
+  steamWarn: Entity[] // red floor marker on each vent plate before a burst
+  target: Entity // inverted amber triangle over the core the player should shoot
+}
+
+const WALL_SEGMENTS = 60
+const GAP_FROM_M = 9 // gap marker runs from the titan's feet to the rim
+const GAP_TO_M = 30
+
+// Falling scrap: visual only, the hit test is in src/logic. FALL_MS is how long a chunk drops before it lands.
+export const FALL_MS = 550
+const DROP_Y = 26
+const SPARK_MS = 320
+const LIE_MS = 1100
+
+export function buildEffects(): EffectRefs {
+  const ring = Array.from({ length: RING_SEGMENTS }, () => {
+    const e = part(Vector3.create(ARENA_CENTER.x, 0.15, ARENA_CENTER.z), Vector3.One(), COLOR.red, { emissive: 2 })
+    show(e, false)
+    return e
+  })
+  const d = SLAM_RADIUS_M * 2
+  const slam = part(Vector3.Zero(), Vector3.create(d, 0.04, d), COLOR.red, {
+    shape: 'cylinder',
+    emissive: 1,
+    alpha: 0.6
+  })
+  show(slam, false)
+  const steam = STEAM_ZONES.map((z) => {
+    const e = part(
+      Vector3.create((z.min.x + z.max.x) / 2, (z.min.y + z.max.y) / 2, (z.min.z + z.max.z) / 2),
+      Vector3.create(z.max.x - z.min.x, z.max.y - z.min.y, z.max.z - z.min.z),
+      COLOR.white,
+      { alpha: 0.35 }
+    )
+    show(e, false)
+    return e
+  })
+  const box = (z: { min: Vec3; max: Vec3 }, hex: string, alpha: number, emissive = 0, thin = false) => {
+    const e = part(
+      Vector3.create((z.min.x + z.max.x) / 2, thin ? z.min.y + 0.05 : (z.min.y + z.max.y) / 2, (z.min.z + z.max.z) / 2),
+      Vector3.create(z.max.x - z.min.x, thin ? 0.08 : z.max.y - z.min.y, z.max.z - z.min.z),
+      hex,
+      { alpha, emissive }
+    )
+    show(e, false)
+    return e
+  }
+  const jets = ARM_JET_ZONES.map((z) => box(z, COLOR.white, 0.35))
+  const jetWarn = ARM_JET_ZONES.map((z) => box(z, COLOR.red, 0.7, 2, true))
+  const sd = SLAP_RADIUS_M * 2
+  const slap = part(Vector3.create(SLAP_POS.x, SLAP_POS.y + 0.1, SLAP_POS.z), Vector3.create(sd, 0.04, sd), COLOR.red, {
+    shape: 'cylinder',
+    emissive: 1,
+    alpha: 0.6
+  })
+  show(slap, false)
+  const rd = RAIN_RADIUS_M * 2
+  const rain = Array.from({ length: RAIN_COUNT }, () => {
+    const m = part(Vector3.Zero(), Vector3.create(rd, 0.04, rd), COLOR.red, { shape: 'cylinder', emissive: 1, alpha: 0.6 })
+    show(m, false)
+    return m
+  })
+  // shortcut: primitive scrap blocks (dark steel with a dead-red glow), swap for a Blender debris GLB if time allows.
+  const chunks = Array.from({ length: RAIN_COUNT + 2 }, () => {
+    const c = part(Vector3.Zero(), Vector3.One(), COLOR.metal, {})
+    const strip = part(Vector3.create(0, 0.52, 0), Vector3.create(1.02, 0.08, 0.3), COLOR.red, { emissive: 2, parent: c })
+    VisibilityComponent.deleteFrom(strip)
+    showTree(c, false)
+    return c
+  })
+  const bursts = Array.from({ length: RAIN_COUNT + 2 }, () => {
+    const b = part(Vector3.Zero(), Vector3.One(), COLOR.white, { shape: 'cylinder', emissive: 4, alpha: 0.7 })
+    show(b, false)
+    return b
+  })
+  const wall = Array.from({ length: WALL_SEGMENTS }, () => {
+    const w = part(Vector3.Zero(), Vector3.One(), COLOR.red, { emissive: 3, alpha: 0.75 })
+    show(w, false)
+    return w
+  })
+  const gap = engine.addEntity()
+  Transform.create(gap, { position: Vector3.create(ARENA_CENTER.x, 0, ARENA_CENTER.z) })
+  const strip = (emissive: number, alpha: number) =>
+    part(Vector3.Zero(), Vector3.One(), COLOR.cyan, { emissive, alpha, parent: gap })
+  const gapEdges = [strip(3, 0.9), strip(3, 0.9)]
+  const gapFill = Array.from({ length: 5 }, () => strip(1, 0.25))
+  VisibilityComponent.createOrReplace(gap, { visible: false, propagateToChildren: true })
+  const armZone = box(ARM_ZONE, COLOR.red, 0.45, 2, true)
+  const sp = CHECKPOINT_POS.shoulder
+  const safeSpot = part(Vector3.create(sp.x, sp.y - 0.12, sp.z), Vector3.create(2.4, 0.03, 2.4), COLOR.cyan, {
+    shape: 'cylinder',
+    emissive: 2,
+    alpha: 0.5
+  })
+  show(safeSpot, false)
+  const steamWarn = STEAM_ZONES.map((z) => box(z, COLOR.red, 0.6, 2, true))
+  // Unlit, so it reads the same in any light and never blooms; faces the camera on Y only.
+  const target = engine.addEntity()
+  Transform.create(target, { scale: Vector3.create(3, 3, 3) }) // readable from the pylons, ~20 m out
+  MeshRenderer.setPlane(target)
+  Material.setBasicMaterial(target, {
+    texture: Material.Texture.Common({ src: 'images/target_marker.png' }),
+    alphaTexture: Material.Texture.Common({ src: 'images/target_marker.png' }), // without it the clear pixels draw dark
+    alphaTest: 0.5,
+    diffuseColor: Color4.White(),
+    castShadows: false
+  })
+  Billboard.create(target, { billboardMode: BillboardMode.BM_Y })
+  show(target, false)
+  return {
+    ring, slam, steam, jets, jetWarn, slap, rain, chunks, bursts, wall, gap, gapEdges, gapFill, armZone, safeSpot, steamWarn,
+    target
+  }
+}
+
+// Shockwave as a circle of segments; the hit band is its edge, so a filled disc would mislead.
+let ringShown = false
+export function setRing(fx: EffectRefs, radius: number | null): void {
+  const visible = radius !== null && radius > 0.2
+  if (!visible && !ringShown) return
+  const toggle = visible !== ringShown
+  ringShown = visible
+  fx.ring.forEach((e, i) => {
+    if (toggle) show(e, visible)
+    if (!visible) return
+    const a = (i / RING_SEGMENTS) * Math.PI * 2
+    const t = Transform.getMutable(e)
+    t.position = Vector3.create(ARENA_CENTER.x + radius * Math.sin(a), 0.3, ARENA_CENTER.z + radius * Math.cos(a))
+    t.rotation = Quaternion.fromEulerDegrees(0, (a * 180) / Math.PI, 0)
+    t.scale = Vector3.create(Math.max(0.3, (2 * Math.PI * radius) / RING_SEGMENTS), 0.6, 0.3)
+  })
+}
+
+export function setSlam(fx: EffectRefs, at: Vec3 | null): void {
+  show(fx.slam, at !== null)
+  if (at) Transform.getMutable(fx.slam).position = Vector3.create(at.x, 0.06, at.z)
+}
+
+export function setSteam(fx: EffectRefs, on: boolean[]): void {
+  fx.steam.forEach((e, i) => show(e, on[i]))
+}
+
+export function setJet(fx: EffectRefs, i: number, state: 'warn' | 'on' | 'off'): void {
+  show(fx.jetWarn[i], state === 'warn')
+  show(fx.jets[i], state === 'on')
+}
+
+// Red circle on the climb where the next slap lands; it shrinks to the hit size over `ms`, so the circle closing
+// is the countdown. null hides it.
+export function setSlapMark(fx: EffectRefs, at: Vec3 | null, ms = 0): void {
+  show(fx.slap, at !== null)
+  if (!at) return
+  Transform.getMutable(fx.slap).position = Vector3.create(at.x, at.y + 0.1, at.z)
+  const d = SLAP_RADIUS_M * 2
+  if (ms > 0) Tween.setScale(fx.slap, Vector3.create(d * 2.2, 0.04, d * 2.2), Vector3.create(d, 0.04, d), ms, EasingFunction.EF_LINEAR)
+}
+
+// Arm sweep warning: red over the back deck plus the cyan safe spot on the shoulder pad.
+export function setArmWarn(fx: EffectRefs, on: boolean): void {
+  show(fx.armZone, on)
+  show(fx.safeSpot, on)
+}
+
+export function setSteamWarn(fx: EffectRefs, on: boolean[]): void {
+  fx.steamWarn.forEach((e, i) => show(e, on[i]))
+}
+
+export function setRain(fx: EffectRefs, at: Vec3[]): void {
+  fx.rain.forEach((m, i) => {
+    show(m, i < at.length)
+    if (i < at.length) Transform.getMutable(m).position = Vector3.create(at[i].x, 0.07, at[i].z)
+  })
+}
+
+let nextChunk = 0
+// A scrap block of `size` m drops from the sky onto `at`, landing in FALL_MS. Returns the chunk so impact() can bury it.
+export function dropChunk(fx: EffectRefs, at: Vec3, size: number): Entity {
+  const i = nextChunk++ % fx.chunks.length
+  const c = fx.chunks[i]
+  const t = Transform.getMutable(c)
+  t.scale = Vector3.create(size, size * 0.7, size)
+  t.rotation = Quaternion.fromEulerDegrees(((i * 29) % 30) - 15, (i * 67) % 360, ((i * 13) % 24) - 12)
+  showTree(c, true)
+  Tween.setMove(
+    c,
+    Vector3.create(at.x, DROP_Y, at.z),
+    Vector3.create(at.x, size * 0.35, at.z),
+    FALL_MS,
+    EasingFunction.EF_EASEINQUAD
+  )
+  return c
+}
+
+let nextBurst = 0
+// Landing: a bright disc flashes out to `radius`, and the chunk (if any) lies there a moment, then sinks away.
+export function impact(
+  fx: EffectRefs,
+  at: Vec3,
+  radius: number,
+  c: Entity | undefined,
+  later: (ms: number, fn: () => void) => void
+): void {
+  const b = fx.bursts[nextBurst++ % fx.bursts.length]
+  Transform.getMutable(b).position = Vector3.create(at.x, 0.1, at.z)
+  show(b, true)
+  const from = Vector3.create(0.5, 0.05, 0.5)
+  Tween.setScale(b, from, Vector3.create(radius * 2.4, 0.05, radius * 2.4), SPARK_MS, EasingFunction.EF_EASEOUTQUAD)
+  later(SPARK_MS, () => show(b, false))
+  if (!c) return
+  const lie = Vector3.create(at.x, Transform.get(c).scale.x * 0.35, at.z)
+  later(LIE_MS, () => Tween.setMove(c, lie, Vector3.create(at.x, -2, at.z), 600, EasingFunction.EF_EASEINQUAD))
+  later(LIE_MS + 600, () => showTree(c, false))
+}
+
+// Hide every falling chunk, burst and rain mark (attack cancelled, reset).
+export function clearDebris(fx: EffectRefs): void {
+  fx.chunks.forEach((c) => {
+    if (Tween.has(c)) Tween.deleteFrom(c)
+    showTree(c, false)
+  })
+  fx.bursts.forEach((b) => show(b, false))
+  setRain(fx, [])
+}
+
+function showTree(e: Entity, visible: boolean): void {
+  VisibilityComponent.createOrReplace(e, { visible, propagateToChildren: true })
+}
+
+// Bearing (0 = toward -z, 90 = +x) to a floor point at radius r.
+const around = (deg: number, r: number) => {
+  const a = (deg * Math.PI) / 180
+  return Vector3.create(ARENA_CENTER.x + r * Math.sin(a), 0, ARENA_CENTER.z - r * Math.cos(a))
+}
+
+// Energy wall at `radius` with a gap of `widthDeg` centred on `gapDeg`; null hides it.
+let wallShown = false
+export function setWall(fx: EffectRefs, radius: number | null, gapDeg: number, widthDeg: number): void {
+  if (radius === null) {
+    if (wallShown) fx.wall.forEach((w) => show(w, false))
+    wallShown = false
+    return
+  }
+  wallShown = true
+  const seg = 360 / WALL_SEGMENTS
+  fx.wall.forEach((w, i) => {
+    const deg = i * seg
+    const off = Math.abs(((deg - gapDeg + 540) % 360) - 180)
+    const inGap = off < widthDeg / 2
+    show(w, !inGap)
+    if (inGap) return
+    const t = Transform.getMutable(w)
+    const p = around(deg, radius)
+    t.position = Vector3.create(p.x, WALL_HEIGHT_M / 2, p.z)
+    t.rotation = Quaternion.fromEulerDegrees(0, -deg, 0) // local +x along the tangent
+    t.scale = Vector3.create(Math.max(0.3, (2 * Math.PI * radius) / WALL_SEGMENTS), WALL_HEIGHT_M, 0.25)
+  })
+}
+
+// Cyan wedge on the floor marking the wall gap (the only way through); null hides it.
+let gapKey = ''
+export function setGap(fx: EffectRefs, gapDeg: number | null, widthDeg: number): void {
+  const key = gapDeg === null ? '' : `${gapDeg.toFixed(1)}:${widthDeg}`
+  if (key === gapKey) return
+  gapKey = key
+  VisibilityComponent.createOrReplace(fx.gap, { visible: gapDeg !== null, propagateToChildren: true })
+  if (gapDeg === null) return
+  // Children lie along the pivot's local +z; yaw 180 - gapDeg turns local +z to the gap bearing.
+  Transform.getMutable(fx.gap).rotation = Quaternion.fromEulerDegrees(0, 180 - gapDeg, 0)
+  const len = GAP_TO_M - GAP_FROM_M
+  const mid = (GAP_FROM_M + GAP_TO_M) / 2
+  const place = (e: Entity, deg: number, width: number) => {
+    const a = (deg * Math.PI) / 180
+    const t = Transform.getMutable(e)
+    t.position = Vector3.create(mid * Math.sin(a), 0.07, mid * Math.cos(a))
+    t.rotation = Quaternion.fromEulerDegrees(0, deg, 0)
+    t.scale = Vector3.create(width, 0.03, len)
+  }
+  const half = widthDeg / 2
+  place(fx.gapEdges[0], -half, 0.4)
+  place(fx.gapEdges[1], half, 0.4)
+  fx.gapFill.forEach((f, i) => place(f, -half + ((i + 0.5) * widthDeg) / fx.gapFill.length, 1.2))
+}
+
+// "Shoot here": the triangle hovers just above `core` and bobs gently; null hides it.
+let targetShown = false
+export function setTarget(fx: EffectRefs, core: Vector3 | null, above: number, ahead: number, nowMs: number): void {
+  if (core === null) {
+    if (targetShown) show(fx.target, false)
+    targetShown = false
+    return
+  }
+  if (!targetShown) show(fx.target, true)
+  targetShown = true
+  const bob = 0.3 * Math.sin(nowMs / 260)
+  Transform.getMutable(fx.target).position = Vector3.create(core.x, core.y + above + bob, core.z - ahead)
+}

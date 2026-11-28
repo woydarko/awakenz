@@ -38,11 +38,11 @@ Jury, itch.io, 1-5 stars, 7 criteria, equal weight. Tie-breaker order: Boss Mech
 - Installed apps found: Decentraland Creator Hub, Decentraland Launcher, Blender 4.4 and 5.1, BlenderMCP.
 - Accounts, keys (names only), hosting, repo access: MetaMask wallet (user holds it; signs deploys). RGL World request: chosen, submission status Unresolved. GitHub: woydarko. No API keys in the project.
 - Web3: n.a. (no contracts, no testnet). Wallet is only used to sign the Decentraland World deploy.
-- AI: n.a. in the game. ForgeGUI credits for 3D generation: Unresolved.
+- AI: n.a. in the game. ForgeGUI: not used (owner decision 2026-11-24); models built in Blender, audio from earshot forge + CC0 packs.
 
 ## Phase cursor and clock
-Current phase: 3 plan
-Last updated: 2026-11-24 13:10 +0700
+Current phase: 4 build (Orca coordinator: docs/hackathon/orca/COORDINATOR.md)
+Last updated: 2026-11-26 +0700
 
 Budget base: 2026-11-24 13:00 -> internal target 2026-11-30 22:00 +0700 = 153 h wall clock. Split 15 / 55 / 10 / 20.
 
@@ -50,8 +50,8 @@ Budget base: 2026-11-24 13:00 -> internal target 2026-11-30 22:00 +0700 = 153 h 
 | --- | --- | --- | --- | --- | --- |
 | 1 Intake | Done | 0.5 h | 11-24 12:58 -> 11-24 13:30 | 11-24 13:10 | Folder Documents\game-over-2026 |
 | 2 Design + docs | Done | 17 h | 11-24 13:30 -> 11-25 06:00 | 11-24 13:20 | Design doc + 8 docs written; builder check done |
-| 3 Plan | In progress | 6 h | 11-25 06:00 -> 11-25 12:00 | | |
-| 4 Build | Not started | 84 h | 11-25 12:00 -> 11-29 00:00 | | Walking skeleton deployed to World by 11-26 22:00 |
+| 3 Plan | Done | 6 h | 11-25 06:00 -> 11-25 12:00 | 11-24 13:40 | Owner approved; execution via Orca coordinator |
+| 4 Build | In progress | 84 h | 11-25 12:00 -> 11-29 00:00 | | Walking skeleton deployed to World by 11-26 22:00 |
 | 5 Verify | Not started | 15 h | 11-29 00:00 -> 11-29 15:00 | | |
 | 6 Demo and submit | Not started | 31 h | 11-29 15:00 -> 11-30 22:00 | | Real deadline 12-01 06:59 +0700 |
 
@@ -61,7 +61,7 @@ Over-budget warnings sent: none
 Adapted for a game jam (product criteria like "hair on fire" map to the jam brief).
 - One-sentence pitch: A sleeping machine titan wakes up mid-fight; you break its shield from the ground, then climb its body to destroy it, all in under 5 minutes.
 - Measurable impact claim: fresh player finishes in 3-4 min (target), under 5 min hard (rule). Estimate until playtested.
-- Existing APIs/tools combined: Decentraland SDK7 + Worlds, AI 3D generation (ForgeGUI) + Blender, OpenDCL asset catalog.
+- Existing APIs/tools combined: Decentraland SDK7 + Worlds, Blender procedural modeling (BlenderMCP), OpenDCL asset catalog.
 - Visible output for judges: playable World; boss transform moment at 50% HP.
 - Passed filter: Yes (not a wrapper; fits the clock with modular boss and no rig).
 
@@ -69,16 +69,30 @@ Adapted for a game jam (product criteria like "hair on fire" map to the jam brie
 - Not applicable: no smart contracts, no testnet. Only wallet use is signing the World deploy (user does it).
 
 ## Scope
-- Ship now (core): see PRD F-01..F-11 (Must).
-- Stretch (auto-cut if behind): F-12 leaderboard, F-13 mobile polish, F-14 trailer, F-15 hard mode.
+- Ship now (core): plan Tasks 1-14 (docs/superpowers/plans/2026-11-24-awakenz.md), covering PRD F-01..F-11.
+- Stretch (auto-cut if behind): S1 leaderboard (F-12), S2 mobile polish (F-13), S3 trailer (F-14), S4 hard mode (F-15). Cut rule: if Task 8 not playable end to end by 11-27 06:00, drop all stretch and keep the primitive boss.
 - Post-hackathon: co-op multiplayer boss, more phases.
 
 ## Hourly checkpoints (lead consolidates from `docs/hackathon/log/*.md`; solo: write here)
 | Time | Time left | Core done / total | Cut decision |
 | --- | --- | --- | --- |
 | 11-24 13:10 | 6d 17h 49m | 0 / 11 | none |
+| 11-24 20:30 | 6d 10h 28m | 1 / 14 (Task 1 done, 7eef3e7) | none; logic lane to Orca worker |
+| 11-24 23:55 | 6d 7h 4m | 2 / 14 (Task 2 spikes done exc. mobile + audio playback; Tasks 3-7 on branch, in review) | none; moving platforms kept |
+| 11-25 01:20 | 6d 5h 39m | 7 / 14 (Tasks 3-7 logic merged, 61 tests pass, build ok; Task 8 started; asset lane waiting on worker tab) | none; reviewer + asset Orca workers blocked by Bypass dialog, review done inline |
+| 11-25 23:40 | 5d 7h 19m | 8 / 14 (Task 8 played in-world spawn->victory->Play Again; 5 playtest fixes in, 67 tests pass, build ok; asset worker running) | none; chest core stays front-only, shield window 9 s instead |
+| 11-26 | ~5d | 10 / 14 (assets merged baefe48; Task 11/12 scene integration in, 67 tests pass, build ok; in-world replay pending) | none |
+| 11-26 later | ~4d 20h | 12 / 14 (floor double-hit fixed 033d975; Task 10 HUD 2f4b12b; Task 14 README/LICENSE + secret scan clean, publish waits on owner; Task 9 + 13 blocked on RGL World name) | none |
+
+## Decisions
+- 2026-11-26 Submission World: **rgl14.dcl.eth** (RGL; owner has deployer + streamer permission).
+- 2026-11-26 boss name: **AUGUR, the Engine That Waits** (owner; options were AUGUR / GRAVEN / ORRERY). Voice lines never say the name, so no re-record.
+- 2026-11-26 audio: ElevenLabs Starter plan (commercial license), merged 618a4f6, wired d4961ed.
 
 ## Unresolved
+- REDESIGN (owner, 2026-11-26, priority over remaining plan tasks): brief `docs/hackathon/orca/spec-redesign.md`. Lanes: Blender titan worker (`spec-titan.md`, worktree awakenz-titan, route walkable by 11-27 18:00), ElevenLabs audio worker (`spec-audio.md`, worktree awakenz-audio, by 11-27 12:00), coordinator copy + integration. **Cut rule: kneeling titan not walkable end to end in the Explorer by 2026-11-28 06:00 +0700 -> fall back to the current model scaled up with body-shaped collider plates, keep new audio and copy.** ElevenLabs key stays outside the repo (scripts read it at run time). - owner: Darko
+- Task 14 step 3 (make repo public): needs owner OK. Secret scan 2026-11-26: no keys/mnemonics/addresses (hits are rule text only), no .env tracked. Note: asset branch commits 955634c..34723eb contain local paths with the Windows user name in assets/source/*.py (cleaned in e398af8, still in history); owner decides if that is fine before pushing public. - owner: Darko
+- Task 13 (playtest on deployed World, fresh player): waits for the owner's deploy of rgl14.dcl.eth. - owner: Darko
+- Task 9 (deploy): READY for the owner (2026-11-26). World name `rgl14.dcl.eth` set in scene.json (872bb76); owner has deployer + streamer permission. Build passes, 79 tests pass. Owner steps: (1) `npm run build`; (2) `npm run deploy -- --target-content https://worlds-content-server.decentraland.org` and sign in MetaMask; (3) open `decentraland://?realm=rgl14.dcl.eth` (or `/goto rgl14.dcl.eth` in chat) from a clean client, confirm the intro and phase 1 start. Freeze: no deploy after 2026-11-30 23:59 UTC. - owner: Darko
 - RGL World request form submitted? World name assigned? - owner: Darko
-- ForgeGUI credit balance enough for ~6 models + music/SFX? - owner: Darko
 - Hours per day available for playtest/sign/review - owner: Darko
