@@ -152,7 +152,7 @@ test('HUD objective copy per state (plan Task 10)', () => {
     'Shoot the chest core before the shield returns'
   )
   assert.equal(objectiveText(s({ phase: 'p1' }), false), 'Get back in the arena')
-  assert.equal(objectiveText(s({ phase: 'transform' }), true), 'Get to its planted hand')
+  assert.equal(objectiveText(s({ phase: 'transform' }), true), 'Run to the glowing hand  Floor live in 12')
   const broken = [
     { progress: 1, broken: true },
     { progress: 0, broken: false }

@@ -112,6 +112,7 @@ export function show(e: Entity, visible: boolean): void {
 export interface ArenaRefs {
   floor: Entity
   safeRing: Entity
+  beacon: Entity // tall cyan column over the planted hand: where to go when the titan rises
   pylons: Entity[] // root per pylon (model, collider, cap and range ring move with it)
   pylonModels: Entity[]
   pylonArcs: Entity[][] // short yellow bolts that crawl over a charged pylon
@@ -303,6 +304,12 @@ export function buildArena(): ArenaRefs {
     }
   )
   show(safeRing, false)
+  const beacon = part(Vector3.create(FOOT_SAFE_POS.x, 15, FOOT_SAFE_POS.z), Vector3.create(1.4, 30, 1.4), COLOR.cyan, {
+    shape: 'cylinder',
+    emissive: 1.2,
+    alpha: 0.3
+  })
+  show(beacon, false)
 
   // Spawn platform and gate (arena edge at z = -6). Gate pillars at x +-3.6, plinths 2.2 x 2.4, 9.4 m tall incl. beam.
   const gz = c.z - ARENA_RADIUS_M + 0.5
@@ -364,5 +371,5 @@ export function buildArena(): ArenaRefs {
   })
   buildYard()
   pylonModels.forEach((m) => setPylonPower(m, 0, false))
-  return { floor, safeRing, pylons, pylonModels, pylonArcs, pylonCaps, pylonRings, conduits }
+  return { floor, safeRing, beacon, pylons, pylonModels, pylonArcs, pylonCaps, pylonRings, conduits }
 }

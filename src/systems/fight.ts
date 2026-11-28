@@ -115,6 +115,7 @@ let arcsAtMs = 0
 const arcsOn: boolean[] = []
 let wallTips = 0
 let deflectTipMs = -1e9
+let beaconShown = false
 // Where the attacking (left) fist meets the floor for the shockwave: in front of the titan's left shoulder.
 const FIST_SPOT: Vec3 = { x: 29, y: 0, z: 16 }
 
@@ -216,6 +217,10 @@ function fightSystem(dt: number): void {
   if (!p) return
   updateDrone(gauntlet, p, dt * 1000, nowMs)
   playerAt = { x: p.x, y: p.y, z: p.z }
+  // Beacon over the hand while the player is still on the floor after the titan rises.
+  const beaconOn = (state.phase === 'transform' || state.phase === 'p2') && p.y < 2.5
+  if (beaconOn !== beaconShown) show(arena.beacon, beaconOn)
+  beaconShown = beaconOn
   if (nowMs - arcsAtMs > 90) {
     arcsAtMs = nowMs
     state.pylons.forEach((y, i) => {
@@ -392,6 +397,11 @@ function applyEvents(events: FightEvent[]): void {
         )
         break
       }
+      case 'FloorLive':
+        paint(arena.floor, COLOR.red, 0.6)
+        sfx('shield_break')
+        warn('The floor is live', 2000)
+        break
       case 'CoreSealed':
         // Armour shutters over the head core: dark, no target marker, bolts glance off.
         paint(boss.headCore, COLOR.metal, 0.2)
@@ -457,7 +467,8 @@ function applyEvents(events: FightEvent[]): void {
         timers = []
         poseBoss(boss, 'standing', TRANSFORM_MS)
         banner("IT'S GETTING UP", 3000)
-        paint(arena.floor, COLOR.red, 0.6)
+        // The floor only warns now (dim red); it goes live on FloorLive. The beacon shows where to run.
+        paint(arena.floor, COLOR.red, 0.15)
         show(arena.safeRing, true)
         paint(boss.chestCore, COLOR.red, 2)
         paint(boss.headCore, COLOR.red, 2)

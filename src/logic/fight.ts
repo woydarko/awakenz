@@ -50,6 +50,7 @@ import {
   CHECKPOINT_POS,
   DRAIN_DELAY_MS,
   FIRST_ATTACK_DELAY_MS,
+  FLOOR_GRACE_MS,
   CORE_OPEN_MS,
   CORE_SHUT_MS,
   FINAL_ARM_FACTOR,
@@ -113,6 +114,7 @@ export function initialState(): FightState {
     armCycleMs: 0,
     armState: 'idle',
     rain: [],
+    floorLiveInMs: 0,
     coreCycleMs: 0,
     smash: null,
     smashCooldownMs: SMASH_EVERY_MS,
@@ -361,7 +363,6 @@ function startTransform(s: FightState, events: FightEvent[]): void {
   s.rain = []
   s.checkpoint = 'foot'
   events.push({ type: 'TransformStarted' })
-  events.push({ type: 'Respawn', checkpoint: 'foot', at: CHECKPOINT_POS.foot })
 }
 
 function stepCycles(s: FightState, dt: number, events: FightEvent[]): void {
@@ -437,7 +438,7 @@ function onFloor(p: Vec3): boolean {
 // Falling off always puts the player back on the checkpoint, even with hearts left. One fall costs one heart:
 // frames spent on the floor until the teleport lands (can exceed INVULN_MS in the Explorer) only re-request it.
 function stepFall(s: FightState, pos: Vec3, events: FightEvent[]): boolean {
-  if (!onFloor(pos)) {
+  if (!onFloor(pos) || s.floorLiveInMs > 0) {
     s.fallPending = false
     return false
   }
@@ -502,6 +503,13 @@ function stepFinal(s: FightState, input: FrameInput, dt: number, events: FightEv
 function stepP2(s: FightState, input: FrameInput, dt: number, events: FightEvent[]): void {
   const pos = input.playerPos
   const armBefore = s.armCycleMs
+  if (s.floorLiveInMs > 0) {
+    s.floorLiveInMs -= dt
+    if (s.floorLiveInMs <= 0) {
+      s.floorLiveInMs = 0
+      events.push({ type: 'FloorLive' })
+    }
+  }
   stepCycles(s, dt, events)
   if (stepFall(s, pos, events)) return
   stepArmHazards(s, pos, dt, armBefore, events)
@@ -592,6 +600,7 @@ export function step(prev: FightState, input: FrameInput, dtMs: number): StepRes
       s.armState = 'idle'
       s.jetCycleMs = 0
       s.jetHit = [false, false, false]
+      s.floorLiveInMs = FLOOR_GRACE_MS
       events.push({ type: 'TransformEnded' })
     }
   } else if (s.phase === 'final') {

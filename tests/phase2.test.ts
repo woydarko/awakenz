@@ -20,7 +20,8 @@ import {
   STEAM_ZONES,
   TRANSFORM_MS,
   VENT_CHARGE_MS,
-  VENT_PLATE_POS
+  VENT_PLATE_POS,
+  FLOOR_GRACE_MS
 } from '../src/logic/constants.ts'
 import type { FightState, Vec3 } from '../src/logic/types.ts'
 import { input, offset, run, types } from './helpers.ts'
@@ -67,7 +68,7 @@ test('hp 2 starts transform once', () => {
     types(r.events).filter((t) => t === 'TransformStarted'),
     ['TransformStarted']
   )
-  assert.deepEqual(respawns(r.events), [{ type: 'Respawn', checkpoint: 'foot', at: CHECKPOINT_POS.foot }])
+  assert.deepEqual(respawns(r.events), []) // no teleport: the player walks to the hand
   // grounded on the floor during the transform: no damage, no second start
   const t = run(r.state, at(FLOOR, { clickedChestCore: true }), TRANSFORM_MS - 100)
   assert.ok(!types(t.events).includes('PlayerHit'))
@@ -255,4 +256,13 @@ test('assist in phase 2 slows the arm by 1.25', () => {
 test('leaving the arena pauses phase 2 hazards', () => {
   const r = run(p2(), at(FLOOR, { inArena: false }), 10000)
   assert.deepEqual(r.events, [])
+})
+
+test('after the transform the floor stays safe for FLOOR_GRACE_MS, then goes live', () => {
+  const s = { ...p2(), floorLiveInMs: FLOOR_GRACE_MS }
+  const early = run(s, at(FLOOR), FLOOR_GRACE_MS - 200)
+  assert.ok(!types(early.events).includes('PlayerHit'))
+  const live = run(early.state, at(FLOOR), 400)
+  assert.ok(types(live.events).includes('FloorLive'))
+  assert.ok(live.events.some((e) => e.type === 'PlayerHit' && e.cause === 'floor'))
 })

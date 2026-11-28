@@ -1,5 +1,5 @@
 import type { FightState, HitCause, Phase, Vec3 } from './types.ts'
-import { PYLON_LAYOUTS, STEAM_ZONES } from './constants.ts'
+import { FLOOR_GRACE_MS, PYLON_LAYOUTS, STEAM_ZONES, TRANSFORM_MS } from './constants.ts'
 import { pickPylon } from './fight.ts'
 import { inBox } from './hazards.ts'
 
@@ -37,8 +37,9 @@ export function objectiveText(s: FightState, inArena: boolean): string {
       if (s.shieldDownMs > 0) return 'Shoot the chest core before the shield returns'
       return `Charge the pylons  ${s.pylons.filter((p) => p.charged).length}/3`
     case 'transform':
-      return 'Get to its planted hand'
+      return `Run to the glowing hand  Floor live in ${Math.ceil((TRANSFORM_MS - s.phaseMs + FLOOR_GRACE_MS) / 1000)}`
     case 'p2':
+      if (s.floorLiveInMs > 0) return `Run to the glowing hand  Floor live in ${Math.ceil(s.floorLiveInMs / 1000)}`
       return `Break the back vents  ${s.vents.filter((v) => v.broken).length}/2`
     case 'final':
       return 'Shoot the head core while it is open'

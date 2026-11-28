@@ -39,6 +39,7 @@ export interface FightState {
   slam: { at: Vec3; remainingMs: number } | null
   rain: { at: Vec3; remainingMs: number }[] // debris still falling (empty = none)
   pylonLayout: number // index into PYLON_LAYOUTS; advances every time the shield comes back
+  floorLiveInMs: number // phase 2: the floor is not live yet while > 0
   coreCycleMs: number // final: open for CORE_OPEN_MS, then sealed for CORE_SHUT_MS
   smash: { at: Vec3; remainingMs: number } | null // final: the hand coming down where the player stood
   smashCooldownMs: number
@@ -78,6 +79,7 @@ export type FightEvent =
   | { type: 'AttackFired'; attack: AttackKind; at: Vec3 }
   | { type: 'AttackCancelled' }
   | { type: 'CoreSealed' }
+  | { type: 'FloorLive' }
   | { type: 'CoreOpened' }
   | { type: 'CoreDeflected' }
   | { type: 'PylonsMoved'; from: number; to: number }

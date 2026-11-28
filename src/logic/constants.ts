@@ -89,6 +89,9 @@ export const ASSIST_FACTOR = 1.25
 // Transform and phase 2 climb on the titan's body: planted right hand -> gauntlet steps -> shoulder pad -> back deck.
 export const TRANSFORM_AT_HP = 2
 export const TRANSFORM_MS = 6000
+// No teleport at the transform (owner 2026-11-28): the player walks to the planted hand, shown by a beacon. The floor
+// goes live FLOOR_GRACE_MS after the titan has risen, so there are TRANSFORM_MS + FLOOR_GRACE_MS to get there.
+export const FLOOR_GRACE_MS = 6000
 // Safe circle on the floor around the planted hand's fingertips (rig climbPath[0]); the rest of the floor is live.
 export const FOOT_SAFE_POS: Vec3 = { x: 13.38, y: 0, z: 35.8 }
 export const FOOT_SAFE_RADIUS_M = 3
