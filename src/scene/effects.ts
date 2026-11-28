@@ -9,6 +9,8 @@ import {
   SLAM_RADIUS_M,
   SLAP_POS,
   SLAP_RADIUS_M,
+  ARM_ZONE,
+  CHECKPOINT_POS,
   STEAM_ZONES,
   WALL_HEIGHT_M
 } from '../logic/constants.ts'
@@ -30,6 +32,9 @@ export interface EffectRefs {
   gap: Entity // pivot at the arena centre, turned to face the wall gap
   gapEdges: Entity[] // two cyan lines on the floor bounding the gap
   gapFill: Entity[] // faint cyan strips inside the gap
+  armZone: Entity // red floor marker on the back deck while the arm sweep is coming
+  safeSpot: Entity // cyan disc on the shoulder pad: out of the sweep
+  steamWarn: Entity[] // red floor marker on each vent plate before a burst
 }
 
 const WALL_SEGMENTS = 60
@@ -115,7 +120,18 @@ export function buildEffects(): EffectRefs {
   const gapEdges = [strip(3, 0.9), strip(3, 0.9)]
   const gapFill = Array.from({ length: 5 }, () => strip(1, 0.25))
   VisibilityComponent.createOrReplace(gap, { visible: false, propagateToChildren: true })
-  return { ring, slam, steam, jets, jetWarn, slap, rain, chunks, bursts, wall, gap, gapEdges, gapFill }
+  const armZone = box(ARM_ZONE, COLOR.red, 0.45, 2, true)
+  const sp = CHECKPOINT_POS.shoulder
+  const safeSpot = part(Vector3.create(sp.x, sp.y - 0.12, sp.z), Vector3.create(2.4, 0.03, 2.4), COLOR.cyan, {
+    shape: 'cylinder',
+    emissive: 2,
+    alpha: 0.5
+  })
+  show(safeSpot, false)
+  const steamWarn = STEAM_ZONES.map((z) => box(z, COLOR.red, 0.6, 2, true))
+  return {
+    ring, slam, steam, jets, jetWarn, slap, rain, chunks, bursts, wall, gap, gapEdges, gapFill, armZone, safeSpot, steamWarn
+  }
 }
 
 // Shockwave as a circle of segments; the hit band is its edge, so a filled disc would mislead.
@@ -150,10 +166,24 @@ export function setJet(fx: EffectRefs, i: number, state: 'warn' | 'on' | 'off'):
   show(fx.jets[i], state === 'on')
 }
 
-// Red circle on the climb where the next slap lands; null hides it.
-export function setSlapMark(fx: EffectRefs, at: Vec3 | null): void {
+// Red circle on the climb where the next slap lands; it shrinks to the hit size over `ms`, so the circle closing
+// is the countdown. null hides it.
+export function setSlapMark(fx: EffectRefs, at: Vec3 | null, ms = 0): void {
   show(fx.slap, at !== null)
-  if (at) Transform.getMutable(fx.slap).position = Vector3.create(at.x, at.y + 0.1, at.z)
+  if (!at) return
+  Transform.getMutable(fx.slap).position = Vector3.create(at.x, at.y + 0.1, at.z)
+  const d = SLAP_RADIUS_M * 2
+  if (ms > 0) Tween.setScale(fx.slap, Vector3.create(d * 2.2, 0.04, d * 2.2), Vector3.create(d, 0.04, d), ms, EasingFunction.EF_LINEAR)
+}
+
+// Arm sweep warning: red over the back deck plus the cyan safe spot on the shoulder pad.
+export function setArmWarn(fx: EffectRefs, on: boolean): void {
+  show(fx.armZone, on)
+  show(fx.safeSpot, on)
+}
+
+export function setSteamWarn(fx: EffectRefs, on: boolean[]): void {
+  fx.steamWarn.forEach((e, i) => show(e, on[i]))
 }
 
 export function setRain(fx: EffectRefs, at: Vec3[]): void {

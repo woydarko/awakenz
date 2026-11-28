@@ -12,6 +12,7 @@ import {
   getHitText,
   getInArena,
   getPrompt,
+  getWarn,
   getState,
   getSubtitle,
   requestPlayAgain
@@ -299,6 +300,7 @@ export function Hud() {
         {s.phase === 'intro' && <NameCard />}
         {banner !== '' && <Text value={banner} size={TYPE.h2} color={phase2(s) ? C.danger : C.primary} />}
         {hitText !== '' && <Text value={hitText} size={TYPE.h3} color={C.danger} />}
+        {getWarn() !== '' && <Text value={getWarn()} size={TYPE.h3} color={C.danger} />}
         {toast !== '' && <Text value={toast} size={TYPE.h3} />}
         {progress > 0 && <ChargeRing progress={progress} />}
         {s.phase === 'victory' && <VictoryPanel s={s} />}

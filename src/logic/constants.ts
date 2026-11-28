@@ -101,7 +101,7 @@ export const VENT_CHARGE_MS = 1500
 export const STEAM_ON_MS = 2000
 export const STEAM_OFF_MS = 3000
 // Warning before each burst; a burst costs at most one heart. A vent charges only while standing in its steam zone (= its plate).
-export const STEAM_TELEGRAPH_MS = 700
+export const STEAM_TELEGRAPH_MS = 1000 // was 700: too short to read without a floor marker (owner 2026-11-28)
 export const STEAM_ZONES: { min: Vec3; max: Vec3 }[] = [
   { min: { x: 25.1, y: 16.6, z: 28.5 }, max: { x: 27.3, y: 20.5, z: 30.5 } },
   { min: { x: 20.7, y: 16.6, z: 28.5 }, max: { x: 22.9, y: 20.5, z: 30.5 } }
@@ -122,7 +122,7 @@ export const ARM_JET_ZONES: { min: Vec3; max: Vec3 }[] = [
 ]
 export const JET_PERIOD_MS = 3000
 export const JET_ON_MS = 1200
-export const JET_TELEGRAPH_MS = 500
+export const JET_TELEGRAPH_MS = 800 // was 500 (owner 2026-11-28)
 export const JET_OFFSET_MS = [0, 1500, 750]
 // Left-hand slap on the ramp, once per arm cycle (well before the deck sweep at the end of the cycle).
 export const SLAP_POS: Vec3 = { x: 25.2, y: 7.1, z: 34.77 }

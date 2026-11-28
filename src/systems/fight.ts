@@ -3,6 +3,7 @@ import { Vector3 } from '@dcl/sdk/math'
 import { movePlayerTo } from '~system/RestrictedActions'
 import type { FightEvent, FightState, Vec3 } from '../logic/types.ts'
 import { initialState, pickPylon, step } from '../logic/fight.ts'
+import { inBox } from '../logic/hazards.ts'
 import {
   ARENA_CENTER,
   ARENA_RADIUS_M,
@@ -10,6 +11,8 @@ import {
   ARM_TELEGRAPH_MS,
   CONTROLS_CARD_MS,
   PYLON_LAYOUTS,
+  SHOULDER_ZONE,
+  STEAM_ZONES,
   WALL_GAP_DEG,
   RAIN_DELAY_MS,
   RAIN_RADIUS_M,
@@ -44,8 +47,10 @@ import {
   setRing,
   setSlam,
   setSlapMark,
+  setArmWarn,
   setGap,
   setSteam,
+  setSteamWarn,
   setWall
 } from '../scene/effects.ts'
 import { music, sfx, voice } from '../scene/audio.ts'
@@ -150,6 +155,18 @@ export function getHitText(): string {
   return nowMs < hitUntilMs ? hitText : ''
 }
 
+// Danger warning under the reticle band (red), for telegraphs that concern where the player stands right now.
+let warnText = ''
+let warnUntilMs = 0
+let playerAt: Vec3 = { x: 0, y: 0, z: 0 }
+function warn(text: string, ms: number): void {
+  warnText = text
+  warnUntilMs = nowMs + ms
+}
+export function getWarn(): string {
+  return nowMs < warnUntilMs ? warnText : ''
+}
+
 // The E prompt ('' = none): what holding E would do where the player stands.
 let prompt = ''
 let ringLit: number | null = null
@@ -183,6 +200,7 @@ function fightSystem(dt: number): void {
   const p = Transform.getOrNull(engine.PlayerEntity)?.position
   if (!p) return
   updateDrone(gauntlet, p, dt * 1000, nowMs)
+  playerAt = { x: p.x, y: p.y, z: p.z }
   prompt = chargePrompt(state, p, inArena)
   const lit = state.phase === 'p1' && state.shieldDownMs <= 0 ? pickPylon(p, state.pylons, PYLON_LAYOUTS[state.pylonLayout]) : null
   if (lit !== ringLit) {
@@ -395,7 +413,7 @@ function applyEvents(events: FightEvent[]): void {
         break
       case 'SlapTelegraph':
         // Hand rises over the ramp, red circle marks the spot, then it comes down at the Slap event.
-        setSlapMark(fx, e.at)
+        setSlapMark(fx, e.at, SLAP_TELEGRAPH_MS)
         sfx('rumble')
         armSlapKneel(boss, e.at, 'raise', SLAP_TELEGRAPH_MS - SLAM_LEAD_MS)
         later(
@@ -410,10 +428,13 @@ function applyEvents(events: FightEvent[]): void {
         break
       case 'SteamTelegraph':
         sfx('steam_warn')
-        // Vents flash white just before the burst.
+        // Vents flash white just before the burst; their plates turn red on the deck.
+        setSteamWarn(fx, state.vents.map((v) => !v.broken))
+        if (STEAM_ZONES.some((z, i) => !state.vents[i].broken && inBox(playerAt, z))) warn('Steam. Step off the vent', 1200)
         state.vents.forEach((v, i) => !v.broken && paint(boss.vents[i], COLOR.white, 4))
         break
       case 'SteamOn':
+        setSteamWarn(fx, [false, false])
         state.vents.forEach((v, i) => !v.broken && paint(boss.vents[i], COLOR.red, 3))
         sfx('steam')
         break
@@ -425,6 +446,8 @@ function applyEvents(events: FightEvent[]): void {
         say('shoulder')
         break
       case 'ArmTelegraph':
+        setArmWarn(fx, true)
+        if (inBox(playerAt, SHOULDER_ZONE)) warn('Arm sweep. Get to the cyan spot', ARM_TELEGRAPH_MS)
         sfx('rumble')
         sweepArm(boss, 'raise', ARM_TELEGRAPH_MS)
         break
@@ -434,6 +457,8 @@ function applyEvents(events: FightEvent[]): void {
         break
       case 'FinalStarted':
         setSlapMark(fx, null)
+        setArmWarn(fx, false)
+        setSteamWarn(fx, [false, false])
         fx.jets.forEach((_, i) => setJet(fx, i, 'off'))
         paint(boss.headCore, COLOR.red, 8)
         banner('HEAD CORE EXPOSED', 3000)
@@ -473,7 +498,10 @@ function sync(prev: FightState, s: FightState): void {
   const steam = s.vents.map((v) => s.phase === 'p2' && s.steamOn && !v.broken)
   if (steam.join() !== steamKey) setSteam(fx, steam)
   steamKey = steam.join()
-  if (prev.armState === 'sweep' && s.armState !== 'sweep') sweepArm(boss, 'rest', 800)
+  if (prev.armState === 'sweep' && s.armState !== 'sweep') {
+    sweepArm(boss, 'rest', 800)
+    setArmWarn(fx, false)
+  }
   const shieldUp = (p: FightState) =>
     (p.phase === 'idle' || p.phase === 'intro' || p.phase === 'p1') && p.shieldDownMs <= 0
   if (shieldUp(prev) !== shieldUp(s)) {
@@ -509,6 +537,8 @@ function resetVisuals(): void {
   setSlam(fx, null)
   setSteam(fx, [false, false])
   setWall(fx, null, 0, 0)
+  setArmWarn(fx, false)
+  setSteamWarn(fx, [false, false])
   setGap(fx, null, 0)
   clearDebris(fx)
   chunkAt.clear()
