@@ -4,6 +4,7 @@ import { movePlayerTo } from '~system/RestrictedActions'
 import type { FightEvent, FightState, Vec3 } from '../logic/types.ts'
 import { bladeX, coreOpen, initialState, pickPylon, step } from '../logic/fight.ts'
 import { inBox } from '../logic/hazards.ts'
+import { aimAssisted } from '../logic/aim.ts'
 import {
   ARENA_CENTER,
   ARENA_RADIUS_M,
@@ -278,8 +279,18 @@ function shoot(p: Vector3): void {
   lastShotMs = nowMs
   const onCore = (core: typeof boss.chestCore) =>
     inputSystem.getInputCommand(InputAction.IA_POINTER, PointerEventType.PET_DOWN, core)?.hit?.position
-  const chest = onCore(boss.chestCore)
-  const head = chest ? undefined : onCore(boss.headCore)
+  let chest = onCore(boss.chestCore)
+  let head = chest ? undefined : onCore(boss.headCore)
+  // Missed the collider: aim assist on the open core (the third-person camera cannot pitch up far enough).
+  const open = state.phase === 'p1' && state.shieldDownMs > 0 ? boss.chestCore : state.phase === 'final' && coreOpen(state) ? boss.headCore : null
+  if (!chest && !head && open !== null) {
+    const cam = Transform.get(engine.CameraEntity)
+    const at = Transform.get(open).position
+    if (aimAssisted(Vector3.rotate(Vector3.Forward(), cam.rotation), Vector3.subtract(at, cam.position))) {
+      if (open === boss.chestCore) chest = at
+      else head = at
+    }
+  }
   clicks.chest = !!chest
   clicks.head = !!head
   const to = chest ?? head
