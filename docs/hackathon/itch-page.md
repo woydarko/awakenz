@@ -6,9 +6,9 @@ Draft for the owner to paste into the itch.io jam submission. Wallet addresses g
 Awakenz
 
 ## Short description (tagline)
-A machine titan wakes mid-fight. Break its shield, climb its body, shoot its heart.
+Fight a waking titan on the ground, then climb its body while it tries to shake you off.
 
-Alternatives: "Wake AUGUR, the Engine That Waits. Break its shield from the floor, then climb the titan to end it." / "One boss, five minutes: charge pylons, dodge falling scrap, climb a titan, break its core."
+Alternatives: "The boss is the level: break AUGUR's shield from the floor, then scale the titan to its heart." / "Charge, dodge, climb. Wake a machine titan, then fight your way up its arm to its core."
 
 ## Description
 AUGUR, the Engine That Waits, has been sitting in its foundry arena for a long time. Walk through the gate and it wakes.
@@ -19,7 +19,7 @@ AUGUR, the Engine That Waits, has been sitting in its foundry arena for a long t
 
 **Last stand.** The head core opens and seals. Shoot it while it is open, and keep moving: the free hand comes down wherever you stand.
 
-One fight, start to finish in under five minutes. Three hearts, checkpoints, and the boss keeps the damage you did.
+The boss is the battlefield: first you fight it, then you climb it. Three hearts, checkpoints, and the boss keeps the damage you did.
 
 ## How to play
 - World: **rgl14.dcl.eth**
