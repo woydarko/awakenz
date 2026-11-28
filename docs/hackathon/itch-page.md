@@ -6,7 +6,9 @@ Draft for the owner to paste into the itch.io jam submission. Wallet addresses g
 Awakenz
 
 ## Short description (tagline)
-A sleeping machine titan wakes up mid-fight. Break its shield from the floor, then climb its body to finish it. Under 5 minutes.
+A machine titan wakes mid-fight. Break its shield, climb its body, shoot its heart.
+
+Alternatives: "Wake AUGUR, the Engine That Waits. Break its shield from the floor, then climb the titan to end it." / "One boss, five minutes: charge pylons, dodge falling scrap, climb a titan, break its core."
 
 ## Description
 AUGUR, the Engine That Waits, has been sitting in its foundry arena for a long time. Walk through the gate and it wakes.
