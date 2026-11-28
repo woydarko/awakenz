@@ -56,7 +56,14 @@ export const DRAIN_DELAY_MS = 1500
 
 // Phase 1 attacks and assist
 export const ATTACK_INTERVAL_MS: Record<1 | 2, number> = { 1: 4000, 2: 2800 }
-export const RING_TELEGRAPH_MS = 1000
+// Shockwave (owner 2026-11-28: one jump was too easy): a low wave to jump, then WALL_DELAY_MS later a 3 m energy wall
+// that cannot be jumped, with one gap marked on the floor during the telegraph, ~90 degrees around from the player.
+export const RING_TELEGRAPH_MS = 1400
+export const WALL_DELAY_MS = 700
+export const WALL_SPEED_MPS = 7
+export const WALL_HEIGHT_M = 3
+export const WALL_GAP_DEG: Record<1 | 2, number> = { 1: 60, 2: 45 }
+export const WALL_GAP_OFFSET_DEG = 90
 export const RING_SPEED_MPS = 6
 export const RING_HIT_BAND_M = 0.7
 export const SLAM_DELAY_MS = 1200

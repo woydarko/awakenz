@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { initialState, step, applyHit, rainSpots } from '../src/logic/fight.ts'
-import { ringHits, slamHits } from '../src/logic/hazards.ts'
+import { bearing, ringHits, slamHits, wallHits } from '../src/logic/hazards.ts'
 import {
   ARENA_CENTER,
   ARENA_RADIUS_M,
@@ -13,6 +13,9 @@ import {
   RAIN_RADIUS_M,
   RAIN_STAGGER_MS,
   RING_TELEGRAPH_MS,
+  WALL_DELAY_MS,
+  WALL_GAP_DEG,
+  WALL_SPEED_MPS,
   SLAM_DELAY_MS,
   SLAM_RADIUS_M,
   SHIELD_DOWN_MS
@@ -118,7 +121,7 @@ test('no attacks during shield window', () => {
 })
 
 test('attacks cycle ring, slam, rain, ring', () => {
-  const r = run(p1({ attackCooldownMs: 0, invulnMs: Number.POSITIVE_INFINITY }), input(), 5 * ATTACK_INTERVAL_MS[1])
+  const r = run(p1({ attackCooldownMs: 0, invulnMs: Number.POSITIVE_INFINITY }), input(), 8 * ATTACK_INTERVAL_MS[1])
   const kinds = r.events.flatMap((e) => (e.type === 'AttackTelegraph' ? [e.attack] : []))
   assert.deepEqual(kinds.slice(0, 4), ['ring', 'slam', 'rain', 'ring'])
 })
@@ -155,4 +158,31 @@ test('leaving the arena cancels attacks in flight', () => {
   assert.equal(r.state.slam, null)
   assert.equal(r.state.ringTelegraphMs, null)
   assert.equal(step(r.state, input({ inArena: false }), 100).events.length, 0)
+})
+
+test('shockwave telegraph marks a wall gap 90 degrees around from the player, alternating sides', () => {
+  const pos = offset(ARENA_CENTER, 10) // bearing 90 (+x)
+  let r = step(p1({ attackCooldownMs: 0 }), input({ playerPos: pos }), 100)
+  assert.equal(bearing(pos), 90)
+  assert.equal(r.state.wallGapDeg, 180)
+  r = run(r.state, input({ playerPos: pos, inArena: true }), RING_TELEGRAPH_MS)
+  assert.ok(r.state.wall)
+  const next = step(p1({ attackCooldownMs: 0, wallSide: -1 }), input({ playerPos: pos }), 100)
+  assert.equal(next.state.wallGapDeg, 0)
+})
+
+test('energy wall cannot be jumped but the gap is safe', () => {
+  const gap = 0 // toward -z
+  const at = (deg: number, y = 0) => {
+    const a = (deg * Math.PI) / 180
+    return { x: ARENA_CENTER.x + 10 * Math.sin(a), y, z: ARENA_CENTER.z - 10 * Math.cos(a) }
+  }
+  assert.equal(wallHits(at(90, 1.2), 10, gap, WALL_GAP_DEG[1]), true) // jumping does not help
+  assert.equal(wallHits(at(20), 10, gap, WALL_GAP_DEG[1]), false) // inside the 60 degree gap
+  assert.equal(wallHits(at(-40), 10, gap, WALL_GAP_DEG[1]), true)
+  assert.equal(wallHits(at(-40), 10, gap, 90), false)
+  // In the state machine: the wall starts after WALL_DELAY_MS and hits a grounded player out of the gap.
+  const s = p1({ wall: { radius: 0, delayMs: WALL_DELAY_MS }, wallGapDeg: gap })
+  const r = run(s, input({ playerPos: at(180) }), WALL_DELAY_MS + (10 / WALL_SPEED_MPS) * 1000 + 100)
+  assert.ok(r.events.some((e) => e.type === 'PlayerHit' && e.cause === 'wall'))
 })

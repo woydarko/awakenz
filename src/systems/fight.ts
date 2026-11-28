@@ -10,6 +10,7 @@ import {
   ARM_TELEGRAPH_MS,
   CONTROLS_CARD_MS,
   PYLON_LAYOUTS,
+  WALL_GAP_DEG,
   RAIN_DELAY_MS,
   RAIN_RADIUS_M,
   RING_TELEGRAPH_MS,
@@ -43,7 +44,9 @@ import {
   setRing,
   setSlam,
   setSlapMark,
-  setSteam
+  setGap,
+  setSteam,
+  setWall
 } from '../scene/effects.ts'
 import { music, sfx, voice } from '../scene/audio.ts'
 import { LINES, type LineId } from '../logic/lines.ts'
@@ -99,6 +102,7 @@ function laterAttack(ms: number, fn: () => void): void {
 const chunkAt = new Map<string, Entity>() // landing spot -> the scrap chunk falling on it
 const spotKey = (p: Vec3) => `${p.x.toFixed(2)},${p.z.toFixed(2)}`
 let rainKey = ''
+let wallTips = 0
 // Where the attacking (left) fist meets the floor for the shockwave: in front of the titan's left shoulder.
 const FIST_SPOT: Vec3 = { x: 29, y: 0, z: 16 }
 
@@ -273,6 +277,7 @@ function applyEvents(events: FightEvent[]): void {
         break
       case 'AttackTelegraph': {
         sfx('rumble')
+        if (e.attack === 'ring' && wallTips++ < 2) flash('Jump the wave, then run to the cyan gap', 2500)
         // Slam: the arm swings toward the circle and a big scrap block drops onto it from the sky.
         // Ring: the fist hits the floor in front and the shockwave goes out.
         // Rain: the fist pounds the floor and scrap rains down on every circle, one after another.
@@ -457,6 +462,8 @@ function applyEvents(events: FightEvent[]): void {
 // Visuals derived from state; each one writes only when its value changes.
 function sync(prev: FightState, s: FightState): void {
   setRing(fx, s.ring ? s.ring.radius : s.ringTelegraphMs !== null ? 1.5 : null)
+  setWall(fx, s.wall && s.wall.delayMs <= 0 ? s.wall.radius : null, s.wallGapDeg ?? 0, WALL_GAP_DEG[s.round])
+  setGap(fx, s.wallGapDeg, WALL_GAP_DEG[s.round])
   const sk = s.slam ? `${s.slam.at.x},${s.slam.at.z}` : ''
   if (sk !== slamKey) setSlam(fx, s.slam ? s.slam.at : null)
   slamKey = sk
@@ -501,6 +508,8 @@ function resetVisuals(): void {
   setRing(fx, null)
   setSlam(fx, null)
   setSteam(fx, [false, false])
+  setWall(fx, null, 0, 0)
+  setGap(fx, null, 0)
   clearDebris(fx)
   chunkAt.clear()
   slamKey = ''

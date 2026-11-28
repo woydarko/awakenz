@@ -51,6 +51,7 @@ export function objectiveText(s: FightState, inArena: boolean): string {
 export function hitLabel(cause: HitCause): string {
   return {
     ring: 'Shockwave. Jump it',
+    wall: 'Energy wall. Run to the cyan gap',
     slam: 'Falling scrap. Keep moving',
     rain: 'Debris. Watch the circles',
     steam: 'Steam',

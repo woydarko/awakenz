@@ -33,6 +33,9 @@ export interface FightState {
   nextAttack: AttackKind
   ring: { radius: number } | null
   ringTelegraphMs: number | null
+  wall: { radius: number; delayMs: number } | null // energy wall behind the shockwave
+  wallGapDeg: number | null // gap direction (0 = -z, 90 = +x), set at the telegraph, cleared when the wall is gone
+  wallSide: number // +1/-1: which side of the player the next gap goes
   slam: { at: Vec3; remainingMs: number } | null
   rain: { at: Vec3; remainingMs: number }[] // debris still falling (empty = none)
   pylonLayout: number // index into PYLON_LAYOUTS; advances every time the shield comes back
@@ -49,7 +52,7 @@ export interface FightState {
   coreHits: number // Spark bolts landed on the open core (resets with the shield window)
   onBossMs: number // phase 1: time spent standing on the seated boss (shrug-off timer)
 }
-export type HitCause = 'ring' | 'slam' | 'rain' | 'steam' | 'jet' | 'slap' | 'arm' | 'floor'
+export type HitCause = 'ring' | 'wall' | 'slam' | 'rain' | 'steam' | 'jet' | 'slap' | 'arm' | 'floor'
 export interface FrameInput {
   playerPos: Vec3
   inArena: boolean

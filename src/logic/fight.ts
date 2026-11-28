@@ -50,6 +50,10 @@ import {
   CHECKPOINT_POS,
   DRAIN_DELAY_MS,
   FIRST_ATTACK_DELAY_MS,
+  WALL_DELAY_MS,
+  WALL_GAP_DEG,
+  WALL_GAP_OFFSET_DEG,
+  WALL_SPEED_MPS,
   INTRO_MS,
   INVULN_MS,
   MAX_DT_MS,
@@ -59,7 +63,7 @@ import {
   PYLON_RANGE_M,
   SHIELD_DOWN_MS
 } from './constants.ts'
-import { dist2d, inBox, isGrounded, rainHits, ringHits, slamHits } from './hazards.ts'
+import { bearing, dist2d, inBox, isGrounded, rainHits, ringHits, slamHits, wallHits } from './hazards.ts'
 
 // Float slack so N frames of dt/T reach exactly 1 at T ms.
 const FULL = 1 - 1e-9
@@ -88,6 +92,9 @@ export function initialState(): FightState {
     nextAttack: 'ring',
     ring: null,
     ringTelegraphMs: null,
+    wall: null,
+    wallGapDeg: null,
+    wallSide: 1,
     slam: null,
     vents: [0, 1].map(() => ({ progress: 0, broken: false })),
     steamOn: false,
@@ -196,11 +203,21 @@ function stepAttacks(s: FightState, input: FrameInput, dt: number, events: Fight
     if (s.ring.radius > ARENA_RADIUS_M) s.ring = null
     else if (ringHits(input.playerPos, s.ring.radius)) applyHit(s, events, 'ring')
   }
+  if (s.wall) {
+    if (s.wall.delayMs > 0) s.wall.delayMs -= dt
+    else s.wall.radius += (WALL_SPEED_MPS * dt) / 1000
+    if (s.wall.radius > ARENA_RADIUS_M) {
+      s.wall = null
+      s.wallGapDeg = null
+    } else if (s.wall.radius > 0 && wallHits(input.playerPos, s.wall.radius, s.wallGapDeg ?? 0, WALL_GAP_DEG[s.round]))
+      applyHit(s, events, 'wall')
+  }
   if (s.ringTelegraphMs !== null) {
     s.ringTelegraphMs -= dt
     if (s.ringTelegraphMs <= 0) {
       s.ringTelegraphMs = null
       s.ring = { radius: 0 }
+      s.wall = { radius: 0, delayMs: WALL_DELAY_MS }
       s.attackCooldownMs = interval
       events.push({ type: 'AttackFired', attack: 'ring', at: ARENA_CENTER })
       return
@@ -229,11 +246,13 @@ function stepAttacks(s: FightState, input: FrameInput, dt: number, events: Fight
     s.attackCooldownMs = interval
   }
   // No new attacks while the shield is down; in-flight ones finish.
-  if (s.shieldDownMs > 0 || s.ringTelegraphMs !== null || s.slam) return
+  if (s.shieldDownMs > 0 || s.ringTelegraphMs !== null || s.slam || s.wall) return
   s.attackCooldownMs -= dt
   if (s.attackCooldownMs > 0) return
   if (s.nextAttack === 'ring') {
     s.ringTelegraphMs = RING_TELEGRAPH_MS
+    s.wallGapDeg = (((bearing(input.playerPos) + s.wallSide * WALL_GAP_OFFSET_DEG) % 360) + 360) % 360
+    s.wallSide = -s.wallSide
     events.push({ type: 'AttackTelegraph', attack: 'ring', at: ARENA_CENTER })
     s.nextAttack = 'slam'
   } else if (s.nextAttack === 'slam') {
@@ -270,9 +289,11 @@ export function rainSpots(center: Vec3, n: number): Vec3[] {
 
 // Leaving the arena mid-fight drops every attack in flight, so the boss rests instead of freezing mid-swing.
 function cancelAttacks(s: FightState, events: FightEvent[]): void {
-  if (s.ring === null && s.ringTelegraphMs === null && s.slam === null && !s.rain.length) return
+  if (s.ring === null && s.ringTelegraphMs === null && s.slam === null && !s.rain.length && s.wall === null) return
   s.ring = null
   s.ringTelegraphMs = null
+  s.wall = null
+  s.wallGapDeg = null
   s.slam = null
   s.rain = []
   s.attackCooldownMs = FIRST_ATTACK_DELAY_MS
@@ -324,7 +345,10 @@ function startTransform(s: FightState, events: FightEvent[]): void {
   s.phaseMs = 0
   s.ring = null
   s.ringTelegraphMs = null
+  s.wall = null
+  s.wallGapDeg = null
   s.slam = null
+  s.rain = []
   s.checkpoint = 'foot'
   events.push({ type: 'TransformStarted' })
   events.push({ type: 'Respawn', checkpoint: 'foot', at: CHECKPOINT_POS.foot })
@@ -455,6 +479,7 @@ function copyState(p: FightState): FightState {
     ...p,
     pylons: p.pylons.map((y) => ({ ...y })),
     ring: p.ring && { ...p.ring },
+    wall: p.wall && { ...p.wall },
     slam: p.slam && { at: { ...p.slam.at }, remainingMs: p.slam.remainingMs },
     rain: p.rain.map((r) => ({ at: { ...r.at }, remainingMs: r.remainingMs })),
     vents: p.vents.map((v) => ({ ...v })),

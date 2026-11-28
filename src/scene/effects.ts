@@ -1,4 +1,4 @@
-import { EasingFunction, Entity, Transform, Tween, VisibilityComponent } from '@dcl/sdk/ecs'
+import { EasingFunction, engine, Entity, Transform, Tween, VisibilityComponent } from '@dcl/sdk/ecs'
 import { Quaternion, Vector3 } from '@dcl/sdk/math'
 import type { Vec3 } from '../logic/types.ts'
 import {
@@ -9,7 +9,8 @@ import {
   SLAM_RADIUS_M,
   SLAP_POS,
   SLAP_RADIUS_M,
-  STEAM_ZONES
+  STEAM_ZONES,
+  WALL_HEIGHT_M
 } from '../logic/constants.ts'
 import { COLOR, part, show } from './arena.ts'
 
@@ -25,7 +26,15 @@ export interface EffectRefs {
   rain: Entity[] // red circles where debris will land
   chunks: Entity[] // falling scrap (slam + rain)
   bursts: Entity[] // flat flash on the floor where something lands
+  wall: Entity[] // energy wall segments behind the shockwave
+  gap: Entity // pivot at the arena centre, turned to face the wall gap
+  gapEdges: Entity[] // two cyan lines on the floor bounding the gap
+  gapFill: Entity[] // faint cyan strips inside the gap
 }
+
+const WALL_SEGMENTS = 60
+const GAP_FROM_M = 9 // gap marker runs from the titan's feet to the rim
+const GAP_TO_M = 30
 
 // Falling scrap: visual only, the hit test is in src/logic. FALL_MS is how long a chunk drops before it lands.
 export const FALL_MS = 550
@@ -94,7 +103,19 @@ export function buildEffects(): EffectRefs {
     show(b, false)
     return b
   })
-  return { ring, slam, steam, jets, jetWarn, slap, rain, chunks, bursts }
+  const wall = Array.from({ length: WALL_SEGMENTS }, () => {
+    const w = part(Vector3.Zero(), Vector3.One(), COLOR.red, { emissive: 3, alpha: 0.75 })
+    show(w, false)
+    return w
+  })
+  const gap = engine.addEntity()
+  Transform.create(gap, { position: Vector3.create(ARENA_CENTER.x, 0, ARENA_CENTER.z) })
+  const strip = (emissive: number, alpha: number) =>
+    part(Vector3.Zero(), Vector3.One(), COLOR.cyan, { emissive, alpha, parent: gap })
+  const gapEdges = [strip(3, 0.9), strip(3, 0.9)]
+  const gapFill = Array.from({ length: 5 }, () => strip(1, 0.25))
+  VisibilityComponent.createOrReplace(gap, { visible: false, propagateToChildren: true })
+  return { ring, slam, steam, jets, jetWarn, slap, rain, chunks, bursts, wall, gap, gapEdges, gapFill }
 }
 
 // Shockwave as a circle of segments; the hit band is its edge, so a filled disc would mislead.
@@ -194,4 +215,59 @@ export function clearDebris(fx: EffectRefs): void {
 
 function showTree(e: Entity, visible: boolean): void {
   VisibilityComponent.createOrReplace(e, { visible, propagateToChildren: true })
+}
+
+// Bearing (0 = toward -z, 90 = +x) to a floor point at radius r.
+const around = (deg: number, r: number) => {
+  const a = (deg * Math.PI) / 180
+  return Vector3.create(ARENA_CENTER.x + r * Math.sin(a), 0, ARENA_CENTER.z - r * Math.cos(a))
+}
+
+// Energy wall at `radius` with a gap of `widthDeg` centred on `gapDeg`; null hides it.
+let wallShown = false
+export function setWall(fx: EffectRefs, radius: number | null, gapDeg: number, widthDeg: number): void {
+  if (radius === null) {
+    if (wallShown) fx.wall.forEach((w) => show(w, false))
+    wallShown = false
+    return
+  }
+  wallShown = true
+  const seg = 360 / WALL_SEGMENTS
+  fx.wall.forEach((w, i) => {
+    const deg = i * seg
+    const off = Math.abs(((deg - gapDeg + 540) % 360) - 180)
+    const inGap = off < widthDeg / 2
+    show(w, !inGap)
+    if (inGap) return
+    const t = Transform.getMutable(w)
+    const p = around(deg, radius)
+    t.position = Vector3.create(p.x, WALL_HEIGHT_M / 2, p.z)
+    t.rotation = Quaternion.fromEulerDegrees(0, -deg, 0) // local +x along the tangent
+    t.scale = Vector3.create(Math.max(0.3, (2 * Math.PI * radius) / WALL_SEGMENTS), WALL_HEIGHT_M, 0.25)
+  })
+}
+
+// Cyan wedge on the floor marking the wall gap (the only way through); null hides it.
+let gapKey = ''
+export function setGap(fx: EffectRefs, gapDeg: number | null, widthDeg: number): void {
+  const key = gapDeg === null ? '' : `${gapDeg.toFixed(1)}:${widthDeg}`
+  if (key === gapKey) return
+  gapKey = key
+  VisibilityComponent.createOrReplace(fx.gap, { visible: gapDeg !== null, propagateToChildren: true })
+  if (gapDeg === null) return
+  // Children lie along the pivot's local +z; yaw 180 - gapDeg turns local +z to the gap bearing.
+  Transform.getMutable(fx.gap).rotation = Quaternion.fromEulerDegrees(0, 180 - gapDeg, 0)
+  const len = GAP_TO_M - GAP_FROM_M
+  const mid = (GAP_FROM_M + GAP_TO_M) / 2
+  const place = (e: Entity, deg: number, width: number) => {
+    const a = (deg * Math.PI) / 180
+    const t = Transform.getMutable(e)
+    t.position = Vector3.create(mid * Math.sin(a), 0.07, mid * Math.cos(a))
+    t.rotation = Quaternion.fromEulerDegrees(0, deg, 0)
+    t.scale = Vector3.create(width, 0.03, len)
+  }
+  const half = widthDeg / 2
+  place(fx.gapEdges[0], -half, 0.4)
+  place(fx.gapEdges[1], half, 0.4)
+  fx.gapFill.forEach((f, i) => place(f, -half + ((i + 0.5) * widthDeg) / fx.gapFill.length, 1.2))
 }
