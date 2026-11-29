@@ -77,7 +77,17 @@ export function animateBoss(b: BossRefs, mode: Mode, nowMs: number, dtMs: number
     const f = follow(pose(m), hb, h.pos, r)
     if (m.e === b.headCore && floatAt >= 0) f.pos = Vector3.add(f.pos, Vector3.create(0, floatLift(nowMs), 0))
     set(m.e, f.pos, f.rot)
+    if (m.e !== b.headCore) continue
+    swellNow += (swellTo - swellNow) * Math.min(1, dtMs / 150)
+    Transform.getMutable(m.e).scale = Vector3.scale(pose(m).scale, swellNow)
   }
+}
+
+// Overload: the freed core swells with every relay beam (1 = normal size).
+let swellTo = 1
+let swellNow = 1
+export function setCoreSwell(mult: number): void {
+  swellTo = mult
 }
 
 // --- Final: with both vents broken the head core tears loose and hovers over the head, bobbing.
@@ -98,6 +108,8 @@ export function resetBossAnim(): void {
   flinchAt = -1e9
   headYaw = 0
   floatAt = -1
+  swellTo = 1
+  swellNow = 1
 }
 
 // --- A1: phase-1 arm attacks in the seated pose. The arm (upper + fore) turns as one about the shoulder joint.
