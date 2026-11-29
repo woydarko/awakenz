@@ -207,7 +207,7 @@ export function buildEffects(): EffectRefs {
   }
 }
 
-// --- Particles. Budget (particle-system skill): 7 emitters, maxParticles 2*120 + 3*90 + 160 + 70 = 740 <= 1000.
+// --- Particles. Budget (particle-system skill): 7 emitters, maxParticles 2*120 + 3*90 + 160 + 90 = 760 <= 1000.
 const PUFF = { src: 'images/puff.png' }
 const UP = Quaternion.fromEulerDegrees(-90, 0, 0) // cone emits along local +Z; this turns it to +Y
 const rgba = (r: number, g: number, b: number, a: number) => Color4.create(r, g, b, a)
@@ -238,24 +238,25 @@ const JET: PBParticleSystem = {
 const SMOKE: PBParticleSystem = {
   ...STEAM,
   active: true,
-  rate: 14,
+  rate: 18,
   lifetime: 4,
   gravity: -0.05,
-  initialSize: { start: 0.9, end: 1.4 },
-  sizeOverTime: { start: 1, end: 3.2 },
+  initialSize: { start: 1, end: 1.6 },
+  sizeOverTime: { start: 1, end: 3.4 },
   initialVelocitySpeed: { start: 0.8, end: 1.4 },
   additionalForce: Vector3.create(0.3, 0, 0.15),
-  initialColor: { start: rgba(0.12, 0.11, 0.1, 0.75), end: rgba(0.25, 0.22, 0.2, 0.75) },
+  // Mid grey, not black: black smoke vanished against the dark titan and the arena wall (Explorer check 11-29).
+  initialColor: { start: rgba(0.32, 0.3, 0.28, 0.7), end: rgba(0.45, 0.42, 0.4, 0.7) },
   colorOverTime: { start: rgba(1, 1, 1, 1), end: rgba(1, 1, 1, 0) }
 }
 const DUST: PBParticleSystem = {
   active: false,
-  rate: 500,
+  rate: 800,
   maxParticles: 160,
   lifetime: 0.9,
   gravity: 0.5,
-  initialSize: { start: 0.35, end: 0.8 },
-  sizeOverTime: { start: 1, end: 2.2 },
+  initialSize: { start: 0.5, end: 1.1 },
+  sizeOverTime: { start: 1, end: 2.5 },
   initialVelocitySpeed: { start: 2.5, end: 6 },
   initialColor: { start: rgba(1, 0.55, 0.2, 1), end: rgba(0.45, 0.4, 0.36, 0.9) },
   colorOverTime: { start: rgba(1, 1, 1, 1), end: rgba(1, 1, 1, 0) },
@@ -266,11 +267,11 @@ const DUST: PBParticleSystem = {
 }
 const AURA: PBParticleSystem = {
   active: false,
-  rate: 45,
-  maxParticles: 70,
+  rate: 65,
+  maxParticles: 90,
   lifetime: 1.3,
   gravity: -0.25,
-  initialSize: { start: 0.25, end: 0.5 },
+  initialSize: { start: 0.45, end: 0.85 },
   sizeOverTime: { start: 1, end: 0 },
   initialVelocitySpeed: { start: 0.3, end: 0.9 },
   initialColor: { start: rgba(1, 0.25, 0.1, 1), end: rgba(1, 0.6, 0.2, 1) },
@@ -313,7 +314,7 @@ export function setVentSmoke(fx: EffectRefs, i: number, on: boolean): void {
 export function dustAt(fx: EffectRefs, at: Vec3, later: (ms: number, fn: () => void) => void): void {
   Transform.getMutable(fx.dust).position = Vector3.create(at.x, at.y + 0.4, at.z)
   emit(fx.dust, true)
-  later(140, () => emit(fx.dust, false))
+  later(180, () => emit(fx.dust, false))
 }
 
 // Embers around the head core (null = off). Called every frame to follow the bobbing core.
