@@ -75,9 +75,15 @@ Walk through the gate and AUGUR wakes. The fight has three parts.
 
 ### 3. Last stand
 
-- The head core is exposed but **opens and seals in a cycle**. Bolts on the sealed core glance off. It needs **10 bolts**.
+- The head core is exposed but **opens and seals in a cycle**. Bolts on the sealed core glance off. It needs **6 bolts**.
 - AUGUR's free hand smashes wherever you stand: a red circle closes on you, then a block of scrap lands on it. Keep moving between shots.
-- Break the core and AUGUR collapses. The victory card shows your clear time and deaths.
+
+### 4. Overload
+
+- The core tears free and hangs over AUGUR's head. **Eight platforms rise in a ring** around it.
+- The core **locks onto the platform you stand on**: a red line and a closing ring, then a white-hot lance blows the platform out from under you. Keep jumping.
+- One platform carries a **glowing cyan relay**. Stand on it until its ring closes and it beams the core. Three relays: the third fires all three beams at once and the core detonates.
+- AUGUR collapses. The victory card shows your clear time and deaths.
 
 <table>
 <tr>
@@ -120,6 +126,7 @@ Every attack is telegraphed, and every hit comes from something you can see.
 | **Steam vents** | 2 | Vent plates turn red | Step off the plate during the burst |
 | **Arm sweep** | 2, final | The back deck turns red, a cyan safe spot lights up | Get to the safe spot, or stay out of the blade's path |
 | **Smash** | Final | A red circle closes on your position | Keep moving between shots |
+| **Core lance** | Overload | A red line from the core and a red ring closing on your platform | Jump to another platform before the ring closes |
 
 <table>
 <tr>

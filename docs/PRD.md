@@ -55,7 +55,8 @@
 - F-05: three attacks cycle: shockwave (low wave to jump, then a 3 m energy wall with one gap marked by a cyan wedge), slam (scrap block drops on the red circle) and debris rain (5 circles around the player). Every hit has a visible attacker and a red warning; slam and rain also warn in text. Leaving the arena cancels attacks in flight.
 - F-07: no teleport at the transform: a cyan beacon marks the planted hand and the floor goes live 6 s after the titan rises (12 s in all, with a countdown).
 - F-08: arm sweep is a red-hot blade crossing the back deck that hits only where it is; steam and jet warnings are full-height red columns; the slap circle shrinks to the hit.
-- F-09: last stand: the head core opens 2.4 s / seals 1.6 s and takes 10 bolts; the free hand smashes the player's spot every 3.2 s (closing circle, scrap block); the sweep continues 30% faster.
+- F-09: last stand: the head core opens 2.4 s / seals 1.6 s and takes 6 bolts; the free hand smashes the player's spot every 3.2 s (closing circle, scrap block); the sweep continues 30% faster.
+- F-09 (2026-11-29, overload finale): after the 6th head bolt the core floats free and 8 platforms rise in a ring around it; the core lances the player's platform (1.5 s telegraph, platform down 4 s, at most 3 down); 3 relays charged by standing 1.2 s beam the core; the third re-fires all three beams and the core detonates, then the collapse and VICTORY. The clear time stops at the third relay. Spec: docs/superpowers/specs/2026-11-29-overload-finale-design.md.
 - F-10: arena radius 30 m in a 7x7-parcel engine yard; storm-foundry sky; card HUD (Cinzel boss name, Barlow body); 150 BPM code-made music; Spark drone with tracer, muzzle and impact effects. Measured 2026-11-28: 361 entities, 109,864 triangles (cap 490,000 for 49 parcels), 2 textures.
 
 ## Success measures

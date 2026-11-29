@@ -19,6 +19,8 @@ AUGUR, the Engine That Waits, has been sitting in its foundry arena for a long t
 
 **Last stand.** The head core opens and seals. Shoot it while it is open, and keep moving: the free hand comes down wherever you stand.
 
+**Overload.** The core tears free and a ring of platforms rises around it. It locks onto the platform under you and lances it out of the sky, so you never stop jumping. Charge three glowing relays and their beams converge on the core until it detonates.
+
 The boss is the battlefield: first you fight it, then you climb it. Three hearts, checkpoints, and the boss keeps the damage you did.
 
 ## How to play
