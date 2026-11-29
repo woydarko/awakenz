@@ -103,7 +103,11 @@ export function buildEffects(): EffectRefs {
   show(slap, false)
   const rd = RAIN_RADIUS_M * 2
   const rain = Array.from({ length: RAIN_COUNT }, () => {
-    const m = part(Vector3.Zero(), Vector3.create(rd, 0.04, rd), COLOR.red, { shape: 'cylinder', emissive: 1, alpha: 0.6 })
+    const m = part(Vector3.Zero(), Vector3.create(rd, 0.04, rd), COLOR.red, {
+      shape: 'cylinder',
+      emissive: 1,
+      alpha: 0.6
+    })
     show(m, false)
     return m
   })
@@ -111,7 +115,10 @@ export function buildEffects(): EffectRefs {
   const chunks = Array.from({ length: RAIN_COUNT + 2 }, () => {
     // Red-hot scrap: dark steel on the dark titan did not read, a dull glow does (owner 2026-11-28).
     const c = part(Vector3.Zero(), Vector3.One(), COLOR.red, { emissive: 0.5 })
-    const strip = part(Vector3.create(0, 0.52, 0), Vector3.create(1.02, 0.08, 0.3), COLOR.white, { emissive: 1.5, parent: c })
+    const strip = part(Vector3.create(0, 0.52, 0), Vector3.create(1.02, 0.08, 0.3), COLOR.white, {
+      emissive: 1.5,
+      parent: c
+    })
     VisibilityComponent.deleteFrom(strip)
     showTree(c, false)
     return c
@@ -177,8 +184,26 @@ export function buildEffects(): EffectRefs {
   Transform.create(aura, { position: Vector3.create(ARENA_CENTER.x, -5, ARENA_CENTER.z) })
   ParticleSystem.create(aura, AURA)
   return {
-    ring, slam, steam, jets, jetWarn, slap, rain, chunks, bursts, wall, gap, gapEdges, gapFill, armZone, safeSpot, steamWarn,
-    target, blade, dust, aura
+    ring,
+    slam,
+    steam,
+    jets,
+    jetWarn,
+    slap,
+    rain,
+    chunks,
+    bursts,
+    wall,
+    gap,
+    gapEdges,
+    gapFill,
+    armZone,
+    safeSpot,
+    steamWarn,
+    target,
+    blade,
+    dust,
+    aura
   }
 }
 
@@ -202,7 +227,13 @@ const STEAM: PBParticleSystem = {
   shape: ParticleSystem.Shape.Cone({ angle: 12, radius: 0.9 }),
   simulationSpace: PBParticleSystem_SimulationSpace.PSS_WORLD
 }
-const JET: PBParticleSystem = { ...STEAM, maxParticles: 90, rate: 75, lifetime: 1, initialVelocitySpeed: { start: 4, end: 5 } }
+const JET: PBParticleSystem = {
+  ...STEAM,
+  maxParticles: 90,
+  rate: 75,
+  lifetime: 1,
+  initialVelocitySpeed: { start: 4, end: 5 }
+}
 // A broken vent smokes black for the rest of the fight.
 const SMOKE: PBParticleSystem = {
   ...STEAM,
@@ -268,7 +299,8 @@ function emit(e: Entity, on: boolean): void {
 const ventMode: ('off' | 'steam' | 'smoke')[] = ['off', 'off']
 function ventFx(fx: EffectRefs, i: number, mode: 'off' | 'steam' | 'smoke'): void {
   if (ventMode[i] === mode) return
-  if (mode === 'smoke' || ventMode[i] === 'smoke') ParticleSystem.createOrReplace(fx.steam[i], mode === 'smoke' ? SMOKE : STEAM)
+  if (mode === 'smoke' || ventMode[i] === 'smoke')
+    ParticleSystem.createOrReplace(fx.steam[i], mode === 'smoke' ? SMOKE : STEAM)
   ventMode[i] = mode
   emit(fx.steam[i], mode !== 'off')
 }
@@ -329,7 +361,14 @@ export function setSlapMark(fx: EffectRefs, at: Vec3 | null, ms = 0): void {
   if (!at) return
   Transform.getMutable(fx.slap).position = Vector3.create(at.x, at.y + 0.1, at.z)
   const d = SLAP_RADIUS_M * 2
-  if (ms > 0) Tween.setScale(fx.slap, Vector3.create(d * 2.2, 0.04, d * 2.2), Vector3.create(d, 0.04, d), ms, EasingFunction.EF_LINEAR)
+  if (ms > 0)
+    Tween.setScale(
+      fx.slap,
+      Vector3.create(d * 2.2, 0.04, d * 2.2),
+      Vector3.create(d, 0.04, d),
+      ms,
+      EasingFunction.EF_LINEAR
+    )
 }
 
 // Arm sweep warning: red over the back deck plus the cyan safe spot on the shoulder pad.
