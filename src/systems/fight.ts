@@ -557,6 +557,10 @@ function applyEvents(events: FightEvent[]): void {
         say('final')
         break
       case 'CollapseStarted':
+        // The last bolt can land mid-smash: no AttackFired follows, so clear its red circle and falling scrap here.
+        setSlapMark(fx, null)
+        clearDebris(fx)
+        chunkAt.clear()
         say('defeat')
         fallApart(boss)
         sfx('rumble')

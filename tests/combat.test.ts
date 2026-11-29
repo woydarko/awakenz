@@ -12,7 +12,8 @@ import {
   FIRST_ATTACK_DELAY_MS,
   SHIELD_DOWN_MS,
   SHRUG_MS,
-  SLAM_DELAY_MS
+  SLAM_DELAY_MS,
+  STEADY_MS
 } from '../src/logic/constants.ts'
 import type { FightEvent, FightState, Vec3 } from '../src/logic/types.ts'
 import { input, run, types } from './helpers.ts'
@@ -126,7 +127,9 @@ test('final smash lands where the player stood when it was telegraphed', () => {
     bossHp: 0,
     timerRunning: true,
     introSeen: true,
-    smashCooldownMs: 0
+    smashCooldownMs: 0,
+    lastY: deck.y,
+    steadyMs: STEADY_MS
   }
   const r = step(s, input({ playerPos: deck }), 16)
   assert.deepEqual(
@@ -138,4 +141,23 @@ test('final smash lands where the player stood when it was telegraphed', () => {
   const away = run(r.state, input({ playerPos: { ...deck, x: deck.x + 3 } }), SMASH_DELAY_MS + 50)
   assert.equal(causes(away.events).length, 0)
   assert.ok(away.state.smashCooldownMs > SMASH_EVERY_MS - 200)
+})
+
+test('final smash waits for a jump to land, then locks on the deck, not the air', () => {
+  const deck = { x: 24, y: 17, z: 28 }
+  let s: FightState = { ...initialState(), phase: 'final', bossHp: 0, timerRunning: true, introSeen: true, smashCooldownMs: 0, lastY: deck.y }
+  const telegraphs: FightEvent[] = []
+  // jump arc: up 1.2 m and back down over ~600 ms, then stand still
+  for (let t = 16; t <= 600; t += 16) {
+    const y = deck.y + 1.2 * Math.sin((Math.PI * t) / 600)
+    const r = step(s, input({ playerPos: { ...deck, y } }), 16)
+    telegraphs.push(...r.events.filter((e) => e.type === 'AttackTelegraph'))
+    s = r.state
+  }
+  assert.deepEqual(telegraphs, [])
+  const landed = run(s, input({ playerPos: deck }), STEADY_MS + 150) // first frame on the deck resets the hold
+  assert.deepEqual(
+    landed.events.filter((e) => e.type === 'AttackTelegraph'),
+    [{ type: 'AttackTelegraph', attack: 'smash', at: deck }]
+  )
 })

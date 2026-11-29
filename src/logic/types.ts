@@ -43,6 +43,8 @@ export interface FightState {
   coreCycleMs: number // final: open for CORE_OPEN_MS, then sealed for CORE_SHUT_MS
   smash: { at: Vec3; remainingMs: number } | null // final: the hand coming down where the player stood
   smashCooldownMs: number
+  lastY: number // final: player height last frame
+  steadyMs: number // final: how long the player's height has held (no jump or fall under way)
   rainCount: number // rains so far; turns the scatter pattern so it never repeats exactly
   vents: Vent[]
   steamOn: boolean

@@ -158,4 +158,8 @@ export const FINAL_ARM_FACTOR = 0.7
 export const SMASH_EVERY_MS = 3200
 export const SMASH_DELAY_MS = 1100
 export const SMASH_RADIUS_M = 2.2
+// The smash only locks on once the player's height has held for STEADY_MS (within STEADY_EPS_M a frame), so a jump
+// never sets its landing spot in mid-air: the scrap would land and lie there floating.
+export const STEADY_MS = 150
+export const STEADY_EPS_M = 0.02
 export const COLLAPSE_MS = 4000

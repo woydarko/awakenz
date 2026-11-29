@@ -58,6 +58,8 @@ import {
   FINAL_CORE_HITS,
   SMASH_DELAY_MS,
   SMASH_EVERY_MS,
+  STEADY_EPS_M,
+  STEADY_MS,
   SMASH_RADIUS_M,
   WALL_DELAY_MS,
   WALL_GAP_DEG,
@@ -119,7 +121,9 @@ export function initialState(): FightState {
     coreCycleMs: 0,
     smash: null,
     smashCooldownMs: SMASH_EVERY_MS,
-    rainCount: 0,
+    lastY: 0,
+    steadyMs: 0,
+rainCount: 0,
     pylonLayout: 0,
     coreHits: 0,
     onBossMs: 0
@@ -492,6 +496,8 @@ function stepFinal(s: FightState, input: FrameInput, dt: number, events: FightEv
       }
     }
   }
+  s.steadyMs = Math.abs(pos.y - s.lastY) < STEADY_EPS_M ? s.steadyMs + dt : 0
+  s.lastY = pos.y
   stepCycles(s, dt, events)
   if (stepFall(s, pos, events)) return
   if (bladeHits(s, pos)) applyHit(s, events, 'arm')
@@ -507,7 +513,7 @@ function stepFinal(s: FightState, input: FrameInput, dt: number, events: FightEv
     return
   }
   s.smashCooldownMs -= dt
-  if (s.smashCooldownMs > 0) return
+  if (s.smashCooldownMs > 0 || s.steadyMs < STEADY_MS) return
   const at = { ...pos }
   s.smash = { at, remainingMs: SMASH_DELAY_MS }
   events.push({ type: 'AttackTelegraph', attack: 'smash', at })
