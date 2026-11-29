@@ -24,7 +24,7 @@ import { C, EDGE, FACE, RADIUS, SPACE, TYPE } from './ui/tokens.ts'
 // (explorer minimap/chat); the root has no mouse handlers; only Play Again is interactive.
 
 const phase2 = (s: FightState) =>
-  s.phase === 'transform' || s.phase === 'p2' || s.phase === 'final' || s.phase === 'collapse'
+  s.phase === 'transform' || s.phase === 'p2' || s.phase === 'final' || s.phase === 'overload' || s.phase === 'collapse'
 
 function clock(ms: number): string {
   const t = Math.floor(ms / 1000)

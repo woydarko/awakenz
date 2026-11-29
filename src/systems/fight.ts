@@ -44,6 +44,7 @@ import {
   fallApart,
   flinch,
   floatHeadCore,
+  setCoreSwell,
   resetBossAnim,
   armSlapKneel,
   ATTACK_ARM
@@ -52,6 +53,7 @@ import {
   buildEffects,
   clearDebris,
   dropChunk,
+  dustAt,
   EffectRefs,
   FALL_MS,
   impact,
@@ -71,6 +73,21 @@ import {
   setWall
 } from '../scene/effects.ts'
 import { music, sfx, voice } from '../scene/audio.ts'
+import {
+  buildOverload,
+  dropAllPlatforms,
+  fireBeam,
+  flashBlast,
+  OverloadRefs,
+  raisePlatforms,
+  resetOverload,
+  setLanceAim,
+  setPlatform,
+  setRelay,
+  strikeLance
+} from '../scene/overload.ts'
+import { platformAt } from '../logic/fight.ts'
+import { LANCE_TELEGRAPH_MS, PLATFORM_POS, RELAY_CHARGE_MS } from '../logic/constants.ts'
 import { LINES, type LineId } from '../logic/lines.ts'
 import { chargePrompt, hitLabel } from '../logic/hud.ts'
 import { CORE_HITS } from '../logic/constants.ts'
@@ -89,6 +106,9 @@ let state: FightState = initialState()
 let arena: ArenaRefs
 let boss: BossRefs
 let fx: EffectRefs
+let ov: OverloadRefs
+let firedFrom: number[] = [] // overload: platforms whose relays already fired (re-fired at the climax)
+const coreAt = (): Vec3 => Transform.get(boss.headCore).position
 const clicks = { chest: false, head: false, playAgain: false }
 let nowMs = 0
 let lastTeleportMs = -1e9
@@ -218,6 +238,7 @@ export function initFight(): void {
   arena = buildArena()
   boss = buildBoss()
   fx = buildEffects()
+  ov = buildOverload()
   gauntlet = buildGauntlet()
   makeShootable(boss.chestCore)
   makeShootable(boss.headCore)
@@ -276,7 +297,7 @@ function fightSystem(dt: number): void {
   for (const t of due) t.fn()
   const ph = state.phase
   const mode =
-    ph === 'idle' || ph === 'intro' || ph === 'p1' ? 'seated' : ph === 'p2' || ph === 'final' ? 'kneel' : 'off'
+    ph === 'idle' || ph === 'intro' || ph === 'p1' ? 'seated' : ph === 'p2' || ph === 'final' || ph === 'overload' ? 'kneel' : 'off'
   animateBoss(boss, mode, nowMs, dt * 1000, p)
   // Point at the core that takes damage right now: chest while the shield is down, head in the final.
   const core =
@@ -284,7 +305,7 @@ function fightSystem(dt: number): void {
   // Chest: 5 m in front (the seated titan leans its head and chest plate out over the core). Head: just above it.
   const head = core === boss.headCore
   setTarget(fx, core ? Transform.get(core).position : null, head ? 2.4 : 1.8, head ? 0.5 : 5, nowMs)
-  setAura(fx, ph === 'final' ? Transform.get(boss.headCore).position : null)
+  setAura(fx, ph === 'final' || (ph === 'overload' && state.detonateMs === null) ? coreAt() : null)
 }
 
 // Arc gauntlet: one click = one bolt (cooldown FIRE_COOLDOWN_MS). A click that lands on a core counts as a core hit.
@@ -600,8 +621,71 @@ function applyEvents(events: FightEvent[]): void {
         fx.jets.forEach((_, i) => setJet(fx, i, 'off'))
         paint(boss.headCore, COLOR.red, 8)
         floatHeadCore(nowMs)
+        show(boss.socketCap, true)
         banner('HEAD CORE EXPOSED', 3000)
         say('final')
+        break
+      case 'OverloadStarted':
+        // The core breaks free for good: platforms rise around it and it starts lancing them.
+        setSlapMark(fx, null)
+        clearDebris(fx)
+        chunkAt.clear()
+        firedFrom = []
+        paint(boss.headCore, COLOR.red, 8)
+        banner('CORE BREACH', 3000)
+        sfx('shield_break')
+        flinch(nowMs, true)
+        raisePlatforms(ov, later)
+        PLATFORM_POS.forEach((p, i) => later(i * 80 + 900, () => dustAt(fx, p, later)))
+        break
+      case 'RelayLit':
+        setRelay(ov, e.platform, 0)
+        sfx('charge')
+        if (state.relaysFired === 0) flash('Stand on the glowing relay to charge it', 3000)
+        break
+      case 'LanceTelegraph':
+        setLanceAim(ov, e.second ? 1 : 0, coreAt(), PLATFORM_POS[e.platform], LANCE_TELEGRAPH_MS)
+        if (platformAt(playerAt, state.platDownMs) === e.platform) warn('Move. It is locked on your platform', 1200)
+        break
+      case 'LanceFired':
+        strikeLance(ov, e.second ? 1 : 0, coreAt(), PLATFORM_POS[e.platform], later)
+        impact(fx, PLATFORM_POS[e.platform], 2.5, undefined, later)
+        sfx('vent_break')
+        break
+      case 'PlatformDown':
+        setPlatform(ov, e.platform, false)
+        break
+      case 'PlatformUp':
+        setPlatform(ov, e.platform, true)
+        break
+      case 'RelayFired': {
+        firedFrom.push(e.platform)
+        fireBeam(ov, e.n - 1, PLATFORM_POS[e.platform], coreAt(), e.n === 3 ? 1400 : 700, later)
+        flinch(nowMs, true)
+        sfx('arc_hit')
+        if (e.n < 3) {
+          // The core cracks hotter with each beam: orange, then white-hot, a little bigger each time.
+          paint(boss.headCore, e.n === 1 ? '#FF8A2A' : COLOR.white, e.n === 1 ? 10 : 12)
+          setCoreSwell(1 + 0.25 * e.n)
+          say(e.n === 1 ? 'hit_1' : 'hit_2')
+          break
+        }
+        // Climax: the two earlier relays fire again, three beams converge, the core swells white and goes critical.
+        firedFrom.slice(0, 2).forEach((p, k) => fireBeam(ov, k, PLATFORM_POS[p], coreAt(), 1400, later))
+        paint(boss.headCore, COLOR.white, 16)
+        setCoreSwell(2.2)
+        setRelay(ov, null, 0)
+        sfx('rumble')
+        banner('OVERLOAD', 1200)
+        break
+      }
+      case 'CoreDetonated':
+        flashBlast(ov, coreAt(), later)
+        show(boss.headCore, false)
+        setCoreSwell(1)
+        dropAllPlatforms(ov)
+        sfx('shield_break')
+        banner('CORE DESTROYED', 3000)
         break
       case 'CollapseStarted':
         // The last bolt can land mid-smash: no AttackFired follows, so clear its red circle and falling scrap here.
@@ -647,6 +731,9 @@ function sync(prev: FightState, s: FightState): void {
   const steam = s.vents.map((v) => s.phase === 'p2' && s.steamOn && !v.broken)
   if (steam.join() !== steamKey) setSteam(fx, steam)
   steamKey = steam.join()
+  // Relay charge ring closes in 10 steps (written only on a change).
+  if (s.relay !== null && (s.relay !== prev.relay || Math.ceil((s.relayChargeMs / RELAY_CHARGE_MS) * 10) !== Math.ceil((prev.relayChargeMs / RELAY_CHARGE_MS) * 10)))
+    setRelay(ov, s.relay, s.relayChargeMs / RELAY_CHARGE_MS)
   if (prev.armState === 'sweep' && s.armState !== 'sweep') {
     sweepArm(boss, 'rest', 800)
     setArmWarn(fx, false)
@@ -684,6 +771,10 @@ function resetVisuals(): void {
   arena.conduits.forEach((c) => paint(c, COLOR.cyan, 0.4))
   paint(boss.chestCore, COLOR.cyan, 1)
   paint(boss.headCore, COLOR.dark)
+  show(boss.headCore, true)
+  show(boss.socketCap, false)
+  resetOverload(ov)
+  firedFrom = []
   boss.vents.forEach((v) => paint(v, COLOR.red, 1))
   setShield(boss, true)
   setRing(fx, null)
