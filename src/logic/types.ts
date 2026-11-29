@@ -1,5 +1,6 @@
 export type Vec3 = { x: number; y: number; z: number }
-export type Phase = 'idle' | 'intro' | 'p1' | 'transform' | 'p2' | 'final' | 'collapse' | 'victory'
+export type Phase = 'idle' | 'intro' | 'p1' | 'transform' | 'p2' | 'final' | 'overload' | 'collapse' | 'victory'
+export type Lance = { platform: number; remainingMs: number }
 export type CheckpointId = 'arena' | 'foot' | 'shoulder'
 export type AttackKind = 'ring' | 'slam' | 'rain' | 'smash'
 export interface Pylon {
@@ -57,8 +58,27 @@ export interface FightState {
   armState: 'idle' | 'telegraph' | 'sweep'
   coreHits: number // Spark bolts landed on the open core (resets with the shield window)
   onBossMs: number // phase 1: time spent standing on the seated boss (shrug-off timer)
+  platDownMs: number[] // overload: per ring platform, ms until it is back up (0 = up)
+  lance: Lance | null // overload: the lance on the player's platform, counting down to the strike
+  lance2: Lance | null // overload: the second lance (after the first relay), on another platform
+  lanceCooldownMs: number
+  relay: number | null // overload: platform index of the lit relay
+  relayChargeMs: number
+  relaysFired: number
+  detonateMs: number | null // overload: countdown from the third relay to the detonation
 }
-export type HitCause = 'ring' | 'wall' | 'smash' | 'slam' | 'rain' | 'steam' | 'jet' | 'slap' | 'arm' | 'floor'
+export type HitCause =
+  | 'ring'
+  | 'wall'
+  | 'smash'
+  | 'slam'
+  | 'rain'
+  | 'steam'
+  | 'jet'
+  | 'slap'
+  | 'arm'
+  | 'floor'
+  | 'lance'
 export interface FrameInput {
   playerPos: Vec3
   inArena: boolean
@@ -106,6 +126,14 @@ export type FightEvent =
   | { type: 'ArmSweep' }
   | { type: 'CheckpointReached'; checkpoint: CheckpointId }
   | { type: 'FinalStarted' }
+  | { type: 'OverloadStarted' }
+  | { type: 'LanceTelegraph'; platform: number; second: boolean }
+  | { type: 'LanceFired'; platform: number; second: boolean }
+  | { type: 'PlatformDown'; platform: number }
+  | { type: 'PlatformUp'; platform: number }
+  | { type: 'RelayLit'; platform: number }
+  | { type: 'RelayFired'; platform: number; n: number }
+  | { type: 'CoreDetonated' }
   | { type: 'CollapseStarted' }
   | { type: 'Victory'; timeMs: number; deaths: number }
   | { type: 'Reset' }

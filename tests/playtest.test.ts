@@ -49,6 +49,7 @@ test('(2) HUD phase label follows every phase', () => {
     transform: 'RISING',
     p2: 'PHASE 2',
     final: 'LAST STAND',
+    overload: 'OVERLOAD',
     collapse: 'FALLING',
     victory: 'DOWN'
   }

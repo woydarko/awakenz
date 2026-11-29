@@ -99,13 +99,14 @@ test('bolts on a shielded core do not count', () => {
   assert.deepEqual(types(r.events), ['Shielded'])
 })
 
-test('head core takes FINAL_CORE_HITS bolts before the collapse', () => {
+test('head core takes FINAL_CORE_HITS bolts before the overload', () => {
+  assert.equal(FINAL_CORE_HITS, 6)
   let s: FightState = { ...initialState(), phase: 'final', bossHp: 0, timerRunning: true, introSeen: true }
   for (let i = 0; i < FINAL_CORE_HITS - 1; i++)
     s = step({ ...s, coreCycleMs: 0 }, input({ clickedHeadCore: true }), 16).state
   assert.equal(s.phase, 'final')
   const r = step(s, input({ clickedHeadCore: true }), 16)
-  assert.equal(r.state.phase, 'collapse')
+  assert.equal(r.state.phase, 'overload')
 })
 
 // (4) Last stand: the head core seals in a cycle, and the free hand smashes where the player stands.

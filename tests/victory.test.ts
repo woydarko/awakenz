@@ -7,6 +7,7 @@ import {
   CORE_HITS,
   FINAL_CORE_HITS,
   FOOT_SAFE_POS,
+  PLATFORM_POS,
   PYLON_LAYOUTS,
   SPAWN_POS,
   STEAM_OFF_MS,
@@ -51,33 +52,39 @@ test('head click only counts in final', () => {
   assert.deepEqual(r.events, [])
 })
 
-test('head click starts collapse then victory', () => {
-  const s = at('final', {
+test('last head hit starts the overload, not the collapse', () => {
+  const s = at('final', { bossHp: 0, vents: [broken(), broken()], coreHits: FINAL_CORE_HITS - 1 })
+  const r = step(s, input({ clickedHeadCore: true }), 50)
+  assert.deepEqual(types(r.events), ['CoreHit', 'OverloadStarted', 'RelayLit'])
+  assert.equal(r.state.phase, 'overload')
+  assert.equal(r.state.timerRunning, true)
+})
+
+test('detonation starts collapse then victory; the clock stays stopped from the third relay', () => {
+  const s = at('overload', {
     bossHp: 0,
-    vents: [broken(), broken()],
     elapsedMs: 200000,
     deaths: 2,
-    coreHits: FINAL_CORE_HITS - 1
+    relaysFired: 3,
+    detonateMs: 50,
+    timerRunning: false
   })
-  let r = step(s, input({ clickedHeadCore: true }), 50)
-  assert.deepEqual(types(r.events), ['CoreHit', 'CollapseStarted'])
+  let r = step(s, input(), 50)
+  assert.deepEqual(types(r.events), ['CoreDetonated', 'CollapseStarted'])
   assert.equal(r.state.phase, 'collapse')
-  assert.equal(r.state.timerRunning, false)
-  const clickMs = r.state.elapsedMs
   r = run(r.state, input(), COLLAPSE_MS - 100)
   assert.equal(r.state.phase, 'collapse')
   r = run(r.state, input(), 100)
   assert.equal(r.state.phase, 'victory')
-  assert.deepEqual(r.events, [{ type: 'Victory', timeMs: clickMs, deaths: 2 }])
-  assert.equal(r.state.elapsedMs, clickMs)
+  assert.deepEqual(r.events, [{ type: 'Victory', timeMs: 200000, deaths: 2 }])
 })
 
-test('double head click emits one collapse', () => {
+test('double head click emits one overload start', () => {
   const s = at('final', { bossHp: 0, vents: [broken(), broken()], coreHits: FINAL_CORE_HITS - 1 })
   const click = input({ clickedHeadCore: true })
   const r1 = step(s, click, 16)
   const r2 = step(r1.state, click, 16)
-  assert.deepEqual(types([...r1.events, ...r2.events]), ['CoreHit', 'CollapseStarted'])
+  assert.equal(types([...r1.events, ...r2.events]).filter((t) => t === 'OverloadStarted').length, 1)
 })
 
 test('Play Again in victory resets', () => {
@@ -135,10 +142,15 @@ test('full golden path', () => {
     () => s.phase !== 'final',
     () => input({ playerPos: SAFE, clickedHeadCore: true })
   )
+  // Overload: stand on whichever relay is lit (a lance may knock it out and relight it elsewhere).
+  until(
+    () => s.phase !== 'overload',
+    () => input({ playerPos: s.relay === null ? SAFE : PLATFORM_POS[s.relay] })
+  )
   until(
     () => s.phase === 'victory',
     () => input({ playerPos: SAFE })
   )
-  assert.deepEqual(phases, ['intro', 'p1', 'transform', 'p2', 'final', 'collapse', 'victory'])
+  assert.deepEqual(phases, ['intro', 'p1', 'transform', 'p2', 'final', 'overload', 'collapse', 'victory'])
   assert.equal(s.bossHp, 0)
 })

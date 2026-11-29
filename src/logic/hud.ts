@@ -17,6 +17,8 @@ export function phaseLabel(phase: Phase): string {
       return 'PHASE 2'
     case 'final':
       return 'LAST STAND'
+    case 'overload':
+      return 'OVERLOAD'
     case 'collapse':
       return 'FALLING'
     case 'victory':
@@ -43,6 +45,9 @@ export function objectiveText(s: FightState, inArena: boolean): string {
       return `Break the back vents  ${s.vents.filter((v) => v.broken).length}/2`
     case 'final':
       return 'Shoot the head core while it is open'
+    case 'overload':
+      if (s.relayChargeMs > 0) return 'Hold still'
+      return `Charge the glowing relay  ${s.relaysFired}/3`
     default:
       return ''
   }
@@ -60,7 +65,8 @@ export function hitLabel(cause: HitCause): string {
     jet: 'Steam jet',
     slap: 'Slap',
     arm: 'Arm sweep',
-    floor: 'Live floor'
+    floor: 'Live floor',
+    lance: 'Core lance. Keep moving'
   }[cause]
 }
 

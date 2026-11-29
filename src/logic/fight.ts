@@ -72,7 +72,18 @@ import {
   PYLON_CHARGE_MS,
   PYLON_LAYOUTS,
   PYLON_RANGE_M,
-  SHIELD_DOWN_MS
+  SHIELD_DOWN_MS,
+  DETONATE_MS,
+  LANCE_EVERY_MS,
+  LANCE_FAST_FACTOR,
+  LANCE_TELEGRAPH_MS,
+  MAX_PLATFORMS_DOWN,
+  OVERLOAD_GRACE_MS,
+  PLATFORM_DOWN_MS,
+  PLATFORM_POS,
+  PLATFORM_SIZE_M,
+  RELAY_CHARGE_MS,
+  RELAY_COUNT
 } from './constants.ts'
 import { bearing, dist2d, inBox, isGrounded, rainHits, ringHits, slamHits, wallHits } from './hazards.ts'
 
@@ -126,7 +137,15 @@ export function initialState(): FightState {
     rainCount: 0,
     pylonLayout: 0,
     coreHits: 0,
-    onBossMs: 0
+    onBossMs: 0,
+    platDownMs: PLATFORM_POS.map(() => 0),
+    lance: null,
+    lance2: null,
+    lanceCooldownMs: 0,
+    relay: null,
+    relayChargeMs: 0,
+    relaysFired: 0,
+    detonateMs: null
   }
 }
 
@@ -484,14 +503,7 @@ function stepFinal(s: FightState, input: FrameInput, dt: number, events: FightEv
       s.coreHits += 1
       events.push({ type: 'CoreHit', core: 'head', hits: s.coreHits, of: FINAL_CORE_HITS })
       if (s.coreHits >= FINAL_CORE_HITS) {
-        // Timer stops at the last bolt; elapsedMs is the clear time.
-        s.coreHits = 0
-        s.phase = 'collapse'
-        s.phaseMs = 0
-        s.timerRunning = false
-        s.smash = null
-        s.armState = 'idle'
-        events.push({ type: 'CollapseStarted' })
+        startOverload(s, pos, events)
         return
       }
     }
@@ -517,6 +529,149 @@ function stepFinal(s: FightState, input: FrameInput, dt: number, events: FightEv
   const at = { ...pos }
   s.smash = { at, remainingMs: SMASH_DELAY_MS }
   events.push({ type: 'AttackTelegraph', attack: 'smash', at })
+}
+
+// --- Overload finale: ring platforms, the core lance on the player's platform, three relays.
+const NP = PLATFORM_POS.length
+const ringDist = (a: number, b: number) => {
+  const d = Math.abs(a - b) % NP
+  return Math.min(d, NP - d)
+}
+
+// The up platform the player stands on (feet within a band over its top), or null.
+export function platformAt(p: Vec3, down: number[]): number | null {
+  const h = PLATFORM_SIZE_M / 2 + 0.3
+  for (let i = 0; i < NP; i++) {
+    const q = PLATFORM_POS[i]
+    if (down[i] > 0) continue
+    if (Math.abs(p.x - q.x) <= h && Math.abs(p.z - q.z) <= h && p.y >= q.y - 0.6 && p.y <= q.y + 3) return i
+  }
+  return null
+}
+
+// Nearest up platform to `p` (all down: nearest of all).
+export function nearestPlatform(p: Vec3, down: number[]): number {
+  let best = -1
+  let any = 0
+  PLATFORM_POS.forEach((q, i) => {
+    if (dist2d(p, q) < dist2d(p, PLATFORM_POS[any])) any = i
+    if (down[i] === 0 && (best < 0 || dist2d(p, q) < dist2d(p, PLATFORM_POS[best]))) best = i
+  })
+  return best < 0 ? any : best
+}
+
+// Lights the next relay on an up platform across the ring from the player (at least 2 steps away).
+function lightRelay(s: FightState, pos: Vec3, events: FightEvent[]): void {
+  const ref = platformAt(pos, s.platDownMs) ?? nearestPlatform(pos, PLATFORM_POS.map(() => 0))
+  const start = (ref + NP / 2) % NP
+  for (let k = 0; k < NP; k++) {
+    const i = (start + (k % 2 ? (k + 1) / 2 : -k / 2) + NP) % NP // start, +1, -1, +2, -2...
+    if (s.platDownMs[i] === 0 && ringDist(i, ref) >= 2 && i !== s.relay) {
+      s.relay = i
+      s.relayChargeMs = 0
+      events.push({ type: 'RelayLit', platform: i })
+      return
+    }
+  }
+}
+
+function startOverload(s: FightState, pos: Vec3, events: FightEvent[]): void {
+  s.phase = 'overload'
+  s.phaseMs = 0
+  s.coreHits = 0
+  s.smash = null
+  s.armState = 'idle'
+  s.platDownMs = PLATFORM_POS.map(() => 0)
+  s.lance = null
+  s.lance2 = null
+  s.lanceCooldownMs = OVERLOAD_GRACE_MS
+  s.relay = null
+  s.relayChargeMs = 0
+  s.relaysFired = 0
+  s.detonateMs = null
+  events.push({ type: 'OverloadStarted' })
+  lightRelay(s, pos, events)
+}
+
+// Timer stops at the winning blow; elapsedMs is the clear time.
+function startCollapse(s: FightState, events: FightEvent[]): void {
+  s.coreHits = 0
+  s.phase = 'collapse'
+  s.phaseMs = 0
+  s.timerRunning = false
+  s.smash = null
+  s.armState = 'idle'
+  events.push({ type: 'CollapseStarted' })
+}
+
+function stepOverload(s: FightState, input: FrameInput, dt: number, events: FightEvent[]): void {
+  const pos = input.playerPos
+  if (s.detonateMs !== null) {
+    s.detonateMs -= dt
+    if (s.detonateMs > 0) return
+    s.detonateMs = null
+    events.push({ type: 'CoreDetonated' })
+    startCollapse(s, events)
+    return
+  }
+  s.platDownMs.forEach((d, i) => {
+    if (d <= 0) return
+    s.platDownMs[i] = Math.max(0, d - dt)
+    if (s.platDownMs[i] === 0) events.push({ type: 'PlatformUp', platform: i })
+  })
+  if (stepFall(s, pos, events)) return
+  for (const second of [false, true]) {
+    const l = second ? s.lance2 : s.lance
+    if (!l) continue
+    l.remainingMs -= dt
+    if (l.remainingMs > 0) continue
+    if (second) s.lance2 = null
+    else s.lance = null
+    events.push({ type: 'LanceFired', platform: l.platform, second })
+    if (platformAt(pos, s.platDownMs) === l.platform) applyHit(s, events, 'lance')
+    s.platDownMs[l.platform] = PLATFORM_DOWN_MS
+    events.push({ type: 'PlatformDown', platform: l.platform })
+    if (l.platform === s.relay) lightRelay(s, pos, events)
+  }
+  const slow = s.assist ? ASSIST_FACTOR : 1
+  const period = LANCE_EVERY_MS * (s.relaysFired >= 2 ? LANCE_FAST_FACTOR : 1) * slow
+  // Down platforms plus lances in flight: a new lance never makes more than MAX_PLATFORMS_DOWN.
+  const busy = () => s.platDownMs.filter((d) => d > 0).length + (s.lance ? 1 : 0) + (s.lance2 ? 1 : 0)
+  const mine = platformAt(pos, s.platDownMs) ?? nearestPlatform(pos, s.platDownMs)
+  const before = s.lanceCooldownMs
+  s.lanceCooldownMs -= dt
+  if (s.lanceCooldownMs <= 0 && !s.lance) {
+    s.lanceCooldownMs = period
+    if (s.platDownMs[mine] === 0 && busy() < MAX_PLATFORMS_DOWN) {
+      s.lance = { platform: mine, remainingMs: LANCE_TELEGRAPH_MS * slow }
+      events.push({ type: 'LanceTelegraph', platform: mine, second: false })
+    }
+  } else if (s.relaysFired >= 1 && !s.lance2 && before > period / 2 && s.lanceCooldownMs <= period / 2) {
+    // Second lance, half a period after the first, on an up platform across from the player.
+    for (let k = 0; k < NP; k++) {
+      const i = (mine + 3 + k) % NP
+      if (i === mine || s.platDownMs[i] > 0 || i === s.lance?.platform) continue
+      if (busy() >= MAX_PLATFORMS_DOWN) break
+      s.lance2 = { platform: i, remainingMs: LANCE_TELEGRAPH_MS * slow }
+      events.push({ type: 'LanceTelegraph', platform: i, second: true })
+      break
+    }
+  }
+  if (s.relay !== null && platformAt(pos, s.platDownMs) === s.relay) s.relayChargeMs += dt
+  else s.relayChargeMs = 0
+  if (s.relay === null || s.relayChargeMs < RELAY_CHARGE_MS) return
+  s.relaysFired += 1
+  events.push({ type: 'RelayFired', platform: s.relay, n: s.relaysFired })
+  if (s.relaysFired < RELAY_COUNT) {
+    lightRelay(s, pos, events)
+    return
+  }
+  s.timerRunning = false
+  s.detonateMs = DETONATE_MS
+  s.lance = null
+  s.lance2 = null
+  s.relay = null
+  s.relayChargeMs = 0
 }
 
 function stepP2(s: FightState, input: FrameInput, dt: number, events: FightEvent[]): void {
@@ -579,7 +734,10 @@ function copyState(p: FightState): FightState {
     rain: p.rain.map((r) => ({ at: { ...r.at }, remainingMs: r.remainingMs })),
     smash: p.smash && { at: { ...p.smash.at }, remainingMs: p.smash.remainingMs },
     vents: p.vents.map((v) => ({ ...v })),
-    jetHit: [...p.jetHit]
+    jetHit: [...p.jetHit],
+    platDownMs: [...p.platDownMs],
+    lance: p.lance && { ...p.lance },
+    lance2: p.lance2 && { ...p.lance2 }
   }
 }
 
@@ -624,6 +782,8 @@ export function step(prev: FightState, input: FrameInput, dtMs: number): StepRes
     }
   } else if (s.phase === 'final') {
     stepFinal(s, input, dt, events)
+  } else if (s.phase === 'overload') {
+    stepOverload(s, input, dt, events)
   } else if (s.phase === 'collapse') {
     s.phaseMs += dt
     if (s.phaseMs >= COLLAPSE_MS) {

@@ -151,7 +151,7 @@ export const ARM_ZONE: { min: Vec3; max: Vec3 } = {
 // Final blow and victory. Last stand (owner 2026-11-28: the final was only clicking): the head core opens and
 // seals in a cycle (bolts on a sealed core are deflected), the arm sweep keeps crossing the back deck faster, and
 // the free hand smashes wherever the player stands, telegraphed by a shrinking red circle.
-export const FINAL_CORE_HITS = 10
+export const FINAL_CORE_HITS = 6 // owner 2026-11-29: 6 hits, then the overload finale
 export const CORE_OPEN_MS = 2400
 export const CORE_SHUT_MS = 1600
 export const FINAL_ARM_FACTOR = 0.7
@@ -162,4 +162,25 @@ export const SMASH_RADIUS_M = 2.2
 // never sets its landing spot in mid-air: the scrap would land and lie there floating.
 export const STEADY_MS = 150
 export const STEADY_EPS_M = 0.02
+
+// Overload finale (spec 2026-11-29-overload-finale-design.md): a ring of floating platforms around the freed head
+// core; the core lances the player's platform, three relays beamed into it detonate it.
+export const RING_CENTER: Vec3 = { x: 24, y: 18, z: 23.2 }
+export const RING_RADIUS_M = 10
+// Top surface of each platform; index 0 is +z, by the back deck (deck edge z 30.5), then clockwise seen from above.
+export const PLATFORM_POS: Vec3[] = Array.from({ length: 8 }, (_, i) => ({
+  x: RING_CENTER.x + RING_RADIUS_M * Math.sin((i * Math.PI) / 4),
+  y: RING_CENTER.y,
+  z: RING_CENTER.z + RING_RADIUS_M * Math.cos((i * Math.PI) / 4)
+}))
+export const PLATFORM_SIZE_M = 4.5
+export const PLATFORM_DOWN_MS = 4000
+export const MAX_PLATFORMS_DOWN = 3
+export const OVERLOAD_GRACE_MS = 2500 // platforms rising before the first lance
+export const LANCE_EVERY_MS = 2600
+export const LANCE_TELEGRAPH_MS = 1500
+export const LANCE_FAST_FACTOR = 0.75 // after the second relay
+export const RELAY_CHARGE_MS = 1200 // shorter than the telegraph: land, charge, leap
+export const RELAY_COUNT = 3
+export const DETONATE_MS = 1200
 export const COLLAPSE_MS = 4000
