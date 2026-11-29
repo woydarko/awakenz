@@ -101,7 +101,8 @@ test('bolts on a shielded core do not count', () => {
 
 test('head core takes FINAL_CORE_HITS bolts before the collapse', () => {
   let s: FightState = { ...initialState(), phase: 'final', bossHp: 0, timerRunning: true, introSeen: true }
-  for (let i = 0; i < FINAL_CORE_HITS - 1; i++) s = step({ ...s, coreCycleMs: 0 }, input({ clickedHeadCore: true }), 16).state
+  for (let i = 0; i < FINAL_CORE_HITS - 1; i++)
+    s = step({ ...s, coreCycleMs: 0 }, input({ clickedHeadCore: true }), 16).state
   assert.equal(s.phase, 'final')
   const r = step(s, input({ clickedHeadCore: true }), 16)
   assert.equal(r.state.phase, 'collapse')
@@ -111,7 +112,10 @@ test('head core takes FINAL_CORE_HITS bolts before the collapse', () => {
 test('a sealed head core deflects bolts; the open one counts', () => {
   const s: FightState = { ...initialState(), phase: 'final', bossHp: 0, timerRunning: true, introSeen: true }
   const sealed = step({ ...s, coreCycleMs: CORE_OPEN_MS + 100 }, input({ clickedHeadCore: true }), 16)
-  assert.deepEqual(sealed.events.filter((e) => e.type.startsWith('Core')).map((e) => e.type), ['CoreDeflected'])
+  assert.deepEqual(
+    sealed.events.filter((e) => e.type.startsWith('Core')).map((e) => e.type),
+    ['CoreDeflected']
+  )
   assert.equal(sealed.state.coreHits, 0)
   const open = step({ ...s, coreCycleMs: 0 }, input({ clickedHeadCore: true }), 16)
   assert.equal(open.state.coreHits, 1)
@@ -145,7 +149,15 @@ test('final smash lands where the player stood when it was telegraphed', () => {
 
 test('final smash waits for a jump to land, then locks on the deck, not the air', () => {
   const deck = { x: 24, y: 17, z: 28 }
-  let s: FightState = { ...initialState(), phase: 'final', bossHp: 0, timerRunning: true, introSeen: true, smashCooldownMs: 0, lastY: deck.y }
+  let s: FightState = {
+    ...initialState(),
+    phase: 'final',
+    bossHp: 0,
+    timerRunning: true,
+    introSeen: true,
+    smashCooldownMs: 0,
+    lastY: deck.y
+  }
   const telegraphs: FightEvent[] = []
   // jump arc: up 1.2 m and back down over ~600 ms, then stand still
   for (let t = 16; t <= 600; t += 16) {

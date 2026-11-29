@@ -75,13 +75,29 @@ export function animateBoss(b: BossRefs, mode: Mode, nowMs: number, dtMs: number
   for (const m of b.markers) {
     if (m.parent !== 'head') continue
     const f = follow(pose(m), hb, h.pos, r)
+    if (m.e === b.headCore && floatAt >= 0) f.pos = Vector3.add(f.pos, Vector3.create(0, floatLift(nowMs), 0))
     set(m.e, f.pos, f.rot)
   }
+}
+
+// --- Final: with both vents broken the head core tears loose and hovers over the head, bobbing.
+const FLOAT_RISE_MS = 1500
+const FLOAT_UP_M = 2.2
+const FLOAT_BOB_M = 0.3
+let floatAt = -1
+export function floatHeadCore(nowMs: number): void {
+  floatAt = nowMs
+}
+function floatLift(nowMs: number): number {
+  const k = Math.min(1, (nowMs - floatAt) / FLOAT_RISE_MS)
+  const ease = 1 - (1 - k) * (1 - k)
+  return FLOAT_UP_M * ease + FLOAT_BOB_M * k * Math.sin(nowMs / 450)
 }
 
 export function resetBossAnim(): void {
   flinchAt = -1e9
   headYaw = 0
+  floatAt = -1
 }
 
 // --- A1: phase-1 arm attacks in the seated pose. The arm (upper + fore) turns as one about the shoulder joint.

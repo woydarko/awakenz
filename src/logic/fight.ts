@@ -123,7 +123,7 @@ export function initialState(): FightState {
     smashCooldownMs: SMASH_EVERY_MS,
     lastY: 0,
     steadyMs: 0,
-rainCount: 0,
+    rainCount: 0,
     pylonLayout: 0,
     coreHits: 0,
     onBossMs: 0

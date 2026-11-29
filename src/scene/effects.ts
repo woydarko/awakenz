@@ -6,6 +6,10 @@ import {
   Entity,
   Material,
   MeshRenderer,
+  ParticleSystem,
+  PBParticleSystem,
+  PBParticleSystem_BlendMode,
+  PBParticleSystem_SimulationSpace,
   Transform,
   Tween,
   VisibilityComponent
@@ -32,8 +36,10 @@ const RING_SEGMENTS = 36
 export interface EffectRefs {
   ring: Entity[]
   slam: Entity
-  steam: Entity[]
-  jets: Entity[] // forearm steam jets
+  steam: Entity[] // particle emitter on each vent: steam bursts, then black smoke once it is broken
+  jets: Entity[] // particle emitter at each forearm steam jet
+  dust: Entity // one-shot dust and sparks where scrap or a hand lands
+  aura: Entity // embers around the floating head core in the final
   jetWarn: Entity[] // red glow at each jet base during its telegraph
   slap: Entity // red circle on the climb while a slap is telegraphed
   rain: Entity[] // red circles where debris will land
@@ -73,16 +79,9 @@ export function buildEffects(): EffectRefs {
     alpha: 0.6
   })
   show(slam, false)
-  const steam = STEAM_ZONES.map((z) => {
-    const e = part(
-      Vector3.create((z.min.x + z.max.x) / 2, (z.min.y + z.max.y) / 2, (z.min.z + z.max.z) / 2),
-      Vector3.create(z.max.x - z.min.x, z.max.y - z.min.y, z.max.z - z.min.z),
-      COLOR.white,
-      { alpha: 0.6, emissive: 1 }
-    )
-    show(e, false)
-    return e
-  })
+  // Steam and jets: upward cones at the base of each hazard zone, sized so the plume fills the zone's height.
+  const steam = STEAM_ZONES.map((z) => emitter(z, STEAM))
+  const jets = ARM_JET_ZONES.map((z) => emitter(z, JET))
   const box = (z: { min: Vec3; max: Vec3 }, hex: string, alpha: number, emissive = 0, thin = false) => {
     const e = part(
       Vector3.create((z.min.x + z.max.x) / 2, thin ? z.min.y + 0.05 : (z.min.y + z.max.y) / 2, (z.min.z + z.max.z) / 2),
@@ -93,7 +92,6 @@ export function buildEffects(): EffectRefs {
     show(e, false)
     return e
   }
-  const jets = ARM_JET_ZONES.map((z) => box(z, COLOR.white, 0.6, 1))
   // Warnings are full-height red columns: a flat marker at the zone's min y sat under the ramp and was never seen.
   const jetWarn = ARM_JET_ZONES.map((z) => box(z, COLOR.red, 0.35, 1))
   const sd = SLAP_RADIUS_M * 2
@@ -172,10 +170,124 @@ export function buildEffects(): EffectRefs {
     { emissive: 1, alpha: 0.95 } // emissive 1: brighter blooms to pale pink and reads as fog
   )
   show(blade, false)
+  const dust = engine.addEntity()
+  Transform.create(dust, { position: Vector3.create(ARENA_CENTER.x, -5, ARENA_CENTER.z) })
+  ParticleSystem.create(dust, DUST)
+  const aura = engine.addEntity()
+  Transform.create(aura, { position: Vector3.create(ARENA_CENTER.x, -5, ARENA_CENTER.z) })
+  ParticleSystem.create(aura, AURA)
   return {
     ring, slam, steam, jets, jetWarn, slap, rain, chunks, bursts, wall, gap, gapEdges, gapFill, armZone, safeSpot, steamWarn,
-    target, blade
+    target, blade, dust, aura
   }
+}
+
+// --- Particles. Budget (particle-system skill): 7 emitters, maxParticles 2*120 + 3*90 + 160 + 70 = 740 <= 1000.
+const PUFF = { src: 'images/puff.png' }
+const UP = Quaternion.fromEulerDegrees(-90, 0, 0) // cone emits along local +Z; this turns it to +Y
+const rgba = (r: number, g: number, b: number, a: number) => Color4.create(r, g, b, a)
+const STEAM: PBParticleSystem = {
+  active: false,
+  rate: 90,
+  maxParticles: 120,
+  lifetime: 1.1,
+  gravity: -0.15,
+  initialSize: { start: 0.6, end: 1.0 },
+  sizeOverTime: { start: 1, end: 2.6 },
+  initialVelocitySpeed: { start: 3, end: 4.5 },
+  initialColor: { start: rgba(1, 1, 1, 0.85), end: rgba(0.85, 0.9, 0.95, 0.85) },
+  colorOverTime: { start: rgba(1, 1, 1, 1), end: rgba(1, 1, 1, 0) },
+  texture: PUFF,
+  blendMode: PBParticleSystem_BlendMode.PSB_ALPHA,
+  shape: ParticleSystem.Shape.Cone({ angle: 12, radius: 0.9 }),
+  simulationSpace: PBParticleSystem_SimulationSpace.PSS_WORLD
+}
+const JET: PBParticleSystem = { ...STEAM, maxParticles: 90, rate: 75, lifetime: 1, initialVelocitySpeed: { start: 4, end: 5 } }
+// A broken vent smokes black for the rest of the fight.
+const SMOKE: PBParticleSystem = {
+  ...STEAM,
+  active: true,
+  rate: 14,
+  lifetime: 4,
+  gravity: -0.05,
+  initialSize: { start: 0.9, end: 1.4 },
+  sizeOverTime: { start: 1, end: 3.2 },
+  initialVelocitySpeed: { start: 0.8, end: 1.4 },
+  additionalForce: Vector3.create(0.3, 0, 0.15),
+  initialColor: { start: rgba(0.12, 0.11, 0.1, 0.75), end: rgba(0.25, 0.22, 0.2, 0.75) },
+  colorOverTime: { start: rgba(1, 1, 1, 1), end: rgba(1, 1, 1, 0) }
+}
+const DUST: PBParticleSystem = {
+  active: false,
+  rate: 500,
+  maxParticles: 160,
+  lifetime: 0.9,
+  gravity: 0.5,
+  initialSize: { start: 0.35, end: 0.8 },
+  sizeOverTime: { start: 1, end: 2.2 },
+  initialVelocitySpeed: { start: 2.5, end: 6 },
+  initialColor: { start: rgba(1, 0.55, 0.2, 1), end: rgba(0.45, 0.4, 0.36, 0.9) },
+  colorOverTime: { start: rgba(1, 1, 1, 1), end: rgba(1, 1, 1, 0) },
+  texture: PUFF,
+  blendMode: PBParticleSystem_BlendMode.PSB_ALPHA,
+  shape: ParticleSystem.Shape.Sphere({ radius: 0.8 }),
+  simulationSpace: PBParticleSystem_SimulationSpace.PSS_WORLD
+}
+const AURA: PBParticleSystem = {
+  active: false,
+  rate: 45,
+  maxParticles: 70,
+  lifetime: 1.3,
+  gravity: -0.25,
+  initialSize: { start: 0.25, end: 0.5 },
+  sizeOverTime: { start: 1, end: 0 },
+  initialVelocitySpeed: { start: 0.3, end: 0.9 },
+  initialColor: { start: rgba(1, 0.25, 0.1, 1), end: rgba(1, 0.6, 0.2, 1) },
+  colorOverTime: { start: rgba(1, 1, 1, 1), end: rgba(1, 1, 1, 0) },
+  texture: PUFF,
+  blendMode: PBParticleSystem_BlendMode.PSB_ADD,
+  shape: ParticleSystem.Shape.Sphere({ radius: 1.4 }),
+  simulationSpace: PBParticleSystem_SimulationSpace.PSS_WORLD
+}
+
+function emitter(z: { min: Vec3; max: Vec3 }, ps: PBParticleSystem): Entity {
+  const e = engine.addEntity()
+  Transform.create(e, {
+    position: Vector3.create((z.min.x + z.max.x) / 2, z.min.y + 0.4, (z.min.z + z.max.z) / 2),
+    rotation: UP
+  })
+  ParticleSystem.create(e, ps)
+  return e
+}
+
+function emit(e: Entity, on: boolean): void {
+  if (ParticleSystem.get(e).active !== on) ParticleSystem.getMutable(e).active = on
+}
+
+// Each vent emitter is off, steaming, or (once its vent is broken) smoking.
+const ventMode: ('off' | 'steam' | 'smoke')[] = ['off', 'off']
+function ventFx(fx: EffectRefs, i: number, mode: 'off' | 'steam' | 'smoke'): void {
+  if (ventMode[i] === mode) return
+  if (mode === 'smoke' || ventMode[i] === 'smoke') ParticleSystem.createOrReplace(fx.steam[i], mode === 'smoke' ? SMOKE : STEAM)
+  ventMode[i] = mode
+  emit(fx.steam[i], mode !== 'off')
+}
+
+export function setVentSmoke(fx: EffectRefs, i: number, on: boolean): void {
+  ventFx(fx, i, on ? 'smoke' : 'off')
+}
+
+// A short puff of dust and sparks at `at` (world-space particles, so the next puff can move the emitter at once).
+export function dustAt(fx: EffectRefs, at: Vec3, later: (ms: number, fn: () => void) => void): void {
+  Transform.getMutable(fx.dust).position = Vector3.create(at.x, at.y + 0.4, at.z)
+  emit(fx.dust, true)
+  later(140, () => emit(fx.dust, false))
+}
+
+// Embers around the head core (null = off). Called every frame to follow the bobbing core.
+export function setAura(fx: EffectRefs, at: Vec3 | null): void {
+  emit(fx.aura, at !== null)
+  if (at) Transform.getMutable(fx.aura).position = Vector3.create(at.x, at.y, at.z)
 }
 
 // Shockwave as a circle of segments; the hit band is its edge, so a filled disc would mislead.
@@ -202,12 +314,12 @@ export function setSlam(fx: EffectRefs, at: Vec3 | null): void {
 }
 
 export function setSteam(fx: EffectRefs, on: boolean[]): void {
-  fx.steam.forEach((e, i) => show(e, on[i]))
+  on.forEach((o, i) => ventMode[i] !== 'smoke' && ventFx(fx, i, o ? 'steam' : 'off'))
 }
 
 export function setJet(fx: EffectRefs, i: number, state: 'warn' | 'on' | 'off'): void {
   show(fx.jetWarn[i], state === 'warn')
-  show(fx.jets[i], state === 'on')
+  emit(fx.jets[i], state === 'on')
 }
 
 // Red circle on the climb where the next slap lands; it shrinks to the hit size over `ms`, so the circle closing
@@ -268,6 +380,7 @@ export function impact(
   const b = fx.bursts[nextBurst++ % fx.bursts.length]
   Transform.getMutable(b).position = Vector3.create(at.x, at.y + 0.1, at.z)
   show(b, true)
+  dustAt(fx, at, later)
   const from = Vector3.create(0.5, 0.05, 0.5)
   Tween.setScale(b, from, Vector3.create(radius * 2.4, 0.05, radius * 2.4), SPARK_MS, EasingFunction.EF_EASEOUTQUAD)
   later(SPARK_MS, () => show(b, false))

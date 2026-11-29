@@ -1,4 +1,13 @@
-import { EasingFunction, engine, Entity, InputAction, inputSystem, PointerEventType, Transform, Tween } from '@dcl/sdk/ecs'
+import {
+  EasingFunction,
+  engine,
+  Entity,
+  InputAction,
+  inputSystem,
+  PointerEventType,
+  Transform,
+  Tween
+} from '@dcl/sdk/ecs'
 import { Vector3 } from '@dcl/sdk/math'
 import { movePlayerTo } from '~system/RestrictedActions'
 import type { FightEvent, FightState, Vec3 } from '../logic/types.ts'
@@ -34,6 +43,7 @@ import {
   armSlam,
   fallApart,
   flinch,
+  floatHeadCore,
   resetBossAnim,
   armSlapKneel,
   ATTACK_ARM
@@ -51,7 +61,9 @@ import {
   setSlam,
   setSlapMark,
   setArmWarn,
+  setAura,
   setBlade,
+  setVentSmoke,
   setGap,
   setSteam,
   setSteamWarn,
@@ -232,7 +244,10 @@ function fightSystem(dt: number): void {
     })
   }
   prompt = chargePrompt(state, p, inArena)
-  const lit = state.phase === 'p1' && state.shieldDownMs <= 0 ? pickPylon(p, state.pylons, PYLON_LAYOUTS[state.pylonLayout]) : null
+  const lit =
+    state.phase === 'p1' && state.shieldDownMs <= 0
+      ? pickPylon(p, state.pylons, PYLON_LAYOUTS[state.pylonLayout])
+      : null
   if (lit !== ringLit) {
     arena.pylonRings.forEach((r, i) => paint(r, COLOR.cyan, i === lit ? 2 : 0.5, i === lit ? 0.45 : 0.18))
     ringLit = lit
@@ -269,6 +284,7 @@ function fightSystem(dt: number): void {
   // Chest: 5 m in front (the seated titan leans its head and chest plate out over the core). Head: just above it.
   const head = core === boss.headCore
   setTarget(fx, core ? Transform.get(core).position : null, head ? 2.4 : 1.8, head ? 0.5 : 5, nowMs)
+  setAura(fx, ph === 'final' ? Transform.get(boss.headCore).position : null)
 }
 
 // Arc gauntlet: one click = one bolt (cooldown FIRE_COOLDOWN_MS). A click that lands on a core counts as a core hit.
@@ -282,7 +298,12 @@ function shoot(p: Vector3): void {
   let chest = onCore(boss.chestCore)
   let head = chest ? undefined : onCore(boss.headCore)
   // Missed the collider: aim assist on the open core (the third-person camera cannot pitch up far enough).
-  const open = state.phase === 'p1' && state.shieldDownMs > 0 ? boss.chestCore : state.phase === 'final' && coreOpen(state) ? boss.headCore : null
+  const open =
+    state.phase === 'p1' && state.shieldDownMs > 0
+      ? boss.chestCore
+      : state.phase === 'final' && coreOpen(state)
+        ? boss.headCore
+        : null
   if (!chest && !head && open !== null) {
     const cam = Transform.get(engine.CameraEntity)
     const at = Transform.get(open).position
@@ -344,14 +365,21 @@ function applyEvents(events: FightEvent[]): void {
         if (e.attack === 'smash') {
           // Last stand: the free hand rises over the player's spot, the red circle closes, then it comes down.
           setSlapMark(fx, e.at, SMASH_DELAY_MS)
-          later(SMASH_DELAY_MS - FALL_MS, () => state.phase === 'final' && chunkAt.set(spotKey(e.at), dropChunk(fx, e.at, 2.8)))
+          later(
+            SMASH_DELAY_MS - FALL_MS,
+            () => state.phase === 'final' && chunkAt.set(spotKey(e.at), dropChunk(fx, e.at, 2.8))
+          )
           armSlapKneel(boss, e.at, 'raise', SMASH_DELAY_MS - SLAM_LEAD_MS)
-          later(SMASH_DELAY_MS - SLAM_LEAD_MS, () => state.phase === 'final' && armSlapKneel(boss, e.at, 'hit', SLAM_LEAD_MS))
+          later(
+            SMASH_DELAY_MS - SLAM_LEAD_MS,
+            () => state.phase === 'final' && armSlapKneel(boss, e.at, 'hit', SLAM_LEAD_MS)
+          )
           break
         }
         if (e.attack === 'ring' && wallTips++ < 2) flash('Jump the wave, then run to the cyan gap', 2500)
         // The circle sits under the avatar and the bottom HUD in third person, so say it in words too.
-        if (e.attack === 'slam' || e.attack === 'rain') warn('Scrap falling on you. Get off the red circle', e.attack === 'slam' ? SLAM_DELAY_MS : RAIN_DELAY_MS)
+        if (e.attack === 'slam' || e.attack === 'rain')
+          warn('Scrap falling on you. Get off the red circle', e.attack === 'slam' ? SLAM_DELAY_MS : RAIN_DELAY_MS)
         // Slam: the arm swings toward the circle and a big scrap block drops onto it from the sky.
         // Ring: the fist hits the floor in front and the shockwave goes out.
         // Rain: the fist pounds the floor and scrap rains down on every circle, one after another.
@@ -361,7 +389,8 @@ function applyEvents(events: FightEvent[]): void {
         const at = e.attack === 'slam' ? e.at : null
         armRaise(boss, sides, lead)
         laterAttack(lead, () => armSlam(boss, sides, at, SLAM_LEAD_MS))
-        if (e.attack === 'slam') laterAttack(total - FALL_MS, () => chunkAt.set(spotKey(e.at), dropChunk(fx, e.at, 2.4)))
+        if (e.attack === 'slam')
+          laterAttack(total - FALL_MS, () => chunkAt.set(spotKey(e.at), dropChunk(fx, e.at, 2.4)))
         if (e.attack === 'rain')
           for (const r of state.rain)
             laterAttack(r.remainingMs - FALL_MS, () => chunkAt.set(spotKey(r.at), dropChunk(fx, r.at, 1.6)))
@@ -401,13 +430,25 @@ function applyEvents(events: FightEvent[]): void {
             later(FALL_MS, () => {
               impact(fx, p, 2.5, chunk, later)
               sfx('vent_break')
-              Tween.setMove(root, Vector3.create(p.x, 0, p.z), Vector3.create(p.x, -7, p.z), 600, EasingFunction.EF_EASEINQUAD)
+              Tween.setMove(
+                root,
+                Vector3.create(p.x, 0, p.z),
+                Vector3.create(p.x, -7, p.z),
+                600,
+                EasingFunction.EF_EASEINQUAD
+              )
             })
           })
         })
         later(2200, () =>
           to.forEach((p, i) => {
-            Tween.setMove(arena.pylons[i], Vector3.create(p.x, -7, p.z), Vector3.create(p.x, 0, p.z), 900, EasingFunction.EF_EASEOUTQUAD)
+            Tween.setMove(
+              arena.pylons[i],
+              Vector3.create(p.x, -7, p.z),
+              Vector3.create(p.x, 0, p.z),
+              900,
+              EasingFunction.EF_EASEOUTQUAD
+            )
             placeConduit(arena.conduits[i], p)
           })
         )
@@ -440,6 +481,7 @@ function applyEvents(events: FightEvent[]): void {
       case 'VentBroken':
         sfx('vent_break')
         paint(boss.vents[e.index], COLOR.dark)
+        setVentSmoke(fx, e.index, true)
         break
       case 'BossHit':
         sfx('boss_hit')
@@ -521,8 +563,12 @@ function applyEvents(events: FightEvent[]): void {
       case 'SteamTelegraph':
         sfx('steam_warn')
         // Vents flash white just before the burst; their plates turn red on the deck.
-        setSteamWarn(fx, state.vents.map((v) => !v.broken))
-        if (STEAM_ZONES.some((z, i) => !state.vents[i].broken && inBox(playerAt, z))) warn('Steam. Step off the vent', 1200)
+        setSteamWarn(
+          fx,
+          state.vents.map((v) => !v.broken)
+        )
+        if (STEAM_ZONES.some((z, i) => !state.vents[i].broken && inBox(playerAt, z)))
+          warn('Steam. Step off the vent', 1200)
         state.vents.forEach((v, i) => !v.broken && paint(boss.vents[i], COLOR.white, 4))
         break
       case 'SteamOn':
@@ -553,6 +599,7 @@ function applyEvents(events: FightEvent[]): void {
         setSteamWarn(fx, [false, false])
         fx.jets.forEach((_, i) => setJet(fx, i, 'off'))
         paint(boss.headCore, COLOR.red, 8)
+        floatHeadCore(nowMs)
         banner('HEAD CORE EXPOSED', 3000)
         say('final')
         break
@@ -561,6 +608,7 @@ function applyEvents(events: FightEvent[]): void {
         setSlapMark(fx, null)
         clearDebris(fx)
         chunkAt.clear()
+        fx.steam.forEach((_, i) => setVentSmoke(fx, i, false)) // the body falls apart; smoke would hang in the air
         say('defeat')
         fallApart(boss)
         sfx('rumble')
@@ -590,7 +638,11 @@ function sync(prev: FightState, s: FightState): void {
   if (sk !== slamKey) setSlam(fx, s.slam ? s.slam.at : null)
   slamKey = sk
   const rk = s.rain.map((r) => spotKey(r.at)).join(';')
-  if (rk !== rainKey) setRain(fx, s.rain.map((r) => r.at))
+  if (rk !== rainKey)
+    setRain(
+      fx,
+      s.rain.map((r) => r.at)
+    )
   rainKey = rk
   const steam = s.vents.map((v) => s.phase === 'p2' && s.steamOn && !v.broken)
   if (steam.join() !== steamKey) setSteam(fx, steam)
@@ -636,7 +688,9 @@ function resetVisuals(): void {
   setShield(boss, true)
   setRing(fx, null)
   setSlam(fx, null)
+  fx.steam.forEach((_, i) => setVentSmoke(fx, i, false))
   setSteam(fx, [false, false])
+  setAura(fx, null)
   setWall(fx, null, 0, 0)
   setBlade(fx, null)
   setArmWarn(fx, false)
