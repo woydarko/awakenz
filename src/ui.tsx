@@ -104,9 +104,18 @@ function BossCard(props: { s: FightState; core: { hits: number; of: number; open
         uiTransform={{ positionType: 'absolute', position: { top: 0, left: 0 }, width: W, height: 3 }}
         uiBackground={{ color: fill }}
       />
-      <UiEntity uiTransform={{ width: '100%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+      <UiEntity
+        uiTransform={{ width: '100%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
+      >
         <Text value={BOSS_NAME} size={40} face="display" width={420} align="middle-left" />
-        <Text value={phaseLabel(props.s.phase)} size={TYPE.small} color={fill} face="bold" width={260} align="middle-right" />
+        <Text
+          value={phaseLabel(props.s.phase)}
+          size={TYPE.small}
+          color={fill}
+          face="bold"
+          width={260}
+          align="middle-right"
+        />
       </UiEntity>
       <UiEntity uiTransform={{ width: '100%', height: 18, flexDirection: 'row', margin: { top: SPACE } }}>
         {Array.from({ length: BOSS_MAX_HP }, (_, i) => (
@@ -159,7 +168,10 @@ function PlayerCard(props: { hearts: number; flash: boolean; ms: number }) {
           />
         )
       })}
-      <UiEntity uiTransform={{ width: 2, height: 40, margin: { left: 2 * SPACE, right: 2 * SPACE } }} uiBackground={{ color: C.empty }} />
+      <UiEntity
+        uiTransform={{ width: 2, height: 40, margin: { left: 2 * SPACE, right: 2 * SPACE } }}
+        uiBackground={{ color: C.empty }}
+      />
       <Text value={clock(props.ms)} size={TYPE.h3} face="bold" width={96} />
     </UiEntity>
   )
@@ -192,7 +204,12 @@ function HitEdges() {
 function HitMark() {
   const tick = (dx: number, dy: number) => (
     <UiEntity
-      uiTransform={{ positionType: 'absolute', position: { top: 540 + dy - 5, left: 960 + dx - 5 }, width: 10, height: 10 }}
+      uiTransform={{
+        positionType: 'absolute',
+        position: { top: 540 + dy - 5, left: 960 + dx - 5 },
+        width: 10,
+        height: 10
+      }}
       uiBackground={{ color: C.text }}
     />
   )
@@ -211,7 +228,14 @@ function CoreBar(props: { hits: number; of: number; open: boolean }) {
   const label = props.open ? `Core open  ${props.hits} / ${props.of}` : `Core sealed  ${props.hits} / ${props.of}`
   return (
     <UiEntity uiTransform={{ width: '100%', flexDirection: 'row', alignItems: 'center', margin: { top: SPACE } }}>
-      <Text value={label} size={TYPE.small} color={props.open ? C.power : C.muted} face="bold" width={220} align="middle-left" />
+      <Text
+        value={label}
+        size={TYPE.small}
+        color={props.open ? C.power : C.muted}
+        face="bold"
+        width={220}
+        align="middle-left"
+      />
       <UiEntity uiTransform={{ flexGrow: 1, height: 10, flexDirection: 'row' }}>
         {Array.from({ length: props.of }, (_, i) => (
           <UiEntity
@@ -403,7 +427,13 @@ export function Hud() {
       <Objective value={objectiveText(s, getInArena())} />
       {/* Messages sit in the band above the reticle so they never cover the aim point. */}
       <UiEntity
-        uiTransform={{ width: '100%', flexGrow: 1, flexDirection: 'column', justifyContent: 'flex-start', padding: { top: 3 * SPACE } }}
+        uiTransform={{
+          width: '100%',
+          flexGrow: 1,
+          flexDirection: 'column',
+          justifyContent: 'flex-start',
+          padding: { top: 3 * SPACE }
+        }}
       >
         {preFight && getControlsVisible() && <ControlsCard />}
         {s.phase === 'intro' && <NameCard ms={s.phaseMs} />}

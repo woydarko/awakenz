@@ -62,13 +62,30 @@ export function buildOverload(): OverloadRefs {
     tree(root, false)
     return root
   })
-  const relayCol = part(Vector3.Zero(), Vector3.create(1.6, 40, 1.6), COLOR.cyan, { shape: 'cylinder', emissive: 1.2, alpha: 0.3 })
-  const relayRing = part(Vector3.Zero(), Vector3.create(4, 0.04, 4), COLOR.cyan, { shape: 'cylinder', emissive: 2, alpha: 0.6 })
-  const aims = [0, 1].map(() => part(Vector3.Zero(), Vector3.One(), COLOR.red, { shape: 'cylinder', emissive: 2, alpha: 0.8 }))
-  const rings = [0, 1].map(() => part(Vector3.Zero(), Vector3.One(), COLOR.red, { shape: 'cylinder', emissive: 1.5, alpha: 0.55 }))
-  const lances = [0, 1].map(() => part(Vector3.Zero(), Vector3.One(), COLOR.white, { shape: 'cylinder', emissive: 6, alpha: 0.95 }))
-  const beams = [0, 1, 2].map(() => part(Vector3.Zero(), Vector3.One(), COLOR.cyan, { shape: 'cylinder', emissive: 5, alpha: 0.85 }))
-  const flash = part(Vector3.Zero(), Vector3.One(), COLOR.white, { shape: 'sphere', emissive: 6, alpha: 0.7 })
+  const relayCol = part(Vector3.Zero(), Vector3.create(1.6, 40, 1.6), COLOR.cyan, {
+    shape: 'cylinder',
+    emissive: 1.2,
+    alpha: 0.3
+  })
+  const relayRing = part(Vector3.Zero(), Vector3.create(4, 0.04, 4), COLOR.cyan, {
+    shape: 'cylinder',
+    emissive: 2,
+    alpha: 0.6
+  })
+  const aims = [0, 1].map(() =>
+    part(Vector3.Zero(), Vector3.One(), COLOR.red, { shape: 'cylinder', emissive: 2, alpha: 0.8 })
+  )
+  const rings = [0, 1].map(() =>
+    part(Vector3.Zero(), Vector3.One(), COLOR.red, { shape: 'cylinder', emissive: 1.5, alpha: 0.55 })
+  )
+  const lances = [0, 1].map(() =>
+    part(Vector3.Zero(), Vector3.One(), COLOR.white, { shape: 'cylinder', emissive: 6, alpha: 0.95 })
+  )
+  const beams = [0, 1, 2].map(() =>
+    part(Vector3.Zero(), Vector3.One(), COLOR.cyan, { shape: 'cylinder', emissive: 5, alpha: 0.85 })
+  )
+  // alpha 0.35: at 0.7 the flash read as a solid white dome over the titan (Explorer check 11-29).
+  const flash = part(Vector3.Zero(), Vector3.One(), COLOR.white, { shape: 'sphere', emissive: 4, alpha: 0.35 })
   for (const e of [relayCol, relayRing, ...aims, ...rings, ...lances, ...beams, flash]) show(e, false)
   const blast = engine.addEntity()
   Transform.create(blast, { position: Vector3.create(24, DOWN_Y, 24) })
@@ -145,7 +162,13 @@ export function setLanceAim(o: OverloadRefs, slot: number, from: Vec3 | null, to
   if (!from) return
   between(o.aims[slot], from, to, 0.08)
   Transform.getMutable(o.rings[slot]).position = Vector3.create(to.x, to.y + 0.08, to.z)
-  Tween.setScale(o.rings[slot], Vector3.create(6, 0.04, 6), Vector3.create(1.2, 0.04, 1.2), ms, EasingFunction.EF_LINEAR)
+  Tween.setScale(
+    o.rings[slot],
+    Vector3.create(6, 0.04, 6),
+    Vector3.create(1.2, 0.04, 1.2),
+    ms,
+    EasingFunction.EF_LINEAR
+  )
 }
 
 // The strike: a white-hot lance from the core to the platform for a moment.
@@ -180,8 +203,8 @@ export function fireBeam(
 export function flashBlast(o: OverloadRefs, at: Vec3, later: (ms: number, fn: () => void) => void): void {
   Transform.getMutable(o.flash).position = V(at)
   show(o.flash, true)
-  Tween.setScale(o.flash, Vector3.create(1, 1, 1), Vector3.create(34, 34, 34), 900, EasingFunction.EF_EASEOUTQUAD)
-  later(900, () => show(o.flash, false))
+  Tween.setScale(o.flash, Vector3.create(1, 1, 1), Vector3.create(26, 26, 26), 700, EasingFunction.EF_EASEOUTQUAD)
+  later(700, () => show(o.flash, false))
   Transform.getMutable(o.blast).position = V(at)
   ParticleSystem.getMutable(o.blast).active = true
   later(160, () => (ParticleSystem.getMutable(o.blast).active = false))

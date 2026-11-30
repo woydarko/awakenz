@@ -68,17 +68,7 @@ export interface FightState {
   detonateMs: number | null // overload: countdown from the third relay to the detonation
 }
 export type HitCause =
-  | 'ring'
-  | 'wall'
-  | 'smash'
-  | 'slam'
-  | 'rain'
-  | 'steam'
-  | 'jet'
-  | 'slap'
-  | 'arm'
-  | 'floor'
-  | 'lance'
+  'ring' | 'wall' | 'smash' | 'slam' | 'rain' | 'steam' | 'jet' | 'slap' | 'arm' | 'floor' | 'lance'
 export interface FrameInput {
   playerPos: Vec3
   inArena: boolean

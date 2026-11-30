@@ -562,7 +562,12 @@ export function nearestPlatform(p: Vec3, down: number[]): number {
 
 // Lights the next relay on an up platform across the ring from the player (at least 2 steps away).
 function lightRelay(s: FightState, pos: Vec3, events: FightEvent[]): void {
-  const ref = platformAt(pos, s.platDownMs) ?? nearestPlatform(pos, PLATFORM_POS.map(() => 0))
+  const ref =
+    platformAt(pos, s.platDownMs) ??
+    nearestPlatform(
+      pos,
+      PLATFORM_POS.map(() => 0)
+    )
   const start = (ref + NP / 2) % NP
   for (let k = 0; k < NP; k++) {
     const i = (start + (k % 2 ? (k + 1) / 2 : -k / 2) + NP) % NP // start, +1, -1, +2, -2...

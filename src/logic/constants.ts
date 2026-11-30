@@ -165,15 +165,17 @@ export const STEADY_EPS_M = 0.02
 
 // Overload finale (spec 2026-11-29-overload-finale-design.md): a ring of floating platforms around the freed head
 // core; the core lances the player's platform, three relays beamed into it detonate it.
-export const RING_CENTER: Vec3 = { x: 24, y: 18, z: 23.2 }
-export const RING_RADIUS_M = 10
+// y 17 = the back-deck top: from the deck you jump its 1 m railing straight onto platform 0 (Explorer check 11-29:
+// at y 18 the running jump over the rail fell short into the gap).
+export const RING_CENTER: Vec3 = { x: 24, y: 17, z: 23.2 }
+export const RING_RADIUS_M = 10.5
 // Top surface of each platform; index 0 is +z, by the back deck (deck edge z 30.5), then clockwise seen from above.
 export const PLATFORM_POS: Vec3[] = Array.from({ length: 8 }, (_, i) => ({
   x: RING_CENTER.x + RING_RADIUS_M * Math.sin((i * Math.PI) / 4),
   y: RING_CENTER.y,
   z: RING_CENTER.z + RING_RADIUS_M * Math.cos((i * Math.PI) / 4)
 }))
-export const PLATFORM_SIZE_M = 4.5
+export const PLATFORM_SIZE_M = 5.5 // gaps ~1.9 m edge to edge: a 2.6 m gap ate jumps that left early (Explorer check 11-29)
 export const PLATFORM_DOWN_MS = 4000
 export const MAX_PLATFORMS_DOWN = 3
 export const OVERLOAD_GRACE_MS = 2500 // platforms rising before the first lance

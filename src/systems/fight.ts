@@ -297,7 +297,11 @@ function fightSystem(dt: number): void {
   for (const t of due) t.fn()
   const ph = state.phase
   const mode =
-    ph === 'idle' || ph === 'intro' || ph === 'p1' ? 'seated' : ph === 'p2' || ph === 'final' || ph === 'overload' ? 'kneel' : 'off'
+    ph === 'idle' || ph === 'intro' || ph === 'p1'
+      ? 'seated'
+      : ph === 'p2' || ph === 'final' || ph === 'overload'
+        ? 'kneel'
+        : 'off'
   animateBoss(boss, mode, nowMs, dt * 1000, p)
   // Point at the core that takes damage right now: chest while the shield is down, head in the final.
   const core =
@@ -732,7 +736,11 @@ function sync(prev: FightState, s: FightState): void {
   if (steam.join() !== steamKey) setSteam(fx, steam)
   steamKey = steam.join()
   // Relay charge ring closes in 10 steps (written only on a change).
-  if (s.relay !== null && (s.relay !== prev.relay || Math.ceil((s.relayChargeMs / RELAY_CHARGE_MS) * 10) !== Math.ceil((prev.relayChargeMs / RELAY_CHARGE_MS) * 10)))
+  if (
+    s.relay !== null &&
+    (s.relay !== prev.relay ||
+      Math.ceil((s.relayChargeMs / RELAY_CHARGE_MS) * 10) !== Math.ceil((prev.relayChargeMs / RELAY_CHARGE_MS) * 10))
+  )
     setRelay(ov, s.relay, s.relayChargeMs / RELAY_CHARGE_MS)
   if (prev.armState === 'sweep' && s.armState !== 'sweep') {
     sweepArm(boss, 'rest', 800)
