@@ -476,7 +476,7 @@
       "data": {
         "0": {
           "json": {
-            "name": "Awakenz",
+            "name": "AWAKENZ",
             "description": "Fight a waking machine titan on the ground, break its shield with your drone, then climb its body and destroy its core while it tries to shake you off.",
             "thumbnail": "assets/Images/scene-thumbnail.png",
             "ageRating": "A",
@@ -485,8 +485,14 @@
             ],
             "author": "Darko",
             "email": "",
-            "tags": [],
+            "tags": [
+              ""
+            ],
             "layout": {
+              "base": {
+                "x": 0,
+                "y": 0
+              },
               "parcels": [
                 {
                   "x": -2,
@@ -684,11 +690,7 @@
                   "x": 4,
                   "y": 4
                 }
-              ],
-              "base": {
-                "x": 0,
-                "y": 0
-              }
+              ]
             },
             "silenceVoiceChat": false,
             "disablePortableExperiences": false,

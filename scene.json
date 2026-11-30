@@ -2,7 +2,7 @@
   "ecs7": true,
   "runtimeVersion": "7",
   "display": {
-    "title": "Awakenz",
+    "title": "AWAKENZ",
     "description": "Fight a waking machine titan on the ground, break its shield with your drone, then climb its body and destroy its core while it tries to shake you off.",
     "navmapThumbnail": "assets/Images/scene-thumbnail.png",
     "favicon": "favicon_asset"

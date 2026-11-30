@@ -4,6 +4,10 @@
 
 **Fight a waking machine titan on the ground, break its shield with your drone, then climb its body and destroy its core while it tries to shake you off.**
 
+[![Watch the Awakenz teaser on YouTube](https://img.youtube.com/vi/0wfQ6hZ2vUw/maxresdefault.jpg)](https://www.youtube.com/watch?v=0wfQ6hZ2vUw)
+
+▶ **[Watch the teaser on YouTube](https://www.youtube.com/watch?v=0wfQ6hZ2vUw)**
+
 Awakenz is a single, hand-built boss fight for [Decentraland](https://decentraland.org), made for the **Game Over 2026: The Final Boss Fight** jam. You face AUGUR, the Engine That Waits: first as an enemy across the arena floor, then as the level itself, as you climb its arm and back to reach the core in its head.
 
 | | |
