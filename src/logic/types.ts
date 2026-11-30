@@ -65,7 +65,8 @@ export interface FightState {
   relay: number | null // overload: platform index of the lit relay
   relayChargeMs: number
   relaysFired: number
-  ringLevel: number // overload: index into LEVEL_SCALE; one step smaller per fired relay
+  ringLevel: number // overload: index into RINGS; the ring new platforms rise on (one step per fired relay)
+  platLevel: number[] // overload: per platform, the ring it stands on (a platform keeps its ring until it is struck)
   detonateMs: number | null // overload: countdown from the third relay to the detonation
 }
 export type HitCause =

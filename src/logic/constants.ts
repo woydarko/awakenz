@@ -168,24 +168,25 @@ export const STEADY_EPS_M = 0.02
 // y 17 = the back-deck top: from the deck you jump its 1 m railing straight onto platform 0 (Explorer check 11-29:
 // at y 18 the running jump over the rail fell short into the gap).
 export const RING_CENTER: Vec3 = { x: 24, y: 17, z: 23.2 }
-// Owner 2026-11-30: a full circle round the titan, but at uneven distances. A running jump clears ~3.5 m (Explorer),
-// so 10 round platforms alternate far (r 15, 7 m) and near (r 11.5, 5.5 m) every 36 degrees; neighbours sit 8.8 m
-// apart centre to centre (gap 2.6 m). Platform 0 is far, straight behind the back deck, reached over the dock.
-const RING_N = 10
-const FAR = { r: 15, size: 7 }
-const NEAR = { r: 11.5, size: 5.5 }
-const SLOT = Array.from({ length: RING_N }, (_, i) => (i % 2 === 0 ? FAR : NEAR))
-export const PLATFORM_POS: Vec3[] = SLOT.map((s, i) => ({
-  x: RING_CENTER.x + s.r * Math.sin((i * 2 * Math.PI) / RING_N),
-  y: RING_CENTER.y,
-  z: RING_CENTER.z + s.r * Math.cos((i * 2 * Math.PI) / RING_N)
-}))
-export const PLATFORM_SIZE: number[] = SLOT.map((s) => s.size) // round platform diameter at level 0
-// Fixed dock from the back-deck railing (z 30.75) to platform 0: never lanced, rises and falls with the platforms.
-export const DOCK_POS: Vec3 = { x: 24, y: 17, z: 32.7 }
-export const DOCK_SIZE = { w: 4, d: 3.8 }
-// Each relay shatters the platforms and slightly smaller ones rise (harder towards the end): widest gap 3.0 m.
-export const LEVEL_SCALE = [1, 0.965, 0.93]
+// Owner 2026-11-30: one perfect circle of 8 round platforms, like the first ring, whose overall size changes with
+// every relay: medium, then near the titan (about 8 m clear), then far. The platforms grow with the ring so the gaps
+// stay jumpable (a running jump clears ~3.5 m, Explorer): gaps 2.65 / 2.5 / 3.0 m.
+const RING_N = 8
+export const RINGS: { r: number; size: number }[] = [
+  { r: 13, size: 7.3 },
+  { r: 11, size: 5.9 },
+  { r: 17, size: 10 }
+]
+// Top centre of platform i on ring `level`; index 0 is +z, behind the back deck, then clockwise seen from above.
+export function platformPos(i: number, level: number): Vec3 {
+  const a = (i * 2 * Math.PI) / RING_N
+  return { x: RING_CENTER.x + RINGS[level].r * Math.sin(a), y: RING_CENTER.y, z: RING_CENTER.z + RINGS[level].r * Math.cos(a) }
+}
+export const PLATFORM_POS: Vec3[] = Array.from({ length: RING_N }, (_, i) => platformPos(i, 0)) // the first ring
+// Fixed dock from the back-deck railing (z 30.75) to platform 0 on the far ring (inner edge z 35.2); slightly below
+// the platforms so it does not z-fight where the nearer rings overlap it.
+export const DOCK_POS: Vec3 = { x: 24, y: 16.98, z: 33.0 }
+export const DOCK_SIZE = { w: 4, d: 4.4 }
 export const RESHAPE_MS = 2200 // relay fired -> the new ring is up
 export const RESHAPE_STRIKE_MS = 2600 // relay fired -> the core strikes the platform the player fired it from
 export const PLATFORM_DOWN_MS = 4000

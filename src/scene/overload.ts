@@ -10,7 +10,7 @@ import {
   VisibilityComponent
 } from '@dcl/sdk/ecs'
 import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
-import { DOCK_POS, DOCK_SIZE, PLATFORM_POS, PLATFORM_SIZE } from '../logic/constants.ts'
+import { DOCK_POS, DOCK_SIZE, PLATFORM_POS, RINGS } from '../logic/constants.ts'
 import type { Vec3 } from '../logic/types.ts'
 import { COLOR, paint, part, show } from './arena.ts'
 
@@ -76,7 +76,7 @@ function disc(p: Vec3, d: number): Entity {
 }
 
 export function buildOverload(): OverloadRefs {
-  const plats = PLATFORM_POS.map((p, i) => disc(p, PLATFORM_SIZE[i]))
+  const plats = PLATFORM_POS.map((p) => disc(p, RINGS[0].size))
   const dock = slab(DOCK_POS, DOCK_SIZE.w, DOCK_SIZE.d, 0)
   const relayCol = part(Vector3.Zero(), Vector3.create(1.6, 40, 1.6), COLOR.guide, {
     shape: 'cylinder',
@@ -152,10 +152,12 @@ export function raisePlatforms(o: OverloadRefs, later: (ms: number, fn: () => vo
   )
 }
 
-// `scale`: the platform's size factor when it comes back up (the platforms shrink after each relay).
-export function setPlatform(o: OverloadRefs, i: number, up: boolean, scale = 1): void {
+// Coming back up on the current ring: `at` is its spot there, `scale` its size relative to the first ring's.
+export function setPlatform(o: OverloadRefs, i: number, up: boolean, at?: Vec3, scale = 1): void {
   if (up) {
-    Transform.getMutable(o.plats[i]).scale = Vector3.create(scale, 1, scale)
+    const t = Transform.getMutable(o.plats[i])
+    if (at) t.position = Vector3.create(at.x, t.position.y, at.z)
+    t.scale = Vector3.create(scale, 1, scale)
     moveRoot(o.plats[i], PLATFORM_POS[i].y, 600, EasingFunction.EF_EASEOUTBACK)
   }
   else moveRoot(o.plats[i], DOWN_Y, 500, EasingFunction.EF_EASEINQUAD)
@@ -163,7 +165,7 @@ export function setPlatform(o: OverloadRefs, i: number, up: boolean, scale = 1):
 
 // Lit relay at platform i (null hides it); the ring closes from 4 m to 0.8 m as charge01 goes 0 -> 1.
 let relayAt: number | null = null
-export function setRelay(o: OverloadRefs, i: number | null, charge01: number): void {
+export function setRelay(o: OverloadRefs, i: number | null, charge01: number, at?: Vec3): void {
   if (i !== relayAt) {
     show(o.relayCol, i !== null)
     show(o.relayRing, i !== null)
@@ -172,7 +174,7 @@ export function setRelay(o: OverloadRefs, i: number | null, charge01: number): v
   if (i === null) return
   // The column hides while charging: standing inside it washed the whole view out (Explorer check 11-30).
   show(o.relayCol, charge01 <= 0)
-  const p = PLATFORM_POS[i]
+  const p = at ?? PLATFORM_POS[i]
   Transform.getMutable(o.relayCol).position = Vector3.create(p.x, p.y + 20, p.z)
   const d = 4 - 3.2 * Math.min(1, charge01)
   const r = Transform.getMutable(o.relayRing)

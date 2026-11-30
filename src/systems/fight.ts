@@ -92,7 +92,7 @@ import {
   strikeLance
 } from '../scene/overload.ts'
 import { platformAt } from '../logic/fight.ts'
-import { LANCE_TELEGRAPH_MS, LEVEL_SCALE, PLATFORM_POS, RELAY_CHARGE_MS } from '../logic/constants.ts'
+import { LANCE_TELEGRAPH_MS, PLATFORM_POS, platformPos, RELAY_CHARGE_MS, RINGS } from '../logic/constants.ts'
 import { LINES, type LineId } from '../logic/lines.ts'
 import { chargePrompt, hitLabel } from '../logic/hud.ts'
 import { CORE_HITS } from '../logic/constants.ts'
@@ -117,6 +117,7 @@ let headDead = false // the head core blew at the detonation
 let boltsAtMs = 0
 let firedFrom: number[] = [] // overload: platforms whose relays already fired (re-fired at the climax)
 const coreAt = (): Vec3 => Transform.get(boss.headCore).position
+const pp = (i: number): Vec3 => platformPos(i, state.platLevel[i]) // where platform i stands now (its own ring)
 const clicks = { chest: false, head: false, playAgain: false }
 let nowMs = 0
 let lastTeleportMs = -1e9
@@ -673,28 +674,28 @@ function applyEvents(events: FightEvent[]): void {
         PLATFORM_POS.forEach((p, i) => later(1200 + i * 70 + 900, () => dustAt(fx, p, later)))
         break
       case 'RelayLit':
-        setRelay(ov, e.platform, 0)
+        setRelay(ov, e.platform, 0, pp(e.platform))
         sfx('charge')
         if (state.relaysFired === 0) flash('Stand on the glowing relay to charge it', 3000)
         break
       case 'LanceTelegraph':
-        setLanceAim(ov, e.second ? 1 : 0, coreAt(), PLATFORM_POS[e.platform], LANCE_TELEGRAPH_MS)
-        if (platformAt(playerAt, state.platDownMs, state.ringLevel) === e.platform) warn('Move. It is locked on your platform', 1200)
+        setLanceAim(ov, e.second ? 1 : 0, coreAt(), pp(e.platform), LANCE_TELEGRAPH_MS)
+        if (platformAt(playerAt, state.platDownMs, state.platLevel) === e.platform) warn('Move. It is locked on your platform', 1200)
         break
       case 'LanceFired':
-        strikeLance(ov, e.second ? 1 : 0, coreAt(), PLATFORM_POS[e.platform], later)
-        impact(fx, PLATFORM_POS[e.platform], 2.5, undefined, later)
+        strikeLance(ov, e.second ? 1 : 0, coreAt(), pp(e.platform), later)
+        impact(fx, pp(e.platform), 2.5, undefined, later)
         sfx('vent_break')
         break
       case 'PlatformDown':
         setPlatform(ov, e.platform, false)
         break
       case 'PlatformUp':
-        setPlatform(ov, e.platform, true, LEVEL_SCALE[state.ringLevel])
+        setPlatform(ov, e.platform, true, pp(e.platform), RINGS[state.platLevel[e.platform]].size / RINGS[0].size)
         break
       case 'RelayFired': {
         firedFrom.push(e.platform)
-        fireBeam(ov, e.n - 1, PLATFORM_POS[e.platform], coreAt(), e.n === 3 ? 1400 : 700, later)
+        fireBeam(ov, e.n - 1, pp(e.platform), coreAt(), e.n === 3 ? 1400 : 700, later)
         flinch(nowMs, true)
         coreBurst(ov, coreAt(), later)
         sfx('beam_fire')
@@ -709,7 +710,7 @@ function applyEvents(events: FightEvent[]): void {
           break
         }
         // Climax: the two earlier relays fire again, three beams converge, the core swells white and goes critical.
-        firedFrom.slice(0, 2).forEach((p, k) => fireBeam(ov, k, PLATFORM_POS[p], coreAt(), 1400, later))
+        firedFrom.slice(0, 2).forEach((p, k) => fireBeam(ov, k, pp(p), coreAt(), 1400, later))
         paint(boss.headCore, COLOR.white, 16)
         setCoreSwell(2.2)
         setRelay(ov, null, 0)
@@ -771,7 +772,7 @@ function sync(prev: FightState, s: FightState): void {
   rainKey = rk
   // Relay charging: sparks off the relay and the rising charge-up sound when the charge starts.
   const charging = s.phase === 'overload' && s.relay !== null && s.relayChargeMs > 0
-  setChargeSparks(fx, charging && s.relay !== null ? PLATFORM_POS[s.relay] : null, s.relayChargeMs / RELAY_CHARGE_MS)
+  setChargeSparks(fx, charging && s.relay !== null ? pp(s.relay) : null, s.relayChargeMs / RELAY_CHARGE_MS)
   if (charging && prev.relayChargeMs === 0) sfx('charge_up')
   setVentGuide(fx, s.vents.map((v) => s.phase === 'p2' && s.floorLiveInMs <= 0 && !v.broken))
   const steam = s.vents.map((v) => s.phase === 'p2' && s.steamOn && !v.broken)
@@ -783,7 +784,7 @@ function sync(prev: FightState, s: FightState): void {
     (s.relay !== prev.relay ||
       Math.ceil((s.relayChargeMs / RELAY_CHARGE_MS) * 10) !== Math.ceil((prev.relayChargeMs / RELAY_CHARGE_MS) * 10))
   )
-    setRelay(ov, s.relay, s.relayChargeMs / RELAY_CHARGE_MS)
+    setRelay(ov, s.relay, s.relayChargeMs / RELAY_CHARGE_MS, pp(s.relay))
   if (prev.armState === 'sweep' && s.armState !== 'sweep') {
     sweepArm(boss, 'rest', 800)
     setArmWarn(fx, false)

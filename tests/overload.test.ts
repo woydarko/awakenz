@@ -11,8 +11,8 @@ import {
   RELAY_CHARGE_MS,
   RESHAPE_MS,
   RESHAPE_STRIKE_MS,
-  PLATFORM_SIZE,
-  LEVEL_SCALE
+  RINGS,
+  platformPos
 } from '../src/logic/constants.ts'
 import type { FightEvent, FightState } from '../src/logic/types.ts'
 import { input, run, types } from './helpers.ts'
@@ -125,12 +125,17 @@ test('relay fire shatters the ring: a smaller ring rises, the next relay lights 
   assert.ok(of(r.events, 'PlayerHit').some((e) => e.cause === 'lance'))
 })
 
-test('the reshaped ring is smaller: platformAt uses the level size', () => {
-  const p = PLATFORM_POS[0]
-  const edge = { x: p.x + PLATFORM_SIZE[0] / 2 + 0.2, y: p.y, z: p.z }
-  const up = Array(N).fill(0)
-  assert.equal(platformAt(edge, up, 0), 0)
-  assert.equal(platformAt(edge, up, 2), null)
+test('the new ring rises at its own radius: platforms carry their level', () => {
+  let r = run(ov(), on(4), RELAY_CHARGE_MS + 50) // relay 1 fired: the ring goes near
+  r = run(r.state, on(4), RESHAPE_MS)
+  assert.equal(r.state.ringLevel, 1)
+  assert.equal(r.state.platLevel[2], 1) // came back up on the new ring
+  assert.equal(r.state.platLevel[4], 0) // the player's platform stays where it was until it is struck
+  assert.equal(platformAt(platformPos(2, 1), r.state.platDownMs, r.state.platLevel), 2)
+  const outer = platformPos(2, 0)
+  const far = { x: 24 + (outer.x - 24) * 1.3, y: outer.y, z: 23.2 + (outer.z - 23.2) * 1.3 }
+  assert.equal(platformAt(far, Array(N).fill(0), Array(N).fill(0)), 2) // on the old, wider ring
+  assert.equal(platformAt(far, r.state.platDownMs, r.state.platLevel), null) // not on the near one
 })
 
 test('struck relay relights', () => {
@@ -172,27 +177,24 @@ test('after the first relay a second lance joins, never on the player platform',
   assert.ok(second.every((e) => e.platform !== 2))
 })
 
-test('layout: 10 round platforms in a full circle round the boss, near and far alternating, every hop jumpable', () => {
-  assert.equal(N, 10)
-  const r = PLATFORM_POS.map((p) => Math.hypot(p.x - 24, p.z - 23.2))
-  const bearing = PLATFORM_POS.map((p) => (Math.atan2(p.x - 24, p.z - 23.2) * 180) / Math.PI)
-  for (let i = 0; i < N; i++) {
-    assert.ok((r[i] - r[(i + N - 1) % N]) * (r[(i + 1) % N] - r[i]) < 0, `${i}: not alternating near/far`)
-    assert.ok(r[i] - PLATFORM_SIZE[i] / 2 >= 8, `${i}: hugs the boss`) // keeps clear of the body
-    let step = Math.abs(bearing[(i + 1) % N] - bearing[i]) % 360
-    if (step > 180) step = 360 - step
-    assert.ok(step <= 40, `${i}: hole in the circle`)
-    const j = (i + 1) % N
-    const d = Math.hypot(PLATFORM_POS[j].x - PLATFORM_POS[i].x, PLATFORM_POS[j].z - PLATFORM_POS[i].z)
-    const gap = (k: number) => d - ((PLATFORM_SIZE[i] + PLATFORM_SIZE[j]) / 2) * LEVEL_SCALE[k]
-    assert.ok(gap(0) >= 1.5, `${i}: crowded`)
-    assert.ok(gap(LEVEL_SCALE.length - 1) <= 3.2, `${i}: gap ${gap(LEVEL_SCALE.length - 1)}`)
-  }
-  assert.ok(Math.max(...r) - Math.min(...r) >= 3) // near and far
-  // round: any direction within the radius counts
+test('layout: 8 round platforms in a perfect circle whose size changes per ring; every hop jumpable', () => {
+  assert.equal(N, 8)
+  const radii = RINGS.map((g) => g.r)
+  assert.ok(Math.max(...radii) - Math.min(...radii) >= 5) // near and far rings
+  RINGS.forEach((g, L) => {
+    for (let i = 0; i < N; i++) {
+      const p = platformPos(i, L)
+      assert.ok(Math.abs(Math.hypot(p.x - 24, p.z - 23.2) - g.r) < 1e-9, `ring ${L}: not a circle`)
+      const q = platformPos((i + 1) % N, L)
+      const gap = Math.hypot(q.x - p.x, q.z - p.z) - g.size
+      assert.ok(gap >= 2 && gap <= 3.2, `ring ${L}: gap ${gap}`)
+    }
+    assert.ok(g.r - g.size / 2 >= 8, `ring ${L} hugs the boss`)
+  })
+  // round platforms: any direction within the radius counts
   const p = PLATFORM_POS[3]
-  const up = Array(N).fill(0)
-  const h = PLATFORM_SIZE[3] / 2
-  assert.equal(platformAt({ x: p.x + h * 0.7, y: p.y, z: p.z + h * 0.7 }, up, 0), 3)
-  assert.equal(platformAt({ x: p.x + h * 0.8 + 0.3, y: p.y, z: p.z + h * 0.8 + 0.3 }, up, 0), null)
+  const h = RINGS[0].size / 2
+  const z = Array(N).fill(0)
+  assert.equal(platformAt({ x: p.x + h * 0.7, y: p.y, z: p.z + h * 0.7 }, z, z), 3)
+  assert.equal(platformAt({ x: p.x + h * 0.8 + 0.3, y: p.y, z: p.z + h * 0.8 + 0.3 }, z, z), null)
 })
