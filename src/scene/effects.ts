@@ -1,5 +1,6 @@
 import {
   Billboard,
+  TextShape,
   BillboardMode,
   EasingFunction,
   engine,
@@ -14,7 +15,7 @@ import {
   Tween,
   VisibilityComponent
 } from '@dcl/sdk/ecs'
-import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
+import { Color3, Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
 import type { Vec3 } from '../logic/types.ts'
 import {
   ARENA_CENTER,
@@ -41,6 +42,7 @@ export interface EffectRefs {
   dust: Entity // one-shot dust and sparks where scrap or a hand lands
   aura: Entity // embers around the floating head core in the final; smoke and embers once it is dead
   coreDmg: Entity // smoke and embers pouring from the dead chest core
+  ventGuide: Entity[] // per vent: yellow column on its plate plus a floating 'HOLD E' sign (child)
   bolts: Entity[] // yellow electric bolts crawling over a dead core: 0-3 chest, 4-7 head
   jetWarn: Entity[] // red glow at each jet base during its telegraph
   slap: Entity // red circle on the climb while a slap is telegraphed
@@ -188,6 +190,28 @@ export function buildEffects(): EffectRefs {
   const coreDmg = engine.addEntity()
   Transform.create(coreDmg, { position: Vector3.create(ARENA_CENTER.x, -5, ARENA_CENTER.z) })
   ParticleSystem.create(coreDmg, { ...CORE_DMG, active: false })
+  // Vent markers (owner 2026-11-30: say what to do there): a yellow column on each plate and 'HOLD E' above it.
+  const ventGuide = STEAM_ZONES.map((z) => {
+    const c = part(
+      Vector3.create((z.min.x + z.max.x) / 2, 21, (z.min.z + z.max.z) / 2),
+      Vector3.create(0.9, 8, 0.9),
+      COLOR.guide,
+      { shape: 'cylinder', emissive: 1.5, alpha: 0.35 }
+    )
+    const sign = engine.addEntity()
+    Transform.create(sign, { position: Vector3.create((z.min.x + z.max.x) / 2, 20.6, (z.min.z + z.max.z) / 2) })
+    TextShape.create(sign, {
+      text: 'HOLD E',
+      fontSize: 5,
+      textColor: Color4.create(1, 0.82, 0.25, 1),
+      outlineWidth: 0.25,
+      outlineColor: Color3.create(0, 0, 0)
+    })
+    Billboard.create(sign, { billboardMode: BillboardMode.BM_Y })
+    VisibilityComponent.createOrReplace(c, { visible: false })
+    VisibilityComponent.createOrReplace(sign, { visible: false })
+    return [c, sign]
+  }).flat()
   const bolts = Array.from({ length: 8 }, () => {
     const b = part(Vector3.Zero(), Vector3.One(), COLOR.white, { emissive: 8 }) // electric white; amber read as embers
     show(b, false)
@@ -215,6 +239,7 @@ export function buildEffects(): EffectRefs {
     dust,
     aura,
     coreDmg,
+    ventGuide,
     bolts
   }
 }
@@ -323,8 +348,8 @@ const CHARGE: PBParticleSystem = {
   initialSize: { start: 0.15, end: 0.35 },
   sizeOverTime: { start: 1, end: 0 },
   initialVelocitySpeed: { start: 2, end: 5 },
-  initialColor: { start: rgba(0.4, 0.95, 1, 1), end: rgba(1, 1, 1, 1) },
-  colorOverTime: { start: rgba(1, 1, 1, 1), end: rgba(0.13, 0.83, 0.93, 0) },
+  initialColor: { start: rgba(1, 0.85, 0.25, 1), end: rgba(1, 1, 0.85, 1) },
+  colorOverTime: { start: rgba(1, 1, 1, 1), end: rgba(1, 0.82, 0.25, 0) },
   texture: PUFF,
   blendMode: PBParticleSystem_BlendMode.PSB_ADD,
   shape: ParticleSystem.Shape.Cone({ angle: 25, radius: 2.2 }),
@@ -379,6 +404,17 @@ export function setAura(fx: EffectRefs, at: Vec3 | null, dead = false): void {
 }
 
 // Smoke from the dead chest core (null = off). Called every frame: the core rides the titan's pose.
+// Vent markers on: per vent (column and sign together).
+let ventGuideKey = ''
+export function setVentGuide(fx: EffectRefs, on: boolean[]): void {
+  if (on.join() === ventGuideKey) return
+  ventGuideKey = on.join()
+  on.forEach((v, i) => {
+    show(fx.ventGuide[2 * i], v)
+    show(fx.ventGuide[2 * i + 1], v)
+  })
+}
+
 export function setCoreDamage(fx: EffectRefs, at: Vec3 | null): void {
   emit(fx.coreDmg, at !== null)
   if (at) Transform.getMutable(fx.coreDmg).position = Vector3.create(at.x, at.y, at.z)

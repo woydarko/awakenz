@@ -67,6 +67,7 @@ import {
   setCoreDamage,
   crawlBolts,
   setChargeSparks,
+  setVentGuide,
   setBlade,
   setVentSmoke,
   setGap,
@@ -91,7 +92,7 @@ import {
   strikeLance
 } from '../scene/overload.ts'
 import { platformAt } from '../logic/fight.ts'
-import { LANCE_TELEGRAPH_MS, PLATFORM_POS, RELAY_CHARGE_MS } from '../logic/constants.ts'
+import { LANCE_TELEGRAPH_MS, PLATFORM_POS, PLATFORM_SIZE_BY_LEVEL, RELAY_CHARGE_MS } from '../logic/constants.ts'
 import { LINES, type LineId } from '../logic/lines.ts'
 import { chargePrompt, hitLabel } from '../logic/hud.ts'
 import { CORE_HITS } from '../logic/constants.ts'
@@ -689,7 +690,7 @@ function applyEvents(events: FightEvent[]): void {
         setPlatform(ov, e.platform, false)
         break
       case 'PlatformUp':
-        setPlatform(ov, e.platform, true)
+        setPlatform(ov, e.platform, true, PLATFORM_SIZE_BY_LEVEL[state.ringLevel])
         break
       case 'RelayFired': {
         firedFrom.push(e.platform)
@@ -702,6 +703,9 @@ function applyEvents(events: FightEvent[]): void {
           paint(boss.headCore, e.n === 1 ? '#FF8A2A' : COLOR.white, e.n === 1 ? 10 : 12)
           setCoreSwell(1 + 0.25 * e.n)
           say(e.n === 1 ? 'hit_1' : 'hit_2')
+          // The core answers by blowing the ring away; a smaller one rises (logic: reshape).
+          later(250, () => sfx('explosion'))
+          banner('THE RING SHATTERS', 1800)
           break
         }
         // Climax: the two earlier relays fire again, three beams converge, the core swells white and goes critical.
@@ -769,6 +773,7 @@ function sync(prev: FightState, s: FightState): void {
   const charging = s.phase === 'overload' && s.relay !== null && s.relayChargeMs > 0
   setChargeSparks(fx, charging && s.relay !== null ? PLATFORM_POS[s.relay] : null, s.relayChargeMs / RELAY_CHARGE_MS)
   if (charging && prev.relayChargeMs === 0) sfx('charge_up')
+  setVentGuide(fx, s.vents.map((v) => s.phase === 'p2' && s.floorLiveInMs <= 0 && !v.broken))
   const steam = s.vents.map((v) => s.phase === 'p2' && s.steamOn && !v.broken)
   if (steam.join() !== steamKey) setSteam(fx, steam)
   steamKey = steam.join()

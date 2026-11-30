@@ -35,6 +35,7 @@ export const COLOR = {
   red: '#FF5A36',
   white: '#F2F5F7',
   power: '#FFB300', // a charged pylon: live current (owner 2026-11-28)
+  guide: '#FFD23F', // where to go: beacons, relay column, vent markers (owner 2026-11-30: yellow reads clearly)
   dark: '#0B0F14'
 }
 
@@ -304,10 +305,10 @@ export function buildArena(): ArenaRefs {
     }
   )
   show(safeRing, false)
-  const beacon = part(Vector3.create(FOOT_SAFE_POS.x, 15, FOOT_SAFE_POS.z), Vector3.create(1.4, 30, 1.4), COLOR.cyan, {
+  const beacon = part(Vector3.create(FOOT_SAFE_POS.x, 15, FOOT_SAFE_POS.z), Vector3.create(1.4, 30, 1.4), COLOR.guide, {
     shape: 'cylinder',
-    emissive: 1.2,
-    alpha: 0.3
+    emissive: 1.5,
+    alpha: 0.35
   })
   show(beacon, false)
 

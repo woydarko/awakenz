@@ -58,12 +58,12 @@ function slab(p: Vec3, w: number, d: number, yawDeg: number): Entity {
 export function buildOverload(): OverloadRefs {
   const plats = PLATFORM_POS.map((p, i) => slab(p, PLATFORM_SIZE_M, PLATFORM_SIZE_M, PLATFORM_YAW_DEG[i]))
   const dock = slab(DOCK_POS, DOCK_SIZE.w, DOCK_SIZE.d, 0)
-  const relayCol = part(Vector3.Zero(), Vector3.create(1.6, 40, 1.6), COLOR.cyan, {
+  const relayCol = part(Vector3.Zero(), Vector3.create(1.6, 40, 1.6), COLOR.guide, {
     shape: 'cylinder',
     emissive: 1.2,
     alpha: 0.3
   })
-  const relayRing = part(Vector3.Zero(), Vector3.create(4, 0.04, 4), COLOR.cyan, {
+  const relayRing = part(Vector3.Zero(), Vector3.create(4, 0.04, 4), COLOR.guide, {
     shape: 'cylinder',
     emissive: 2,
     alpha: 0.6
@@ -132,8 +132,13 @@ export function raisePlatforms(o: OverloadRefs, later: (ms: number, fn: () => vo
   )
 }
 
-export function setPlatform(o: OverloadRefs, i: number, up: boolean): void {
-  if (up) moveRoot(o.plats[i], PLATFORM_POS[i].y, 600, EasingFunction.EF_EASEOUTBACK)
+// `size`: the platform's width when it comes back up (the ring shrinks after each relay).
+export function setPlatform(o: OverloadRefs, i: number, up: boolean, size = PLATFORM_SIZE_M): void {
+  if (up) {
+    const k = size / PLATFORM_SIZE_M
+    Transform.getMutable(o.plats[i]).scale = Vector3.create(k, 1, k)
+    moveRoot(o.plats[i], PLATFORM_POS[i].y, 600, EasingFunction.EF_EASEOUTBACK)
+  }
   else moveRoot(o.plats[i], DOWN_Y, 500, EasingFunction.EF_EASEINQUAD)
 }
 
@@ -154,8 +159,8 @@ export function setRelay(o: OverloadRefs, i: number | null, charge01: number): v
   r.scale = Vector3.create(d, 0.04, d)
   // The column and ring flare up as the charge builds (called in 10 steps from sync).
   const c = Math.min(1, charge01)
-  paint(o.relayCol, COLOR.cyan, 1.2 + 4 * c, 0.3 + 0.35 * c)
-  paint(o.relayRing, COLOR.cyan, 2 + 6 * c, 0.6 + 0.3 * c)
+  paint(o.relayCol, COLOR.guide, 1.5 + 4 * c, 0.35 + 0.3 * c)
+  paint(o.relayRing, COLOR.guide, 2 + 6 * c, 0.6 + 0.3 * c)
 }
 
 // Lock-on for lance slot 0/1: aim line from the core and a red ring closing on the platform over ms (from null hides).
@@ -239,7 +244,9 @@ export function resetOverload(o: OverloadRefs): void {
   ;[o.dock, ...o.plats].forEach((e, i) => {
     if (Tween.has(e)) Tween.deleteFrom(e)
     const p = i === 0 ? DOCK_POS : PLATFORM_POS[i - 1]
-    Transform.getMutable(e).position = Vector3.create(p.x, DOWN_Y, p.z)
+    const t = Transform.getMutable(e)
+    t.position = Vector3.create(p.x, DOWN_Y, p.z)
+    t.scale = Vector3.One()
     tree(e, false)
   })
   setRelay(o, null, 0)
