@@ -209,8 +209,10 @@ test('layout: each ring a perfect circle of small platforms, near to very far, e
 })
 
 test('a fall in the overload respawns on the ring, not on the far-off deck', () => {
-  const r = step(ov({ relaysFired: 1 }), input({ playerPos: { x: 24, y: 0, z: 10 } }), 16)
+  const r = step(ov({ relaysFired: 1, relay: 0 }), input({ playerPos: { x: 24, y: 0, z: 10 } }), 16)
   const sp = r.events.find((e) => e.type === 'Respawn')
   assert.ok(sp && sp.type === 'Respawn')
-  assert.notEqual(platformAt(sp.at, r.state.platDownMs, r.state.platLevel), null)
+  const on = platformAt(sp.at, r.state.platDownMs, r.state.platLevel)
+  assert.notEqual(on, null)
+  assert.notEqual(on, r.state.relay) // never dropped onto the relay for a free charge
 })

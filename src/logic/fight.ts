@@ -642,7 +642,9 @@ function stepOverload(s: FightState, input: FrameInput, dt: number, events: Figh
   for (let k = n; k < events.length; k++) {
     const e = events[k]
     if (e.type !== 'Respawn' || s.phase !== 'overload') continue
-    const i = s.platDownMs.findIndex((d, j) => d === 0 && j !== s.lance?.platform && j !== s.lance2?.platform)
+    const i = s.platDownMs.findIndex(
+      (d, j) => d === 0 && j !== s.relay && j !== s.lance?.platform && j !== s.lance2?.platform
+    )
     if (i >= 0) events[k] = { ...e, at: { ...platformPos(i, s.platLevel[i]), y: RING_CENTER.y + 0.3 } }
   }
 }

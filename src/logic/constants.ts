@@ -170,15 +170,15 @@ export const STEADY_EPS_M = 0.02
 export const RING_CENTER: Vec3 = { x: 24, y: 17, z: 23.2 }
 // Owner 2026-11-30 (last round): one perfect circle of small round platforms whose overall size changes with every
 // relay, from near the titan to really far; each ring is turned to its own angle so no two look alike. A running jump
-// clears ~3.5 m (Explorer), so the count follows the ring: every gap is ~3 m, and each ring is at most 6 m out from
+// clears ~3.5 m but a 3.1 m gap failed from a slow start (Explorer), so the count follows the ring: gaps 2.2-2.7 m, and each ring is at most 6 m out from
 // the last so the hop from the old platform (it stays until struck) onto the new ring is a jump too.
 const PLATFORM_D = 4.5
 export const RINGS: { r: number; n: number; off: number; size: number }[] = [
-  { r: 12, n: 10, off: 0, size: PLATFORM_D },
-  { r: 18, n: 15, off: 9, size: PLATFORM_D },
-  { r: 23, n: 19, off: 4, size: PLATFORM_D }
+  { r: 12, n: 11, off: 0, size: PLATFORM_D },
+  { r: 18, n: 16, off: 9, size: PLATFORM_D },
+  { r: 23, n: 20, off: 4, size: PLATFORM_D }
 ]
-export const MAX_PLATFORMS = 19 // the platform pool: the biggest ring; the rest of the pool is absent on smaller rings
+export const MAX_PLATFORMS = 20 // the platform pool: the biggest ring; the rest of the pool is absent on smaller rings
 // Top centre of platform i on ring `level`; on the first ring index 0 is +z, behind the back deck.
 export function platformPos(i: number, level: number): Vec3 {
   const g = RINGS[level]

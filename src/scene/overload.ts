@@ -155,6 +155,7 @@ export function raisePlatforms(o: OverloadRefs, later: (ms: number, fn: () => vo
 // Coming back up on the current ring: `at` is its spot there, `scale` its size relative to the first ring's.
 export function setPlatform(o: OverloadRefs, i: number, up: boolean, at?: Vec3, scale = 1): void {
   if (up) {
+    tree(o.plats[i], true) // pool platforms beyond the first ring start hidden
     const t = Transform.getMutable(o.plats[i])
     if (at) t.position = Vector3.create(at.x, t.position.y, at.z)
     t.scale = Vector3.create(scale, 1, scale)
