@@ -11,7 +11,8 @@ import {
   RELAY_CHARGE_MS,
   RESHAPE_MS,
   RESHAPE_STRIKE_MS,
-  PLATFORM_SIZE_BY_LEVEL
+  PLATFORM_SIZE,
+  LEVEL_SCALE
 } from '../src/logic/constants.ts'
 import type { FightEvent, FightState } from '../src/logic/types.ts'
 import { input, run, types } from './helpers.ts'
@@ -126,7 +127,7 @@ test('relay fire shatters the ring: a smaller ring rises, the next relay lights 
 
 test('the reshaped ring is smaller: platformAt uses the level size', () => {
   const p = PLATFORM_POS[0]
-  const edge = { x: p.x + PLATFORM_SIZE_BY_LEVEL[0] / 2 + 0.2, y: p.y, z: p.z }
+  const edge = { x: p.x + PLATFORM_SIZE[0] / 2 + 0.2, y: p.y, z: p.z }
   const up = Array(N).fill(0)
   assert.equal(platformAt(edge, up, 0), 0)
   assert.equal(platformAt(edge, up, 2), null)
@@ -171,21 +172,27 @@ test('after the first relay a second lance joins, never on the player platform',
   assert.ok(second.every((e) => e.platform !== 2))
 })
 
-test('layout: 7 round platforms scattered 11-20 m from the boss, every hop to the next one jumpable', () => {
-  assert.equal(N, 7)
+test('layout: 10 round platforms in a full circle round the boss, near and far alternating, every hop jumpable', () => {
+  assert.equal(N, 10)
   const r = PLATFORM_POS.map((p) => Math.hypot(p.x - 24, p.z - 23.2))
-  assert.ok(r.every((d) => d >= 11 && d <= 20), r.join())
-  assert.ok(Math.max(...r) - Math.min(...r) >= 5) // near and far, not a ring
-  const smallest = PLATFORM_SIZE_BY_LEVEL[PLATFORM_SIZE_BY_LEVEL.length - 1]
-  for (let i = 0; i + 1 < N; i++) {
-    const gap = Math.hypot(PLATFORM_POS[i + 1].x - PLATFORM_POS[i].x, PLATFORM_POS[i + 1].z - PLATFORM_POS[i].z)
-    assert.ok(gap - PLATFORM_SIZE_BY_LEVEL[0] >= 1.5, `${i}: crowded`)
-    assert.ok(gap - smallest <= 3.7, `${i}: gap ${gap - smallest}`)
+  const bearing = PLATFORM_POS.map((p) => (Math.atan2(p.x - 24, p.z - 23.2) * 180) / Math.PI)
+  for (let i = 0; i < N; i++) {
+    assert.ok((r[i] - r[(i + N - 1) % N]) * (r[(i + 1) % N] - r[i]) < 0, `${i}: not alternating near/far`)
+    assert.ok(r[i] - PLATFORM_SIZE[i] / 2 >= 8, `${i}: hugs the boss`) // keeps clear of the body
+    let step = Math.abs(bearing[(i + 1) % N] - bearing[i]) % 360
+    if (step > 180) step = 360 - step
+    assert.ok(step <= 40, `${i}: hole in the circle`)
+    const j = (i + 1) % N
+    const d = Math.hypot(PLATFORM_POS[j].x - PLATFORM_POS[i].x, PLATFORM_POS[j].z - PLATFORM_POS[i].z)
+    const gap = (k: number) => d - ((PLATFORM_SIZE[i] + PLATFORM_SIZE[j]) / 2) * LEVEL_SCALE[k]
+    assert.ok(gap(0) >= 1.5, `${i}: crowded`)
+    assert.ok(gap(LEVEL_SCALE.length - 1) <= 3.2, `${i}: gap ${gap(LEVEL_SCALE.length - 1)}`)
   }
+  assert.ok(Math.max(...r) - Math.min(...r) >= 3) // near and far
   // round: any direction within the radius counts
   const p = PLATFORM_POS[3]
   const up = Array(N).fill(0)
-  const h = PLATFORM_SIZE_BY_LEVEL[0] / 2
+  const h = PLATFORM_SIZE[3] / 2
   assert.equal(platformAt({ x: p.x + h * 0.7, y: p.y, z: p.z + h * 0.7 }, up, 0), 3)
   assert.equal(platformAt({ x: p.x + h * 0.8 + 0.3, y: p.y, z: p.z + h * 0.8 + 0.3 }, up, 0), null)
 })

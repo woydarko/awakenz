@@ -81,11 +81,11 @@ import {
   OVERLOAD_GRACE_MS,
   PLATFORM_DOWN_MS,
   PLATFORM_POS,
-  PLATFORM_SIZE_M,
+  PLATFORM_SIZE,
   RELAY_CHARGE_MS,
   RELAY_COUNT,
   LANCE_HIT_GRACE_MS,
-  PLATFORM_SIZE_BY_LEVEL,
+  LEVEL_SCALE,
   RESHAPE_MS,
   RESHAPE_STRIKE_MS
 } from './constants.ts'
@@ -545,11 +545,10 @@ const ringDist = (a: number, b: number) => {
 
 // The up platform the player stands on (feet within a band over its top), or null.
 export function platformAt(p: Vec3, down: number[], level = 0): number | null {
-  const h = PLATFORM_SIZE_BY_LEVEL[level] / 2 + 0.3
   for (let i = 0; i < NP; i++) {
     const q = PLATFORM_POS[i]
     if (down[i] > 0) continue
-    if (dist2d(p, q) <= h && p.y >= q.y - 0.6 && p.y <= q.y + 3) return i
+    if (dist2d(p, q) <= (PLATFORM_SIZE[i] * LEVEL_SCALE[level]) / 2 + 0.3 && p.y >= q.y - 0.6 && p.y <= q.y + 3) return i
   }
   return null
 }
@@ -588,7 +587,7 @@ function lightRelay(s: FightState, pos: Vec3, events: FightEvent[]): void {
 // A relay fired: the core blows every other platform down and a smaller ring rises RESHAPE_MS later; the platform the
 // player fired from is locked on and struck at RESHAPE_STRIKE_MS, so they must jump to the new ring.
 function reshape(s: FightState, mine: number, events: FightEvent[]): void {
-  s.ringLevel = Math.min(s.relaysFired, PLATFORM_SIZE_BY_LEVEL.length - 1)
+  s.ringLevel = Math.min(s.relaysFired, LEVEL_SCALE.length - 1)
   s.platDownMs.forEach((d, i) => {
     if (i === mine) return
     if (d === 0) events.push({ type: 'PlatformDown', platform: i })

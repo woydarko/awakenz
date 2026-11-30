@@ -10,7 +10,7 @@ import {
   VisibilityComponent
 } from '@dcl/sdk/ecs'
 import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
-import { DOCK_POS, DOCK_SIZE, PLATFORM_POS, PLATFORM_SIZE_M } from '../logic/constants.ts'
+import { DOCK_POS, DOCK_SIZE, PLATFORM_POS, PLATFORM_SIZE } from '../logic/constants.ts'
 import type { Vec3 } from '../logic/types.ts'
 import { COLOR, paint, part, show } from './arena.ts'
 
@@ -76,7 +76,7 @@ function disc(p: Vec3, d: number): Entity {
 }
 
 export function buildOverload(): OverloadRefs {
-  const plats = PLATFORM_POS.map((p) => disc(p, PLATFORM_SIZE_M))
+  const plats = PLATFORM_POS.map((p, i) => disc(p, PLATFORM_SIZE[i]))
   const dock = slab(DOCK_POS, DOCK_SIZE.w, DOCK_SIZE.d, 0)
   const relayCol = part(Vector3.Zero(), Vector3.create(1.6, 40, 1.6), COLOR.guide, {
     shape: 'cylinder',
@@ -152,11 +152,10 @@ export function raisePlatforms(o: OverloadRefs, later: (ms: number, fn: () => vo
   )
 }
 
-// `size`: the platform's width when it comes back up (the ring shrinks after each relay).
-export function setPlatform(o: OverloadRefs, i: number, up: boolean, size = PLATFORM_SIZE_M): void {
+// `scale`: the platform's size factor when it comes back up (the platforms shrink after each relay).
+export function setPlatform(o: OverloadRefs, i: number, up: boolean, scale = 1): void {
   if (up) {
-    const k = size / PLATFORM_SIZE_M
-    Transform.getMutable(o.plats[i]).scale = Vector3.create(k, 1, k)
+    Transform.getMutable(o.plats[i]).scale = Vector3.create(scale, 1, scale)
     moveRoot(o.plats[i], PLATFORM_POS[i].y, 600, EasingFunction.EF_EASEOUTBACK)
   }
   else moveRoot(o.plats[i], DOWN_Y, 500, EasingFunction.EF_EASEINQUAD)

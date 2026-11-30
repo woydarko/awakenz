@@ -168,30 +168,24 @@ export const STEADY_EPS_M = 0.02
 // y 17 = the back-deck top: from the deck you jump its 1 m railing straight onto platform 0 (Explorer check 11-29:
 // at y 18 the running jump over the rail fell short into the gap).
 export const RING_CENTER: Vec3 = { x: 24, y: 17, z: 23.2 }
-// Owner 2026-11-30: few small platforms at uneven distances (11-20 m), not a ring. A running jump clears ~3.5 m
-// (Explorer), so the 7 round platforms zig-zag near/far round the titan's right side from the back-deck dock:
-// (bearing from +z in degrees, distance from the core) per platform; neighbours 7.2-8.05 m apart centre to centre
-// (a near-standstill jump fell 0.24 m short of an 8.74 m pair at the smallest size, Explorer 11-30).
-const SCATTER: [number, number][] = [
-  [0, 13],
-  [30, 16],
-  [55, 12],
-  [75, 18],
-  [100, 15],
-  [125, 18],
-  [145, 13]
-]
-export const PLATFORM_POS: Vec3[] = SCATTER.map(([deg, r]) => ({
-  x: RING_CENTER.x + r * Math.sin((deg * Math.PI) / 180),
+// Owner 2026-11-30: a full circle round the titan, but at uneven distances. A running jump clears ~3.5 m (Explorer),
+// so 10 round platforms alternate far (r 15, 7 m) and near (r 11.5, 5.5 m) every 36 degrees; neighbours sit 8.8 m
+// apart centre to centre (gap 2.6 m). Platform 0 is far, straight behind the back deck, reached over the dock.
+const RING_N = 10
+const FAR = { r: 15, size: 7 }
+const NEAR = { r: 11.5, size: 5.5 }
+const SLOT = Array.from({ length: RING_N }, (_, i) => (i % 2 === 0 ? FAR : NEAR))
+export const PLATFORM_POS: Vec3[] = SLOT.map((s, i) => ({
+  x: RING_CENTER.x + s.r * Math.sin((i * 2 * Math.PI) / RING_N),
   y: RING_CENTER.y,
-  z: RING_CENTER.z + r * Math.cos((deg * Math.PI) / 180)
+  z: RING_CENTER.z + s.r * Math.cos((i * 2 * Math.PI) / RING_N)
 }))
+export const PLATFORM_SIZE: number[] = SLOT.map((s) => s.size) // round platform diameter at level 0
 // Fixed dock from the back-deck railing (z 30.75) to platform 0: never lanced, rises and falls with the platforms.
-export const DOCK_POS: Vec3 = { x: 24, y: 17, z: 32.05 }
-export const DOCK_SIZE = { w: 4, d: 2.5 }
-export const PLATFORM_SIZE_M = 5.5 // round platforms, level-0 diameter
-// Each relay shatters the platforms and slightly smaller ones rise (harder towards the end); widest gap 2.95 m.
-export const PLATFORM_SIZE_BY_LEVEL = [5.5, 5.3, 5.1]
+export const DOCK_POS: Vec3 = { x: 24, y: 17, z: 32.7 }
+export const DOCK_SIZE = { w: 4, d: 3.8 }
+// Each relay shatters the platforms and slightly smaller ones rise (harder towards the end): widest gap 3.0 m.
+export const LEVEL_SCALE = [1, 0.965, 0.93]
 export const RESHAPE_MS = 2200 // relay fired -> the new ring is up
 export const RESHAPE_STRIKE_MS = 2600 // relay fired -> the core strikes the platform the player fired it from
 export const PLATFORM_DOWN_MS = 4000

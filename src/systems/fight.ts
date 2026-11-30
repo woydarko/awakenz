@@ -92,7 +92,7 @@ import {
   strikeLance
 } from '../scene/overload.ts'
 import { platformAt } from '../logic/fight.ts'
-import { LANCE_TELEGRAPH_MS, PLATFORM_POS, PLATFORM_SIZE_BY_LEVEL, RELAY_CHARGE_MS } from '../logic/constants.ts'
+import { LANCE_TELEGRAPH_MS, LEVEL_SCALE, PLATFORM_POS, RELAY_CHARGE_MS } from '../logic/constants.ts'
 import { LINES, type LineId } from '../logic/lines.ts'
 import { chargePrompt, hitLabel } from '../logic/hud.ts'
 import { CORE_HITS } from '../logic/constants.ts'
@@ -690,7 +690,7 @@ function applyEvents(events: FightEvent[]): void {
         setPlatform(ov, e.platform, false)
         break
       case 'PlatformUp':
-        setPlatform(ov, e.platform, true, PLATFORM_SIZE_BY_LEVEL[state.ringLevel])
+        setPlatform(ov, e.platform, true, LEVEL_SCALE[state.ringLevel])
         break
       case 'RelayFired': {
         firedFrom.push(e.platform)
