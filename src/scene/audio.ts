@@ -16,6 +16,9 @@ export type Sfx =
   | 'transform'
   | 'laser'
   | 'arc_hit'
+  | 'explosion'
+  | 'charge_up'
+  | 'beam_fire'
 const MUSIC = 'assets/audio/music_boss.ogg'
 
 // One source per sound so overlapping cues do not cut each other off. Global (non-spatial): a source parented to

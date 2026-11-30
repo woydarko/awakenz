@@ -10,9 +10,9 @@ import {
   VisibilityComponent
 } from '@dcl/sdk/ecs'
 import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
-import { PLATFORM_POS, PLATFORM_SIZE_M } from '../logic/constants.ts'
+import { DOCK_POS, DOCK_SIZE, PLATFORM_POS, PLATFORM_SIZE_M, PLATFORM_YAW_DEG } from '../logic/constants.ts'
 import type { Vec3 } from '../logic/types.ts'
-import { COLOR, part, show } from './arena.ts'
+import { COLOR, paint, part, show } from './arena.ts'
 
 // Overload finale visuals (spec 2026-11-29-overload-finale-design.md). Visual only: which platform is up, where the
 // relay is and what the lance hits are decided in src/logic.
@@ -25,6 +25,8 @@ export interface OverloadRefs {
   rings: Entity[] // red ring closing on a locked platform, per lance slot
   lances: Entity[] // the strike itself, per lance slot
   beams: Entity[] // cyan relay beams into the core
+  cores: Entity[] // white-hot inner core of each relay beam
+  dock: Entity // fixed bridge from the back-deck railing to platform 0 (never lanced)
   flash: Entity // white sphere of the detonation
   blast: Entity // particle explosion of the detonation
 }
@@ -34,34 +36,28 @@ const V = (p: Vec3) => Vector3.create(p.x, p.y, p.z)
 const tree = (e: Entity, visible: boolean) =>
   VisibilityComponent.createOrReplace(e, { visible, propagateToChildren: true })
 
-export function buildOverload(): OverloadRefs {
-  const h = PLATFORM_SIZE_M / 2
-  const plats = PLATFORM_POS.map((p) => {
-    const root = engine.addEntity()
-    Transform.create(root, { position: Vector3.create(p.x, DOWN_Y, p.z) })
-    part(Vector3.create(0, -0.3, 0), Vector3.create(PLATFORM_SIZE_M, 0.6, PLATFORM_SIZE_M), COLOR.metal, {
-      collider: true,
-      parent: root
-    })
-    for (const s of [-1, 1]) {
-      part(Vector3.create(0, 0.02, s * (h - 0.1)), Vector3.create(PLATFORM_SIZE_M, 0.08, 0.18), COLOR.cyan, {
-        emissive: 2,
-        parent: root
-      })
-      part(Vector3.create(s * (h - 0.1), 0.02, 0), Vector3.create(0.18, 0.08, PLATFORM_SIZE_M), COLOR.cyan, {
-        emissive: 2,
-        parent: root
-      })
-    }
-    part(Vector3.create(0, -0.65, 0), Vector3.create(2.6, 0.06, 2.6), COLOR.cyan, {
-      shape: 'cylinder',
-      emissive: 3,
-      alpha: 0.7,
-      parent: root
-    })
-    tree(root, false)
-    return root
+// A floating slab of w x d at top surface p, turned yawDeg about +y: metal top with a collider, cyan edges, glow below.
+function slab(p: Vec3, w: number, d: number, yawDeg: number): Entity {
+  const root = engine.addEntity()
+  Transform.create(root, { position: Vector3.create(p.x, DOWN_Y, p.z), rotation: Quaternion.fromEulerDegrees(0, yawDeg, 0) })
+  part(Vector3.create(0, -0.3, 0), Vector3.create(w, 0.6, d), COLOR.metal, { collider: true, parent: root })
+  for (const s of [-1, 1]) {
+    part(Vector3.create(0, 0.02, s * (d / 2 - 0.1)), Vector3.create(w, 0.08, 0.18), COLOR.cyan, { emissive: 2, parent: root })
+    part(Vector3.create(s * (w / 2 - 0.1), 0.02, 0), Vector3.create(0.18, 0.08, d), COLOR.cyan, { emissive: 2, parent: root })
+  }
+  part(Vector3.create(0, -0.65, 0), Vector3.create(Math.min(w, d) * 0.5, 0.06, Math.min(w, d) * 0.5), COLOR.cyan, {
+    shape: 'cylinder',
+    emissive: 3,
+    alpha: 0.7,
+    parent: root
   })
+  tree(root, false)
+  return root
+}
+
+export function buildOverload(): OverloadRefs {
+  const plats = PLATFORM_POS.map((p, i) => slab(p, PLATFORM_SIZE_M, PLATFORM_SIZE_M, PLATFORM_YAW_DEG[i]))
+  const dock = slab(DOCK_POS, DOCK_SIZE.w, DOCK_SIZE.d, 0)
   const relayCol = part(Vector3.Zero(), Vector3.create(1.6, 40, 1.6), COLOR.cyan, {
     shape: 'cylinder',
     emissive: 1.2,
@@ -84,9 +80,12 @@ export function buildOverload(): OverloadRefs {
   const beams = [0, 1, 2].map(() =>
     part(Vector3.Zero(), Vector3.One(), COLOR.cyan, { shape: 'cylinder', emissive: 5, alpha: 0.85 })
   )
+  const cores = [0, 1, 2].map(() =>
+    part(Vector3.Zero(), Vector3.One(), COLOR.white, { shape: 'cylinder', emissive: 8 })
+  )
   // alpha 0.35: at 0.7 the flash read as a solid white dome over the titan (Explorer check 11-29).
   const flash = part(Vector3.Zero(), Vector3.One(), COLOR.white, { shape: 'sphere', emissive: 4, alpha: 0.35 })
-  for (const e of [relayCol, relayRing, ...aims, ...rings, ...lances, ...beams, flash]) show(e, false)
+  for (const e of [relayCol, relayRing, ...aims, ...rings, ...lances, ...beams, ...cores, flash]) show(e, false)
   const blast = engine.addEntity()
   Transform.create(blast, { position: Vector3.create(24, DOWN_Y, 24) })
   // Budget: the 8th emitter; 760 + 200 = 960 <= 1000 live particles.
@@ -106,7 +105,7 @@ export function buildOverload(): OverloadRefs {
     shape: ParticleSystem.Shape.Sphere({ radius: 1.5 }),
     simulationSpace: PBParticleSystem_SimulationSpace.PSS_WORLD
   })
-  return { plats, relayCol, relayRing, aims, rings, lances, beams, flash, blast }
+  return { plats, relayCol, relayRing, aims, rings, lances, beams, cores, dock, flash, blast }
 }
 
 // A cylinder of width w stretched from a to b.
@@ -125,10 +124,10 @@ function moveRoot(e: Entity, y: number, ms: number, ease: EasingFunction): void 
 
 // Overload start: every platform rises out of the floor, staggered around the ring.
 export function raisePlatforms(o: OverloadRefs, later: (ms: number, fn: () => void) => void): void {
-  o.plats.forEach((e, i) =>
-    later(i * 80, () => {
+  ;[o.dock, ...o.plats].forEach((e, i) =>
+    later(i * 70, () => {
       tree(e, true)
-      moveRoot(e, PLATFORM_POS[i].y, 1500, EasingFunction.EF_EASEOUTBACK)
+      moveRoot(e, i === 0 ? DOCK_POS.y : PLATFORM_POS[i - 1].y, 1500, EasingFunction.EF_EASEOUTBACK)
     })
   )
 }
@@ -153,6 +152,10 @@ export function setRelay(o: OverloadRefs, i: number | null, charge01: number): v
   const r = Transform.getMutable(o.relayRing)
   r.position = Vector3.create(p.x, p.y + 0.06, p.z)
   r.scale = Vector3.create(d, 0.04, d)
+  // The column and ring flare up as the charge builds (called in 10 steps from sync).
+  const c = Math.min(1, charge01)
+  paint(o.relayCol, COLOR.cyan, 1.2 + 4 * c, 0.3 + 0.35 * c)
+  paint(o.relayRing, COLOR.cyan, 2 + 6 * c, 0.6 + 0.3 * c)
 }
 
 // Lock-on for lance slot 0/1: aim line from the core and a red ring closing on the platform over ms (from null hides).
@@ -194,9 +197,25 @@ export function fireBeam(
   ms: number,
   later: (ms: number, fn: () => void) => void
 ): void {
-  between(o.beams[k], from, to, 0.6)
+  between(o.beams[k], from, to, 1.2)
+  between(o.cores[k], from, to, 0.35)
   show(o.beams[k], true)
-  later(ms, () => show(o.beams[k], false))
+  show(o.cores[k], true)
+  later(ms, () => {
+    show(o.beams[k], false)
+    show(o.cores[k], false)
+  })
+}
+
+// A relay beam landing on the core: a quick white bloom and a spray of sparks.
+export function coreBurst(o: OverloadRefs, at: Vec3, later: (ms: number, fn: () => void) => void): void {
+  Transform.getMutable(o.flash).position = V(at)
+  show(o.flash, true)
+  Tween.setScale(o.flash, Vector3.create(1, 1, 1), Vector3.create(7, 7, 7), 300, EasingFunction.EF_EASEOUTQUAD)
+  later(300, () => show(o.flash, false))
+  Transform.getMutable(o.blast).position = V(at)
+  ParticleSystem.getMutable(o.blast).active = true
+  later(90, () => (ParticleSystem.getMutable(o.blast).active = false))
 }
 
 // Detonation: a white sphere blooms over the arena while the particle blast bursts out of the core.
@@ -211,18 +230,19 @@ export function flashBlast(o: OverloadRefs, at: Vec3, later: (ms: number, fn: ()
 }
 
 export function dropAllPlatforms(o: OverloadRefs): void {
-  o.plats.forEach((e) => moveRoot(e, DOWN_Y, 1400, EasingFunction.EF_EASEINQUAD))
+  ;[o.dock, ...o.plats].forEach((e) => moveRoot(e, DOWN_Y, 1400, EasingFunction.EF_EASEINQUAD))
   setRelay(o, null, 0)
-  for (const e of [...o.aims, ...o.rings, ...o.lances, ...o.beams]) show(e, false)
+  for (const e of [...o.aims, ...o.rings, ...o.lances, ...o.beams, ...o.cores]) show(e, false)
 }
 
 export function resetOverload(o: OverloadRefs): void {
-  o.plats.forEach((e, i) => {
+  ;[o.dock, ...o.plats].forEach((e, i) => {
     if (Tween.has(e)) Tween.deleteFrom(e)
-    Transform.getMutable(e).position = Vector3.create(PLATFORM_POS[i].x, DOWN_Y, PLATFORM_POS[i].z)
+    const p = i === 0 ? DOCK_POS : PLATFORM_POS[i - 1]
+    Transform.getMutable(e).position = Vector3.create(p.x, DOWN_Y, p.z)
     tree(e, false)
   })
   setRelay(o, null, 0)
-  for (const e of [...o.aims, ...o.rings, ...o.lances, ...o.beams, o.flash]) show(e, false)
+  for (const e of [...o.aims, ...o.rings, ...o.lances, ...o.beams, ...o.cores, o.flash]) show(e, false)
   if (ParticleSystem.get(o.blast).active) ParticleSystem.getMutable(o.blast).active = false
 }

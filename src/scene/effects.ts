@@ -39,7 +39,9 @@ export interface EffectRefs {
   steam: Entity[] // particle emitter on each vent: steam bursts, then black smoke once it is broken
   jets: Entity[] // particle emitter at each forearm steam jet
   dust: Entity // one-shot dust and sparks where scrap or a hand lands
-  aura: Entity // embers around the floating head core in the final
+  aura: Entity // embers around the floating head core in the final; smoke and embers once it is dead
+  coreDmg: Entity // smoke and embers pouring from the dead chest core
+  bolts: Entity[] // yellow electric bolts crawling over a dead core: 0-3 chest, 4-7 head
   jetWarn: Entity[] // red glow at each jet base during its telegraph
   slap: Entity // red circle on the climb while a slap is telegraphed
   rain: Entity[] // red circles where debris will land
@@ -183,6 +185,14 @@ export function buildEffects(): EffectRefs {
   const aura = engine.addEntity()
   Transform.create(aura, { position: Vector3.create(ARENA_CENTER.x, -5, ARENA_CENTER.z) })
   ParticleSystem.create(aura, AURA)
+  const coreDmg = engine.addEntity()
+  Transform.create(coreDmg, { position: Vector3.create(ARENA_CENTER.x, -5, ARENA_CENTER.z) })
+  ParticleSystem.create(coreDmg, { ...CORE_DMG, active: false })
+  const bolts = Array.from({ length: 8 }, () => {
+    const b = part(Vector3.Zero(), Vector3.One(), COLOR.power, { emissive: 4 })
+    show(b, false)
+    return b
+  })
   return {
     ring,
     slam,
@@ -203,11 +213,14 @@ export function buildEffects(): EffectRefs {
     target,
     blade,
     dust,
-    aura
+    aura,
+    coreDmg,
+    bolts
   }
 }
 
-// --- Particles. Budget (particle-system skill): 7 emitters, maxParticles 2*120 + 3*90 + 160 + 90 = 760 <= 1000.
+// --- Particles. Budget (particle-system skill): 9 emitters with the overload blast,
+// maxParticles 2*120 + 3*90 + 120 + 90 + 80 (core damage) + 200 (blast) = 1000.
 const PUFF = { src: 'images/puff.png' }
 const UP = Quaternion.fromEulerDegrees(-90, 0, 0) // cone emits along local +Z; this turns it to +Y
 const rgba = (r: number, g: number, b: number, a: number) => Color4.create(r, g, b, a)
@@ -252,7 +265,7 @@ const SMOKE: PBParticleSystem = {
 const DUST: PBParticleSystem = {
   active: false,
   rate: 800,
-  maxParticles: 160,
+  maxParticles: 120,
   lifetime: 0.9,
   gravity: 0.5,
   initialSize: { start: 0.5, end: 1.1 },
@@ -279,6 +292,42 @@ const AURA: PBParticleSystem = {
   texture: PUFF,
   blendMode: PBParticleSystem_BlendMode.PSB_ADD,
   shape: ParticleSystem.Shape.Sphere({ radius: 1.4 }),
+  simulationSpace: PBParticleSystem_SimulationSpace.PSS_WORLD
+}
+
+// A dead core (owner 2026-11-30): grey smoke with orange embers mixed in, drifting up and away.
+const CORE_DMG: PBParticleSystem = {
+  active: true,
+  rate: 22,
+  maxParticles: 80,
+  lifetime: 2.6,
+  gravity: -0.12,
+  initialSize: { start: 0.35, end: 0.9 },
+  sizeOverTime: { start: 1, end: 2.6 },
+  initialVelocitySpeed: { start: 0.4, end: 1.4 },
+  additionalForce: Vector3.create(0.25, 0.2, 0.1),
+  initialColor: { start: rgba(0.32, 0.3, 0.28, 0.75), end: rgba(1, 0.45, 0.1, 1) },
+  colorOverTime: { start: rgba(1, 1, 1, 1), end: rgba(1, 1, 1, 0) },
+  texture: PUFF,
+  blendMode: PBParticleSystem_BlendMode.PSB_ALPHA,
+  shape: ParticleSystem.Shape.Sphere({ radius: 0.7 }),
+  simulationSpace: PBParticleSystem_SimulationSpace.PSS_WORLD
+}
+// Relay charging: cyan sparks streaming up off the relay, rate ramped with the charge.
+const CHARGE: PBParticleSystem = {
+  active: true,
+  rate: 40,
+  maxParticles: 90,
+  lifetime: 0.9,
+  gravity: -0.6,
+  initialSize: { start: 0.15, end: 0.35 },
+  sizeOverTime: { start: 1, end: 0 },
+  initialVelocitySpeed: { start: 2, end: 5 },
+  initialColor: { start: rgba(0.4, 0.95, 1, 1), end: rgba(1, 1, 1, 1) },
+  colorOverTime: { start: rgba(1, 1, 1, 1), end: rgba(0.13, 0.83, 0.93, 0) },
+  texture: PUFF,
+  blendMode: PBParticleSystem_BlendMode.PSB_ADD,
+  shape: ParticleSystem.Shape.Cone({ angle: 25, radius: 2.2 }),
   simulationSpace: PBParticleSystem_SimulationSpace.PSS_WORLD
 }
 
@@ -318,9 +367,53 @@ export function dustAt(fx: EffectRefs, at: Vec3, later: (ms: number, fn: () => v
 }
 
 // Embers around the head core (null = off). Called every frame to follow the bobbing core.
-export function setAura(fx: EffectRefs, at: Vec3 | null): void {
+// `dead`: the head core is destroyed; the aura emitter turns into its smoke and embers.
+let auraDead = false
+export function setAura(fx: EffectRefs, at: Vec3 | null, dead = false): void {
+  if (dead !== auraDead) {
+    ParticleSystem.createOrReplace(fx.aura, { ...(dead ? CORE_DMG : AURA), active: false })
+    auraDead = dead
+  }
   emit(fx.aura, at !== null)
   if (at) Transform.getMutable(fx.aura).position = Vector3.create(at.x, at.y, at.z)
+}
+
+// Smoke from the dead chest core (null = off). Called every frame: the core rides the titan's pose.
+export function setCoreDamage(fx: EffectRefs, at: Vec3 | null): void {
+  emit(fx.coreDmg, at !== null)
+  if (at) Transform.getMutable(fx.coreDmg).position = Vector3.create(at.x, at.y, at.z)
+}
+
+// Electric bolts over a dead core: set 0 = chest (bolts 0-3), set 1 = head (4-7). Re-thrown each call.
+export function crawlBolts(fx: EffectRefs, set: number, at: Vec3 | null): void {
+  for (let k = 0; k < 4; k++) {
+    const b = fx.bolts[set * 4 + k]
+    show(b, at !== null && Math.random() < 0.7) // flicker
+    if (!at) continue
+    const t = Transform.getMutable(b)
+    t.position = Vector3.create(at.x + (Math.random() - 0.5) * 1.6, at.y + (Math.random() - 0.5) * 1.6, at.z + (Math.random() - 0.5) * 1.6)
+    t.rotation = Quaternion.fromEulerDegrees(Math.random() * 180, Math.random() * 360, Math.random() * 180)
+    t.scale = Vector3.create(0.05, 0.05, 0.4 + Math.random() * 1.2)
+  }
+}
+
+// Relay charge sparks on jet emitter 0 (the jets are idle in the overload). null stops them; charge01 ramps the rate.
+let chargeHome: Vector3 | null = null
+export function setChargeSparks(fx: EffectRefs, at: Vec3 | null, charge01: number): void {
+  const e = fx.jets[0]
+  if (at === null) {
+    if (chargeHome === null) return
+    ParticleSystem.createOrReplace(e, JET)
+    Transform.getMutable(e).position = chargeHome
+    chargeHome = null
+    return
+  }
+  if (chargeHome === null) {
+    chargeHome = Vector3.clone(Transform.get(e).position)
+    ParticleSystem.createOrReplace(e, CHARGE)
+  }
+  Transform.getMutable(e).position = Vector3.create(at.x, at.y + 0.1, at.z)
+  ParticleSystem.getMutable(e).rate = 30 + 170 * Math.min(1, charge01)
 }
 
 // Shockwave as a circle of segments; the hit band is its edge, so a filled disc would mislead.

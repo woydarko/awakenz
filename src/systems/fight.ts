@@ -64,6 +64,9 @@ import {
   setSlapMark,
   setArmWarn,
   setAura,
+  setCoreDamage,
+  crawlBolts,
+  setChargeSparks,
   setBlade,
   setVentSmoke,
   setGap,
@@ -78,6 +81,7 @@ import {
   dropAllPlatforms,
   fireBeam,
   flashBlast,
+  coreBurst,
   OverloadRefs,
   raisePlatforms,
   resetOverload,
@@ -107,6 +111,9 @@ let arena: ArenaRefs
 let boss: BossRefs
 let fx: EffectRefs
 let ov: OverloadRefs
+let chestDead = false // the chest core blew at the transform: it smokes and sparks from then on
+let headDead = false // the head core blew at the detonation
+let boltsAtMs = 0
 let firedFrom: number[] = [] // overload: platforms whose relays already fired (re-fired at the climax)
 const coreAt = (): Vec3 => Transform.get(boss.headCore).position
 const clicks = { chest: false, head: false, playAgain: false }
@@ -309,7 +316,15 @@ function fightSystem(dt: number): void {
   // Chest: 5 m in front (the seated titan leans its head and chest plate out over the core). Head: just above it.
   const head = core === boss.headCore
   setTarget(fx, core ? Transform.get(core).position : null, head ? 2.4 : 1.8, head ? 0.5 : 5, nowMs)
-  setAura(fx, ph === 'final' || (ph === 'overload' && state.detonateMs === null) ? coreAt() : null)
+  const auraOn = headDead || ph === 'final' || (ph === 'overload' && state.detonateMs === null)
+  setAura(fx, auraOn ? coreAt() : null, headDead)
+  const chestAt = chestDead ? Transform.get(boss.chestCore).position : null
+  setCoreDamage(fx, chestAt)
+  if (nowMs - boltsAtMs > 90) {
+    boltsAtMs = nowMs
+    crawlBolts(fx, 0, chestAt)
+    crawlBolts(fx, 1, headDead ? coreAt() : null)
+  }
 }
 
 // Arc gauntlet: one click = one bolt (cooldown FIRE_COOLDOWN_MS). A click that lands on a core counts as a core hit.
@@ -553,10 +568,18 @@ function applyEvents(events: FightEvent[]): void {
         // The floor only warns now (dim red); it goes live on FloorLive. The beacon shows where to run.
         paint(arena.floor, COLOR.red, 0.15)
         show(arena.safeRing, true)
-        paint(boss.chestCore, COLOR.red, 2)
         paint(boss.headCore, COLOR.red, 2)
         sfx('transform')
         say('rise')
+        // The chest core is spent (owner 2026-11-30): it blows, goes dark and keeps smoking and sparking.
+        {
+          const c = Transform.get(boss.chestCore).position
+          flashBlast(ov, c, later)
+          dustAt(fx, c, later)
+          sfx('explosion')
+          paint(boss.chestCore, '#3A0A04', 0.6)
+          chestDead = true
+        }
         break
       case 'JetTelegraph':
         setJet(fx, e.index, 'warn')
@@ -626,7 +649,6 @@ function applyEvents(events: FightEvent[]): void {
         paint(boss.headCore, COLOR.red, 8)
         floatHeadCore(nowMs)
         show(boss.socketCap, true)
-        banner('HEAD CORE EXPOSED', 3000)
         say('final')
         break
       case 'OverloadStarted':
@@ -637,10 +659,16 @@ function applyEvents(events: FightEvent[]): void {
         firedFrom = []
         paint(boss.headCore, COLOR.red, 8)
         banner('CORE BREACH', 3000)
-        sfx('shield_break')
         flinch(nowMs, true)
-        raisePlatforms(ov, later)
-        PLATFORM_POS.forEach((p, i) => later(i * 80 + 900, () => dustAt(fx, p, later)))
+        // The back deck blows where the vents were, then the ring rises out of the floor.
+        flashBlast(ov, { x: 24, y: 18, z: 28.5 }, later)
+        dustAt(fx, { x: 24, y: 17.5, z: 28.5 }, later)
+        sfx('explosion')
+        later(1200, () => {
+          raisePlatforms(ov, later)
+          sfx('shield_break')
+        })
+        PLATFORM_POS.forEach((p, i) => later(1200 + i * 70 + 900, () => dustAt(fx, p, later)))
         break
       case 'RelayLit':
         setRelay(ov, e.platform, 0)
@@ -666,7 +694,8 @@ function applyEvents(events: FightEvent[]): void {
         firedFrom.push(e.platform)
         fireBeam(ov, e.n - 1, PLATFORM_POS[e.platform], coreAt(), e.n === 3 ? 1400 : 700, later)
         flinch(nowMs, true)
-        sfx('arc_hit')
+        coreBurst(ov, coreAt(), later)
+        sfx('beam_fire')
         if (e.n < 3) {
           // The core cracks hotter with each beam: orange, then white-hot, a little bigger each time.
           paint(boss.headCore, e.n === 1 ? '#FF8A2A' : COLOR.white, e.n === 1 ? 10 : 12)
@@ -686,11 +715,12 @@ function applyEvents(events: FightEvent[]): void {
       }
       case 'CoreDetonated':
         flashBlast(ov, coreAt(), later)
-        show(boss.headCore, false)
-        show(boss.socketCap, false) // a head marker: fallApart does not carry it, it would hang where the core blew
+        // The head core dies too: dark, smoking and sparking, and it falls with the body in the collapse.
+        paint(boss.headCore, '#3A0A04', 0.6)
+        headDead = true
         setCoreSwell(1)
         dropAllPlatforms(ov)
-        sfx('shield_break')
+        sfx('explosion')
         banner('CORE DESTROYED', 3000)
         break
       case 'CollapseStarted':
@@ -734,6 +764,10 @@ function sync(prev: FightState, s: FightState): void {
       s.rain.map((r) => r.at)
     )
   rainKey = rk
+  // Relay charging: sparks off the relay and the rising charge-up sound when the charge starts.
+  const charging = s.phase === 'overload' && s.relay !== null && s.relayChargeMs > 0
+  setChargeSparks(fx, charging && s.relay !== null ? PLATFORM_POS[s.relay] : null, s.relayChargeMs / RELAY_CHARGE_MS)
+  if (charging && prev.relayChargeMs === 0) sfx('charge_up')
   const steam = s.vents.map((v) => s.phase === 'p2' && s.steamOn && !v.broken)
   if (steam.join() !== steamKey) setSteam(fx, steam)
   steamKey = steam.join()
@@ -784,6 +818,13 @@ function resetVisuals(): void {
   show(boss.headCore, true)
   show(boss.socketCap, false)
   resetOverload(ov)
+  chestDead = false
+  headDead = false
+  setCoreDamage(fx, null)
+  crawlBolts(fx, 0, null)
+  crawlBolts(fx, 1, null)
+  setAura(fx, null, false)
+  setChargeSparks(fx, null, 0)
   firedFrom = []
   boss.vents.forEach((v) => paint(v, COLOR.red, 1))
   setShield(boss, true)

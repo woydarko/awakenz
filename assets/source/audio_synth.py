@@ -141,6 +141,58 @@ def sfx_rumble(rng):
     return fade(np.tanh(1.5 * x), a=0.015, r=0.3)
 
 
+def crackle(rng, t, start, end, rate, band=(1800, 7000)):
+    """Sparse electric crackle: random clicks between start and end seconds, band-passed."""
+    x = np.zeros(len(t))
+    n = int((end - start) * rate)
+    for at in rng.uniform(start, end, n):
+        i = int(at * SR)
+        k = min(len(t) - i, int(0.004 * SR))
+        x[i:i + k] += rng.standard_normal(k) * np.exp(-np.arange(k) / (0.0008 * SR)) * rng.uniform(0.3, 1)
+    return filt(x, 'bandpass', band)
+
+
+def sfx_explosion(rng):
+    """Core death (owner 2026-11-30): a sub boom diving 95 -> 28 Hz, a dark noise blast, a rolling rumble tail and
+    electric crackle as the core shorts out."""
+    t = t_axis(2.8)
+    boom = np.sin(phase(28 + 67 * np.exp(-t / 0.18))) * np.exp(-t / 0.7)
+    blast = filt(rng.standard_normal(len(t)), 'lowpass', 2200) * np.exp(-t / 0.22)
+    brown = np.cumsum(rng.standard_normal(len(t)))
+    brown = filt(filt(brown - np.mean(brown), 'highpass', 25), 'lowpass', 260)
+    brown /= np.max(np.abs(brown))
+    tail = brown * np.exp(-t / 1.1)
+    x = 1.1 * boom + 0.8 * blast + 0.7 * tail + 0.35 * crackle(rng, t, 0.15, 2.2, 22)
+    return fade(np.tanh(1.8 * x), a=0.001, r=0.4)
+
+
+def sfx_charge_up(rng):
+    """Relay charging, 1.3 s: an exponential whine 110 -> 900 Hz (saw + sine an octave up) with a tremolo that
+    speeds from 6 to 34 Hz, over a rising hiss; it swells to the end and cuts, so the shot lands on the cut."""
+    t = t_axis(1.3)
+    k = t / 1.3
+    f = 110 * (900 / 110) ** k
+    trem = 0.75 + 0.25 * np.sin(phase(6 + 28 * k))
+    tone = (0.6 * saw(phase(f), 8) + 0.5 * np.sin(phase(2 * f))) * trem
+    hiss = filt(rng.standard_normal(len(t)), 'highpass', 3000) * k ** 2 * 0.25
+    x = (tone + hiss) * (0.15 + 0.85 * k ** 1.6)
+    return fade(np.tanh(1.4 * x), a=0.02, r=0.02)
+
+
+def sfx_beam_fire(rng):
+    """Relay beam into the core, 1.7 s: a sub kick, a bright detuned saw pair diving 2.4 kHz -> 300 Hz, a thick
+    beam hum (55/110 Hz saws through a closing low-pass) that rings out, a zap at the attack and a crackle tail."""
+    t = t_axis(1.7)
+    kick = np.sin(phase(35 + 85 * np.exp(-t / 0.03))) * np.exp(-t / 0.12)
+    f = 300 + 2100 * np.exp(-t / 0.07)
+    dive = (saw(phase(f), 6) + saw(phase(f * 1.015), 6)) * 0.5 * np.exp(-t / 0.18)
+    hum = saw(phase(np.full(len(t), 55.0)), 12) + 0.7 * saw(phase(np.full(len(t), 110.4)), 10)
+    hum = filt(hum, 'lowpass', 1400) * np.exp(-t / 0.55) * (1 + 0.25 * np.sin(2 * np.pi * 9 * t))
+    zap = filt(rng.standard_normal(len(t)), 'bandpass', (2500, 9000)) * np.exp(-t / 0.01)
+    x = 0.9 * kick + 0.7 * dive + 0.6 * hum + 0.4 * zap + 0.3 * crackle(rng, t, 0.08, 1.4, 30)
+    return fade(np.tanh(1.7 * x), a=0.001, r=0.25)
+
+
 # ---------------------------------------------------------------- music
 BPM = 150
 BEAT = 60 / BPM
