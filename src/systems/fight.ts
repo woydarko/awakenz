@@ -668,10 +668,10 @@ function applyEvents(events: FightEvent[]): void {
         dustAt(fx, { x: 24, y: 17.5, z: 28.5 }, later)
         sfx('explosion')
         later(1200, () => {
-          raisePlatforms(ov, later)
+          raisePlatforms(ov, later, RINGS[0].n)
           sfx('shield_break')
         })
-        PLATFORM_POS.forEach((p, i) => later(1200 + i * 70 + 900, () => dustAt(fx, p, later)))
+        PLATFORM_POS.slice(0, RINGS[0].n).forEach((p, i) => later(1200 + i * 70 + 900, () => dustAt(fx, p, later)))
         break
       case 'RelayLit':
         setRelay(ov, e.platform, 0, pp(e.platform))

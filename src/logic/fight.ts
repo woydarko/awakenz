@@ -83,6 +83,7 @@ import {
   PLATFORM_POS,
   RINGS,
   platformPos,
+  RING_CENTER,
   RELAY_CHARGE_MS,
   RELAY_COUNT,
   LANCE_HIT_GRACE_MS,
@@ -142,7 +143,7 @@ export function initialState(): FightState {
     pylonLayout: 0,
     coreHits: 0,
     onBossMs: 0,
-    platDownMs: PLATFORM_POS.map(() => 0),
+    platDownMs: PLATFORM_POS.map((_, i) => (i < RINGS[0].n ? 0 : Infinity)),
     platLevel: PLATFORM_POS.map(() => 0),
     lance: null,
     lance2: null,
@@ -593,7 +594,7 @@ function reshape(s: FightState, mine: number, events: FightEvent[]): void {
   s.platDownMs.forEach((d, i) => {
     if (i === mine) return
     if (d === 0) events.push({ type: 'PlatformDown', platform: i })
-    s.platDownMs[i] = RESHAPE_MS
+    s.platDownMs[i] = i < RINGS[s.ringLevel].n ? RESHAPE_MS : Infinity
   })
   s.lance = { platform: mine, remainingMs: RESHAPE_STRIKE_MS }
   s.lance2 = null
@@ -609,7 +610,7 @@ function startOverload(s: FightState, pos: Vec3, events: FightEvent[]): void {
   s.coreHits = 0
   s.smash = null
   s.armState = 'idle'
-  s.platDownMs = PLATFORM_POS.map(() => 0)
+  s.platDownMs = PLATFORM_POS.map((_, i) => (i < RINGS[0].n ? 0 : Infinity)) // Infinity: not on this ring
   s.platLevel = PLATFORM_POS.map(() => 0)
   s.lance = null
   s.lance2 = null
@@ -635,6 +636,18 @@ function startCollapse(s: FightState, events: FightEvent[]): void {
 }
 
 function stepOverload(s: FightState, input: FrameInput, dt: number, events: FightEvent[]): void {
+  const n = events.length
+  overloadBody(s, input, dt, events)
+  // The deck cannot reach the far rings: a fall or a death puts the player back on an up platform of the ring.
+  for (let k = n; k < events.length; k++) {
+    const e = events[k]
+    if (e.type !== 'Respawn' || s.phase !== 'overload') continue
+    const i = s.platDownMs.findIndex((d, j) => d === 0 && j !== s.lance?.platform && j !== s.lance2?.platform)
+    if (i >= 0) events[k] = { ...e, at: { ...platformPos(i, s.platLevel[i]), y: RING_CENTER.y + 0.3 } }
+  }
+}
+
+function overloadBody(s: FightState, input: FrameInput, dt: number, events: FightEvent[]): void {
   const pos = input.playerPos
   if (s.detonateMs !== null) {
     s.detonateMs -= dt
@@ -648,6 +661,10 @@ function stepOverload(s: FightState, input: FrameInput, dt: number, events: Figh
     if (d <= 0) return
     s.platDownMs[i] = Math.max(0, d - dt)
     if (s.platDownMs[i] > 0) return
+    if (i >= RINGS[s.ringLevel].n) {
+      s.platDownMs[i] = Infinity // a struck platform with no place on the current ring stays gone
+      return
+    }
     s.platLevel[i] = s.ringLevel // it comes back up on the current ring
     events.push({ type: 'PlatformUp', platform: i })
   })
@@ -671,7 +688,8 @@ function stepOverload(s: FightState, input: FrameInput, dt: number, events: Figh
   const slow = s.assist ? ASSIST_FACTOR : 1
   const period = LANCE_EVERY_MS * (s.relaysFired >= 2 ? LANCE_FAST_FACTOR : 1) * slow
   // Down platforms plus lances in flight: a new lance never makes more than MAX_PLATFORMS_DOWN.
-  const busy = () => s.platDownMs.filter((d) => d > 0).length + (s.lance ? 1 : 0) + (s.lance2 ? 1 : 0)
+  const busy = () =>
+    s.platDownMs.filter((d) => d > 0 && d !== Infinity).length + (s.lance ? 1 : 0) + (s.lance2 ? 1 : 0)
   const mine = platformAt(pos, s.platDownMs, s.platLevel) ?? nearestPlatform(pos, s.platDownMs, s.platLevel)
   const before = s.lanceCooldownMs
   s.lanceCooldownMs -= dt

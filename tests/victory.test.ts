@@ -7,7 +7,7 @@ import {
   CORE_HITS,
   FINAL_CORE_HITS,
   FOOT_SAFE_POS,
-  PLATFORM_POS,
+  platformPos,
   PYLON_LAYOUTS,
   SPAWN_POS,
   STEAM_OFF_MS,
@@ -147,7 +147,7 @@ test('full golden path', () => {
   // Overload: stand on whichever relay is lit (a lance may knock it out and relight it elsewhere).
   until(
     () => s.phase !== 'overload',
-    () => input({ playerPos: s.relay === null ? SAFE : PLATFORM_POS[s.relay] })
+    () => input({ playerPos: s.relay === null ? SAFE : platformPos(s.relay, s.platLevel[s.relay]) })
   )
   until(
     () => s.phase === 'victory',

@@ -143,8 +143,8 @@ function moveRoot(e: Entity, y: number, ms: number, ease: EasingFunction): void 
 }
 
 // Overload start: every platform rises out of the floor, staggered around the ring.
-export function raisePlatforms(o: OverloadRefs, later: (ms: number, fn: () => void) => void): void {
-  ;[o.dock, ...o.plats].forEach((e, i) =>
+export function raisePlatforms(o: OverloadRefs, later: (ms: number, fn: () => void) => void, count: number): void {
+  ;[o.dock, ...o.plats.slice(0, count)].forEach((e, i) =>
     later(i * 70, () => {
       tree(e, true)
       moveRoot(e, i === 0 ? DOCK_POS.y : PLATFORM_POS[i - 1].y, 1500, EasingFunction.EF_EASEOUTBACK)

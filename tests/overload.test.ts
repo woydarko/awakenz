@@ -12,6 +12,7 @@ import {
   RESHAPE_MS,
   RESHAPE_STRIKE_MS,
   RINGS,
+  MAX_PLATFORMS,
   platformPos
 } from '../src/logic/constants.ts'
 import type { FightEvent, FightState } from '../src/logic/types.ts'
@@ -48,7 +49,7 @@ test('6th head hit starts overload, every platform up, relay lit at least 2 ring
   const r = step(s, input({ playerPos: PLATFORM_POS[0], clickedHeadCore: true }), 16)
   assert.deepEqual(types(r.events), ['CoreHit', 'OverloadStarted', 'RelayLit'])
   assert.equal(r.state.phase, 'overload')
-  assert.ok(r.state.platDownMs.every((d) => d === 0))
+  assert.ok(r.state.platDownMs.every((d, i) => (i < RINGS[0].n ? d === 0 : d === Infinity)))
   assert.ok(r.state.relay !== null && ringDist(0, r.state.relay) >= 2)
 })
 
@@ -112,11 +113,12 @@ test('relay fire shatters the ring: a smaller ring rises, the next relay lights 
   assert.equal(r.state.ringLevel, 1)
   assert.equal(r.state.relay, null)
   // every other platform is blown down at once; the player's own is locked on
-  assert.equal(of(r.events, 'PlatformDown').length, N - 1)
+  const n0 = RINGS[0].n
+  assert.equal(of(r.events, 'PlatformDown').length, n0 - 1)
   assert.ok(!of(r.events, 'PlatformDown').some((e) => e.platform === 4))
   assert.deepEqual(of(r.events, 'LanceTelegraph'), [{ type: 'LanceTelegraph', platform: 4, second: false }])
   r = run(r.state, on(4), RESHAPE_MS)
-  assert.equal(of(r.events, 'PlatformUp').length, N - 1)
+  assert.equal(of(r.events, 'PlatformUp').length, RINGS[1].n - 1) // the new ring has its own count
   const lit = of(r.events, 'RelayLit')
   assert.equal(lit.length, 1)
   assert.ok(ringDist(4, lit[0].platform) >= 2)
@@ -126,16 +128,13 @@ test('relay fire shatters the ring: a smaller ring rises, the next relay lights 
 })
 
 test('the new ring rises at its own radius: platforms carry their level', () => {
-  let r = run(ov(), on(4), RELAY_CHARGE_MS + 50) // relay 1 fired: the ring goes near
+  let r = run(ov(), on(4), RELAY_CHARGE_MS + 50) // relay 1 fired: the next ring rises
   r = run(r.state, on(4), RESHAPE_MS)
   assert.equal(r.state.ringLevel, 1)
   assert.equal(r.state.platLevel[2], 1) // came back up on the new ring
   assert.equal(r.state.platLevel[4], 0) // the player's platform stays where it was until it is struck
   assert.equal(platformAt(platformPos(2, 1), r.state.platDownMs, r.state.platLevel), 2)
-  const outer = platformPos(2, 0)
-  const far = { x: 24 + (outer.x - 24) * 1.3, y: outer.y, z: 23.2 + (outer.z - 23.2) * 1.3 }
-  assert.equal(platformAt(far, Array(N).fill(0), Array(N).fill(0)), 2) // on the old, wider ring
-  assert.equal(platformAt(far, r.state.platDownMs, r.state.platLevel), null) // not on the near one
+  assert.equal(platformAt(platformPos(2, 0), r.state.platDownMs, r.state.platLevel), null) // its old spot is empty
 })
 
 test('struck relay relights', () => {
@@ -177,24 +176,41 @@ test('after the first relay a second lance joins, never on the player platform',
   assert.ok(second.every((e) => e.platform !== 2))
 })
 
-test('layout: 8 round platforms in a perfect circle whose size changes per ring; every hop jumpable', () => {
-  assert.equal(N, 8)
+test('layout: each ring a perfect circle of small platforms, near to very far, every hop jumpable', () => {
   const radii = RINGS.map((g) => g.r)
-  assert.ok(Math.max(...radii) - Math.min(...radii) >= 5) // near and far rings
+  assert.ok(Math.min(...radii) <= 13 && Math.max(...radii) >= 22) // near and really far
   RINGS.forEach((g, L) => {
-    for (let i = 0; i < N; i++) {
+    assert.ok(g.n <= MAX_PLATFORMS)
+    for (let i = 0; i < g.n; i++) {
       const p = platformPos(i, L)
       assert.ok(Math.abs(Math.hypot(p.x - 24, p.z - 23.2) - g.r) < 1e-9, `ring ${L}: not a circle`)
-      const q = platformPos((i + 1) % N, L)
+      const q = platformPos((i + 1) % g.n, L)
       const gap = Math.hypot(q.x - p.x, q.z - p.z) - g.size
       assert.ok(gap >= 2 && gap <= 3.2, `ring ${L}: gap ${gap}`)
     }
     assert.ok(g.r - g.size / 2 >= 8, `ring ${L} hugs the boss`)
+    if (L > 0) {
+      // from any platform of the old ring the new ring is within a jump (old platforms stay until struck)
+      for (let i = 0; i < RINGS[L - 1].n; i++) {
+        const a = platformPos(i, L - 1)
+        const near = Math.min(...Array.from({ length: g.n }, (_, k) => Math.hypot(platformPos(k, L).x - a.x, platformPos(k, L).z - a.z)))
+        assert.ok(near - g.size <= 3.2, `ring ${L - 1} -> ${L} from ${i}: ${near - g.size}`)
+      }
+    }
   })
+  const s0 = initialState()
+  assert.ok(s0.platDownMs.every((d, i) => (i < RINGS[0].n ? d === 0 : d === Infinity)))
   // round platforms: any direction within the radius counts
   const p = PLATFORM_POS[3]
   const h = RINGS[0].size / 2
   const z = Array(N).fill(0)
   assert.equal(platformAt({ x: p.x + h * 0.7, y: p.y, z: p.z + h * 0.7 }, z, z), 3)
   assert.equal(platformAt({ x: p.x + h * 0.8 + 0.3, y: p.y, z: p.z + h * 0.8 + 0.3 }, z, z), null)
+})
+
+test('a fall in the overload respawns on the ring, not on the far-off deck', () => {
+  const r = step(ov({ relaysFired: 1 }), input({ playerPos: { x: 24, y: 0, z: 10 } }), 16)
+  const sp = r.events.find((e) => e.type === 'Respawn')
+  assert.ok(sp && sp.type === 'Respawn')
+  assert.notEqual(platformAt(sp.at, r.state.platDownMs, r.state.platLevel), null)
 })
