@@ -42,7 +42,8 @@ Jury, itch.io, 1-5 stars, 7 criteria, equal weight. Tie-breaker order: Boss Mech
 
 ## Phase cursor and clock
 Current phase: 6 submit (deployed to rgl14.dcl.eth from Creator Hub 2026-11-28 and checked by the owner; repo tagged `submission`)
-Last updated: 2026-11-28 +0700
+Last updated: 2026-12-01 +0700
+2026-11-30: overload finale (platform ring, core lance, 3 relays, detonation), particle VFX and socket-cap fix on main after the 11-28 deploy. Checked in the local Explorer; 113 tests pass. Pending (owner): timed full run under 5 min, redeploy to rgl14.dcl.eth from Creator Hub before 2026-11-30 23:59 UTC, move the `submission` tag to the deployed commit.
 
 Budget base: 2026-11-24 13:00 -> internal target 2026-11-30 22:00 +0700 = 153 h wall clock. Split 15 / 55 / 10 / 20.
 
