@@ -126,7 +126,7 @@ test('relay fire shatters the ring: a smaller ring rises, the next relay lights 
 
 test('the reshaped ring is smaller: platformAt uses the level size', () => {
   const p = PLATFORM_POS[0]
-  const edge = { x: p.x + PLATFORM_SIZE_BY_LEVEL[0] / 2 - 0.1, y: p.y, z: p.z }
+  const edge = { x: p.x + PLATFORM_SIZE_BY_LEVEL[0] / 2 + 0.2, y: p.y, z: p.z }
   const up = Array(N).fill(0)
   assert.equal(platformAt(edge, up, 0), 0)
   assert.equal(platformAt(edge, up, 2), null)
@@ -171,16 +171,16 @@ test('after the first relay a second lance joins, never on the player platform',
   assert.ok(second.every((e) => e.platform !== 2))
 })
 
-test('ring: 12 platforms 18 m out, each turned to face the ring; platformAt tests the turned square', () => {
-  assert.equal(N, 12)
-  const p = PLATFORM_POS[1] // 30 degrees round the ring
+test('ring: 8 platforms 17 m out, each turned to face the ring; platformAt tests the turned square', () => {
+  assert.equal(N, 8)
+  const p = PLATFORM_POS[1] // 45 degrees round the ring
   const at = (lx: number, lz: number) => ({
-    x: p.x + lx * Math.cos(Math.PI / 6) + lz * Math.sin(Math.PI / 6),
+    x: p.x + lx * Math.cos(Math.PI / 4) + lz * Math.sin(Math.PI / 4),
     y: p.y,
-    z: p.z - lx * Math.sin(Math.PI / 6) + lz * Math.cos(Math.PI / 6)
+    z: p.z - lx * Math.sin(Math.PI / 4) + lz * Math.cos(Math.PI / 4)
   })
   const up = Array(N).fill(0)
-  assert.equal(platformAt(at(3.6, 3.6), up, 0), 1) // a corner of the turned square
-  assert.equal(platformAt(at(4.4, 0), up, 0), null) // past its side
-  assert.ok(Math.abs(Math.hypot(p.x - 24, p.z - 23.2) - 18) < 1e-9)
+  assert.equal(platformAt(at(4.9, 4.9), up, 0), 1) // a corner of the turned square
+  assert.equal(platformAt(at(5.6, 0), up, 0), null) // past its side
+  assert.ok(Math.abs(Math.hypot(p.x - 24, p.z - 23.2) - 17) < 1e-9)
 })

@@ -84,25 +84,23 @@ function KeyCap(props: { k: string }) {
   )
 }
 
-// Top centre: the boss (owner 2026-11-30: just the name and the health, one segment per phase: the shield fight,
-// the climb, the overload). Damage is "juiced" the way fighting and action games do it: the hit part flashes white,
+// Top centre: the boss (owner 2026-11-30: just the name and the health bar). Damage is "juiced" the way fighting and action games do it: the hit part flashes white,
 // a white ghost of the lost health hangs on for a moment and then drains (delayed damage trail), and the hit segment
 // shakes with a quick decaying jitter.
-const SEG_COLOR = [C.primary, C.danger, Color4.fromHexString('#FFB300')]
+// Four red segments, left to right: overload, vents, chest core 2, chest core 1 (owner 2026-11-30: red only,
+// drains from the right, the chest core counts twice). Each segment's fill is anchored left, so it empties rightward-in.
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x))
 function segFill(s: FightState): number[] {
-  const bolts = s.phase === 'p1' && s.shieldDownMs > 0 ? s.coreHits / CORE_HITS : 0
-  return [
-    clamp01((s.bossHp - TRANSFORM_AT_HP - bolts) / (BOSS_MAX_HP - TRANSFORM_AT_HP)),
-    clamp01(Math.min(s.bossHp, TRANSFORM_AT_HP) / TRANSFORM_AT_HP),
+  const v = s.bossHp - (s.phase === 'p1' && s.shieldDownMs > 0 ? s.coreHits / CORE_HITS : 0)
+  const overload =
     s.phase === 'overload'
       ? clamp01((RELAY_COUNT - s.relaysFired) / RELAY_COUNT)
       : s.phase === 'collapse' || s.phase === 'victory'
         ? 0
         : 1
-  ]
+  return [overload, clamp01(Math.min(s.bossHp, TRANSFORM_AT_HP) / TRANSFORM_AT_HP), clamp01(v - 2), clamp01(v - 3)]
 }
-const juice = [0, 1, 2].map(() => ({ shown: 1, ghost: 1, holdUntil: 0, flashUntil: 0, shakeUntil: 0 }))
+const juice = [0, 1, 2, 3].map(() => ({ shown: 1, ghost: 1, holdUntil: 0, flashUntil: 0, shakeUntil: 0 }))
 let juiceAt = 0
 function stepJuice(fill: number[]): void {
   const now = Date.now()
@@ -163,7 +161,7 @@ function BossCard(props: { s: FightState; core: { hits: number; of: number; open
               />
               <UiEntity
                 uiTransform={{ positionType: 'absolute', position: { left: 0, top: 0 }, width: `${j.shown * 100}%`, height: '100%', borderRadius: 3 }}
-                uiBackground={{ color: now < j.flashUntil ? Color4.White() : SEG_COLOR[i] }}
+                uiBackground={{ color: now < j.flashUntil ? Color4.White() : C.danger }}
               />
             </UiEntity>
           )
