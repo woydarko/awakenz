@@ -1,7 +1,7 @@
 import ReactEcs, { Button, Label, UiEntity } from '@dcl/sdk/react-ecs'
 import { Color4 } from '@dcl/sdk/math'
 import type { FightState } from './logic/types.ts'
-import { BOSS_MAX_HP, MAX_HEARTS } from './logic/constants.ts'
+import { BOSS_MAX_HP, CORE_HITS, MAX_HEARTS, RELAY_COUNT, TRANSFORM_AT_HP } from './logic/constants.ts'
 import { BOSS_NAME, BOSS_TITLE, objectiveText, phaseLabel } from './logic/hud.ts'
 import {
   getBanner,
@@ -84,49 +84,91 @@ function KeyCap(props: { k: string }) {
   )
 }
 
-// Top centre: the boss. A panel with a phase-coloured top edge (cyan phase 1, red-orange phase 2), the name in
-// Cinzel, the phase on the right, the HP segments, and the bolt count while a core is open.
+// Top centre: the boss (owner 2026-11-30: just the name and the health, one segment per phase: the shield fight,
+// the climb, the overload). Damage is "juiced" the way fighting and action games do it: the hit part flashes white,
+// a white ghost of the lost health hangs on for a moment and then drains (delayed damage trail), and the hit segment
+// shakes with a quick decaying jitter.
+const SEG_COLOR = [C.primary, C.danger, Color4.fromHexString('#FFB300')]
+const clamp01 = (x: number) => Math.max(0, Math.min(1, x))
+function segFill(s: FightState): number[] {
+  const bolts = s.phase === 'p1' && s.shieldDownMs > 0 ? s.coreHits / CORE_HITS : 0
+  return [
+    clamp01((s.bossHp - TRANSFORM_AT_HP - bolts) / (BOSS_MAX_HP - TRANSFORM_AT_HP)),
+    clamp01(Math.min(s.bossHp, TRANSFORM_AT_HP) / TRANSFORM_AT_HP),
+    s.phase === 'overload'
+      ? clamp01((RELAY_COUNT - s.relaysFired) / RELAY_COUNT)
+      : s.phase === 'collapse' || s.phase === 'victory'
+        ? 0
+        : 1
+  ]
+}
+const juice = [0, 1, 2].map(() => ({ shown: 1, ghost: 1, holdUntil: 0, flashUntil: 0, shakeUntil: 0 }))
+let juiceAt = 0
+function stepJuice(fill: number[]): void {
+  const now = Date.now()
+  const dt = juiceAt === 0 ? 0 : now - juiceAt
+  juiceAt = now
+  fill.forEach((f, i) => {
+    const j = juice[i]
+    if (f < j.shown - 1e-6) {
+      j.ghost = Math.max(j.ghost, j.shown)
+      j.holdUntil = now + 450 // the lost chunk hangs on, then drains
+      j.flashUntil = now + 130
+      j.shakeUntil = now + 320
+    }
+    if (f > j.shown) j.ghost = f // Play Again refills
+    j.shown = f
+    if (now > j.holdUntil) j.ghost = Math.max(f, j.ghost - dt / 500)
+  })
+}
+
 function BossCard(props: { s: FightState; core: { hits: number; of: number; open: boolean } | null }) {
-  const fill = phase2(props.s) ? C.danger : C.primary
   const W = 1000
+  const fill = segFill(props.s)
+  stepJuice(fill)
+  const now = Date.now()
   return (
     <UiEntity
       uiTransform={{
         width: W,
         flexDirection: 'column',
+        alignItems: 'center',
         margin: { top: 28 },
-        padding: { left: 3 * SPACE, right: 3 * SPACE, top: 2 * SPACE, bottom: 2 * SPACE },
+        padding: { left: 3 * SPACE, right: 3 * SPACE, top: SPACE, bottom: 2 * SPACE },
         borderRadius: RADIUS
       }}
       uiBackground={{ color: C.surface }}
     >
-      <UiEntity
-        uiTransform={{ positionType: 'absolute', position: { top: 0, left: 0 }, width: W, height: 3 }}
-        uiBackground={{ color: fill }}
-      />
-      <UiEntity
-        uiTransform={{ width: '100%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
-      >
-        <Text value={BOSS_NAME} size={40} face="display" width={420} align="middle-left" />
-        <Text
-          value={phaseLabel(props.s.phase)}
-          size={TYPE.small}
-          color={fill}
-          face="bold"
-          width={260}
-          align="middle-right"
-        />
+      <Text value={BOSS_NAME} size={40} face="display" />
+      <UiEntity uiTransform={{ width: '100%', height: 22, flexDirection: 'row', margin: { top: SPACE / 2 } }}>
+        {juice.map((j, i) => {
+          const shake = Math.max(0, j.shakeUntil - now) / 320
+          const dx = shake > 0 ? (Math.random() * 2 - 1) * 7 * shake : 0
+          const dy = shake > 0 ? (Math.random() * 2 - 1) * 4 * shake : 0
+          return (
+            <UiEntity
+              key={i}
+              uiTransform={{
+                flexGrow: 1,
+                height: 22,
+                margin: { left: i === 0 ? 0 : 8 },
+                borderRadius: 3,
+                position: { left: dx, top: dy }
+              }}
+              uiBackground={{ color: C.empty }}
+            >
+              <UiEntity
+                uiTransform={{ positionType: 'absolute', position: { left: 0, top: 0 }, width: `${j.ghost * 100}%`, height: '100%', borderRadius: 3 }}
+                uiBackground={{ color: Color4.create(1, 1, 1, 0.85) }}
+              />
+              <UiEntity
+                uiTransform={{ positionType: 'absolute', position: { left: 0, top: 0 }, width: `${j.shown * 100}%`, height: '100%', borderRadius: 3 }}
+                uiBackground={{ color: now < j.flashUntil ? Color4.White() : SEG_COLOR[i] }}
+              />
+            </UiEntity>
+          )
+        })}
       </UiEntity>
-      <UiEntity uiTransform={{ width: '100%', height: 18, flexDirection: 'row', margin: { top: SPACE } }}>
-        {Array.from({ length: BOSS_MAX_HP }, (_, i) => (
-          <UiEntity
-            key={i}
-            uiTransform={{ flexGrow: 1, height: 18, margin: { left: i === 0 ? 0 : 6 }, borderRadius: 2 }}
-            uiBackground={{ color: i < props.s.bossHp ? fill : C.empty }}
-          />
-        ))}
-      </UiEntity>
-      {props.core !== null && <CoreBar hits={props.core.hits} of={props.core.of} open={props.core.open} />}
     </UiEntity>
   )
 }
