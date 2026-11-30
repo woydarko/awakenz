@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { initialState, nearestPlatform, step } from '../src/logic/fight.ts'
+import { initialState, nearestPlatform, platformAt, step } from '../src/logic/fight.ts'
 import {
   CHECKPOINT_POS,
   DETONATE_MS,
@@ -148,4 +148,18 @@ test('after the first relay a second lance joins, never on the player platform',
   const second = of(r.events, 'LanceTelegraph').filter((e) => e.second)
   assert.ok(second.length >= 1)
   assert.ok(second.every((e) => e.platform !== 2))
+})
+
+test('ring: 12 platforms 14 m out, each turned to face the ring; platformAt tests the turned square', () => {
+  assert.equal(N, 12)
+  const p = PLATFORM_POS[1] // 30 degrees round the ring
+  const at = (lx: number, lz: number) => ({
+    x: p.x + lx * Math.cos(Math.PI / 6) + lz * Math.sin(Math.PI / 6),
+    y: p.y,
+    z: p.z - lx * Math.sin(Math.PI / 6) + lz * Math.cos(Math.PI / 6)
+  })
+  const up = Array(N).fill(0)
+  assert.equal(platformAt(at(2.6, 2.6), up), 1) // a corner of the turned square
+  assert.equal(platformAt(at(3.4, 0), up), null) // past its side
+  assert.ok(Math.abs(Math.hypot(p.x - 24, p.z - 23.2) - 14) < 1e-9)
 })

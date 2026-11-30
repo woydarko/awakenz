@@ -84,7 +84,8 @@ import {
   PLATFORM_SIZE_M,
   RELAY_CHARGE_MS,
   RELAY_COUNT,
-  LANCE_HIT_GRACE_MS
+  LANCE_HIT_GRACE_MS,
+  PLATFORM_YAW_DEG
 } from './constants.ts'
 import { bearing, dist2d, inBox, isGrounded, rainHits, ringHits, slamHits, wallHits } from './hazards.ts'
 
@@ -545,7 +546,13 @@ export function platformAt(p: Vec3, down: number[]): number | null {
   for (let i = 0; i < NP; i++) {
     const q = PLATFORM_POS[i]
     if (down[i] > 0) continue
-    if (Math.abs(p.x - q.x) <= h && Math.abs(p.z - q.z) <= h && p.y >= q.y - 0.6 && p.y <= q.y + 3) return i
+    // Into the platform's own axes (it is turned by PLATFORM_YAW_DEG[i] about +y).
+    const a = (PLATFORM_YAW_DEG[i] * Math.PI) / 180
+    const dx = p.x - q.x
+    const dz = p.z - q.z
+    const lx = dx * Math.cos(a) - dz * Math.sin(a)
+    const lz = dx * Math.sin(a) + dz * Math.cos(a)
+    if (Math.abs(lx) <= h && Math.abs(lz) <= h && p.y >= q.y - 0.6 && p.y <= q.y + 3) return i
   }
   return null
 }
@@ -720,15 +727,13 @@ function stepP2(s: FightState, input: FrameInput, dt: number, events: FightEvent
     events.push({ type: 'VentBroken', index: i })
   })
   if (s.vents.every((v) => v.broken)) {
-    s.phase = 'final'
-    s.phaseMs = 0
+    // Owner 2026-11-30: no head-core shooting. The back deck blows, the core tears free (FinalStarted visuals) and
+    // the overload starts at once. stepFinal is no longer reached.
     s.steamOn = false
     s.armState = 'idle'
     s.armCycleMs = 0
-    s.coreCycleMs = 0
-    s.coreHits = 0
-    s.smashCooldownMs = SMASH_EVERY_MS
     events.push({ type: 'FinalStarted' })
+    startOverload(s, pos, events)
   }
 }
 

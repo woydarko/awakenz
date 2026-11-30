@@ -168,17 +168,23 @@ export const STEADY_EPS_M = 0.02
 // y 17 = the back-deck top: from the deck you jump its 1 m railing straight onto platform 0 (Explorer check 11-29:
 // at y 18 the running jump over the rail fell short into the gap).
 export const RING_CENTER: Vec3 = { x: 24, y: 17, z: 23.2 }
-export const RING_RADIUS_M = 10.5
-// Top surface of each platform; index 0 is +z, by the back deck (deck edge z 30.5), then clockwise seen from above.
-export const PLATFORM_POS: Vec3[] = Array.from({ length: 8 }, (_, i) => ({
-  x: RING_CENTER.x + RING_RADIUS_M * Math.sin((i * Math.PI) / 4),
+export const RING_RADIUS_M = 14 // owner 2026-11-30: further out from the titan
+const RING_N = 12
+// Top surface of each platform; index 0 is +z, by the back deck, then clockwise seen from above. Each platform is
+// turned to face the ring (yaw PLATFORM_YAW_DEG[i]) so the gaps between neighbours stay even.
+export const PLATFORM_POS: Vec3[] = Array.from({ length: RING_N }, (_, i) => ({
+  x: RING_CENTER.x + RING_RADIUS_M * Math.sin((i * 2 * Math.PI) / RING_N),
   y: RING_CENTER.y,
-  z: RING_CENTER.z + RING_RADIUS_M * Math.cos((i * Math.PI) / 4)
+  z: RING_CENTER.z + RING_RADIUS_M * Math.cos((i * 2 * Math.PI) / RING_N)
 }))
-export const PLATFORM_SIZE_M = 5.5 // gaps ~1.9 m edge to edge: a 2.6 m gap ate jumps that left early (Explorer check 11-29)
+export const PLATFORM_YAW_DEG: number[] = PLATFORM_POS.map((_, i) => (i * 360) / RING_N)
+// Fixed dock from the back-deck railing (z 30.75) to platform 0: never lanced, rises and falls with the ring.
+export const DOCK_POS: Vec3 = { x: 24, y: 17, z: 32.45 }
+export const DOCK_SIZE = { w: 4, d: 3.3 }
+export const PLATFORM_SIZE_M = 5.5 // gaps ~1.75 m edge to edge at r 14 x 12 (a 2.6 m gap ate jumps, Explorer 11-29)
 export const PLATFORM_DOWN_MS = 4000
 export const MAX_PLATFORMS_DOWN = 3
-export const OVERLOAD_GRACE_MS = 2500 // platforms rising before the first lance
+export const OVERLOAD_GRACE_MS = 3700 // back-deck blast (1.2 s), then the platforms rise, before the first lance
 export const LANCE_EVERY_MS = 2600
 export const LANCE_TELEGRAPH_MS = 1500
 export const LANCE_FAST_FACTOR = 0.75 // after the second relay

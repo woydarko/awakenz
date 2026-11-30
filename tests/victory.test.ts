@@ -24,7 +24,7 @@ function at(phase: Phase, over: Partial<FightState> = {}): FightState {
   return { ...initialState(), phase, timerRunning: true, introSeen: true, round: 2, checkpoint: 'shoulder', ...over }
 }
 
-test('second vent starts final', () => {
+test('second vent goes straight to the overload (no head-core shooting)', () => {
   const s = at('p2', {
     bossHp: 1,
     vents: [broken(), { progress: 0, broken: false }],
@@ -32,8 +32,10 @@ test('second vent starts final', () => {
   })
   const r = run(s, input({ playerPos: VENT_PLATE_POS[1], holdingE: true }), 1500)
   assert.equal(r.state.bossHp, 0)
-  assert.equal(r.state.phase, 'final')
-  assert.ok(types(r.events).includes('FinalStarted'))
+  assert.equal(r.state.phase, 'overload')
+  const t = types(r.events)
+  assert.ok(t.indexOf('FinalStarted') >= 0 && t.indexOf('FinalStarted') < t.indexOf('OverloadStarted'))
+  assert.ok(t.includes('RelayLit'))
 })
 
 test('final keeps the deck sweep and the smash, but no steam (both vents are broken)', () => {
@@ -151,6 +153,6 @@ test('full golden path', () => {
     () => s.phase === 'victory',
     () => input({ playerPos: SAFE })
   )
-  assert.deepEqual(phases, ['intro', 'p1', 'transform', 'p2', 'final', 'overload', 'collapse', 'victory'])
+  assert.deepEqual(phases, ['intro', 'p1', 'transform', 'p2', 'overload', 'collapse', 'victory'])
   assert.equal(s.bossHp, 0)
 })
