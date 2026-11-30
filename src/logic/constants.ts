@@ -170,14 +170,15 @@ export const STEADY_EPS_M = 0.02
 export const RING_CENTER: Vec3 = { x: 24, y: 17, z: 23.2 }
 // Owner 2026-11-30: few small platforms at uneven distances (11-20 m), not a ring. A running jump clears ~3.5 m
 // (Explorer), so the 7 round platforms zig-zag near/far round the titan's right side from the back-deck dock:
-// (bearing from +z in degrees, distance from the core) per platform; neighbours 7.2-8.7 m apart centre to centre.
+// (bearing from +z in degrees, distance from the core) per platform; neighbours 7.2-8.05 m apart centre to centre
+// (a near-standstill jump fell 0.24 m short of an 8.74 m pair at the smallest size, Explorer 11-30).
 const SCATTER: [number, number][] = [
   [0, 13],
   [30, 16],
   [55, 12],
-  [75, 19],
+  [75, 18],
   [100, 15],
-  [125, 19],
+  [125, 18],
   [145, 13]
 ]
 export const PLATFORM_POS: Vec3[] = SCATTER.map(([deg, r]) => ({
@@ -189,7 +190,7 @@ export const PLATFORM_POS: Vec3[] = SCATTER.map(([deg, r]) => ({
 export const DOCK_POS: Vec3 = { x: 24, y: 17, z: 32.05 }
 export const DOCK_SIZE = { w: 4, d: 2.5 }
 export const PLATFORM_SIZE_M = 5.5 // round platforms, level-0 diameter
-// Each relay shatters the platforms and slightly smaller ones rise (harder towards the end); widest gap 3.6 m.
+// Each relay shatters the platforms and slightly smaller ones rise (harder towards the end); widest gap 2.95 m.
 export const PLATFORM_SIZE_BY_LEVEL = [5.5, 5.3, 5.1]
 export const RESHAPE_MS = 2200 // relay fired -> the new ring is up
 export const RESHAPE_STRIKE_MS = 2600 // relay fired -> the core strikes the platform the player fired it from
