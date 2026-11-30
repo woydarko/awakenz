@@ -679,6 +679,7 @@ function applyEvents(events: FightEvent[]): void {
         paint(boss.headCore, COLOR.white, 16)
         setCoreSwell(2.2)
         setRelay(ov, null, 0)
+        ;[0, 1].forEach((k) => setLanceAim(ov, k, null, PLATFORM_POS[0], 0)) // the logic cancelled any aimed lance
         sfx('rumble')
         banner('OVERLOAD', 1200)
         break
@@ -686,6 +687,7 @@ function applyEvents(events: FightEvent[]): void {
       case 'CoreDetonated':
         flashBlast(ov, coreAt(), later)
         show(boss.headCore, false)
+        show(boss.socketCap, false) // a head marker: fallApart does not carry it, it would hang where the core blew
         setCoreSwell(1)
         dropAllPlatforms(ov)
         sfx('shield_break')

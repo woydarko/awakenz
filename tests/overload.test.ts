@@ -61,6 +61,16 @@ test("lance locks the player's platform and hits only if still there", () => {
   assert.equal(of(moved.events, 'PlayerHit').length, 0)
 })
 
+test('a lance strike and the fall it causes cost one heart, not two', () => {
+  const hit = run(ov({ lance: { platform: 2, remainingMs: 50 } }), on(2), 100)
+  assert.equal(hit.state.hearts, 2)
+  // the platform drops away: ~1.5 s in the air, then the floor
+  const air = run(hit.state, input({ playerPos: { x: 24, y: 10, z: 10 } }), 1500)
+  const land = step(air.state, input({ playerPos: { x: 24, y: 0, z: 10 } }), 16)
+  assert.equal(land.state.hearts, 2)
+  assert.ok(land.events.some((e) => e.type === 'Respawn' && e.checkpoint === 'shoulder'))
+})
+
 test('platform comes back after PLATFORM_DOWN_MS', () => {
   const down = Array(N).fill(0)
   down[2] = PLATFORM_DOWN_MS

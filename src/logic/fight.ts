@@ -83,7 +83,8 @@ import {
   PLATFORM_POS,
   PLATFORM_SIZE_M,
   RELAY_CHARGE_MS,
-  RELAY_COUNT
+  RELAY_COUNT,
+  LANCE_HIT_GRACE_MS
 } from './constants.ts'
 import { bearing, dist2d, inBox, isGrounded, rainHits, ringHits, slamHits, wallHits } from './hazards.ts'
 
@@ -633,7 +634,10 @@ function stepOverload(s: FightState, input: FrameInput, dt: number, events: Figh
     if (second) s.lance2 = null
     else s.lance = null
     events.push({ type: 'LanceFired', platform: l.platform, second })
-    if (platformAt(pos, s.platDownMs) === l.platform) applyHit(s, events, 'lance')
+    if (platformAt(pos, s.platDownMs) === l.platform) {
+      applyHit(s, events, 'lance')
+      s.invulnMs = Math.max(s.invulnMs, LANCE_HIT_GRACE_MS)
+    }
     s.platDownMs[l.platform] = PLATFORM_DOWN_MS
     events.push({ type: 'PlatformDown', platform: l.platform })
     if (l.platform === s.relay) lightRelay(s, pos, events)

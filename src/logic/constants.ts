@@ -185,4 +185,6 @@ export const LANCE_FAST_FACTOR = 0.75 // after the second relay
 export const RELAY_CHARGE_MS = 1200 // shorter than the telegraph: land, charge, leap
 export const RELAY_COUNT = 3
 export const DETONATE_MS = 1200
+// After a lance hit the platform drops away and the player falls ~17 m: the landing must not cost a second heart.
+export const LANCE_HIT_GRACE_MS = 3000
 export const COLLAPSE_MS = 4000
