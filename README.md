@@ -73,17 +73,12 @@ Walk through the gate and AUGUR wakes. The fight has three parts.
 - Climb the arm. Steam jets and a slapping hand guard it; each one is warned in red before it fires.
 - On AUGUR's back, hold **E** on both vent plates between steam bursts to break them. A **red-hot blade** sweeps the deck: the red deck marking and the cyan safe spot on the shoulder pad tell you when and where to go.
 
-### 3. Last stand
+### 3. Overload
 
-- The head core is exposed but **opens and seals in a cycle**. Bolts on the sealed core glance off. It needs **6 bolts**.
-- AUGUR's free hand smashes wherever you stand: a red circle closes on you, then a block of scrap lands on it. Keep moving between shots.
-
-### 4. Overload
-
-- The core tears free and hangs over AUGUR's head. **Eight platforms rise in a ring** around it.
+- Break the second vent and the back deck blows. The head core tears free and hangs over AUGUR's head, and **twelve platforms rise in a ring** around it, with a short bridge from the deck.
 - The core **locks onto the platform you stand on**: a red line and a closing ring, then a white-hot lance blows the platform out from under you. Keep jumping.
-- One platform carries a **glowing cyan relay**. Stand on it until its ring closes and it beams the core. Three relays: the third fires all three beams at once and the core detonates.
-- AUGUR collapses. The victory card shows your clear time and deaths.
+- One platform carries a **glowing cyan relay**. Stand on it while it charges (sparks, a rising whine), and it fires a beam into the core. Three relays: the third fires all three beams at once and the core detonates.
+- The dead core falls with AUGUR's body. The victory card shows your clear time and deaths.
 
 <table>
 <tr>
@@ -124,8 +119,7 @@ Every attack is telegraphed, and every hit comes from something you can see.
 | **Steam jets** | 2 | Red column on the arm | Wait for the burst to end, then pass |
 | **Slap** | 2 | A red circle on the ramp shrinks to the impact | Be off it when it closes |
 | **Steam vents** | 2 | Vent plates turn red | Step off the plate during the burst |
-| **Arm sweep** | 2, final | The back deck turns red, a cyan safe spot lights up | Get to the safe spot, or stay out of the blade's path |
-| **Smash** | Final | A red circle closes on your position | Keep moving between shots |
+| **Arm sweep** | 2 | The back deck turns red, a cyan safe spot lights up | Get to the safe spot, or stay out of the blade's path |
 | **Core lance** | Overload | A red line from the core and a red ring closing on your platform | Jump to another platform before the ring closes |
 
 <table>

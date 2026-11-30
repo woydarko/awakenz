@@ -50,6 +50,7 @@ export interface BossRefs {
   chestCore: Entity
   headCore: Entity
   socketCap: Entity // hides the GLB's own head ball once the core floats away
+  chestCap: Entity // hides the GLB's own chest core once it is spent
   arm: { name: string; e: Entity }[] // parts that do the sweep
   vents: Entity[]
   shield: Entity
@@ -113,12 +114,19 @@ export function buildBoss(): BossRefs {
     shape: 'sphere'
   })
   show(socketCap, false)
+  // Same for the chest: boss_torso.glb bakes a glowing core that pokes 0.75 m out of the socket; a bigger dark,
+  // faintly ember-lit cap covers it once the chest core is spent (transform).
+  const chestCap = marker(RIG_CORES.chest.part, RIG_CORES.chest.local, d(RIG_CORES.chest.radius * 1.6), '#2A0D08', {
+    shape: 'sphere',
+    emissive: 0.4
+  })
+  show(chestCap, false)
   // Glowing pads on the back deck at each vent stand spot (index order = VENT_PLATE_POS: rig x -2.2, then +2.2).
   // Torso-local offset = rig ventPlate - torso kneel pos (0, 8.8, -2.2), lifted 3 cm above the deck.
   const vents = [-2.2, 2.2].map((x) => marker('torso', [x, 8.23, -2.4], V(1.4, 0.05, 1), COLOR.red, { emissive: 1 }))
 
   const shield = part(V(24, 8, 25), V(22, 22, 22), COLOR.cyan, { shape: 'sphere', emissive: 0.5, alpha: 0.12 })
-  return { parts, byName, markers, chestCore, headCore, socketCap, arm, vents, shield }
+  return { parts, byName, markers, chestCore, headCore, socketCap, chestCap, arm, vents, shield }
 }
 
 // 'standing' = the kneeling climb pose.

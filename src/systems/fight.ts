@@ -578,6 +578,7 @@ function applyEvents(events: FightEvent[]): void {
           dustAt(fx, c, later)
           sfx('explosion')
           paint(boss.chestCore, '#3A0A04', 0.6)
+          show(boss.chestCap, true)
           chestDead = true
         }
         break
@@ -817,6 +818,7 @@ function resetVisuals(): void {
   paint(boss.headCore, COLOR.dark)
   show(boss.headCore, true)
   show(boss.socketCap, false)
+  show(boss.chestCap, false)
   resetOverload(ov)
   chestDead = false
   headDead = false

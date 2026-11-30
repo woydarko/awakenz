@@ -72,3 +72,4 @@
 
 ## Definition of ready
 Scope, journeys, and acceptance criteria are approved by the owner. Unresolved blocking questions are listed above.
+- F-09 (2026-11-30, owner): no head-core shooting. The second vent starts the overload (back-deck blast, core floats free); ring 14 m x 12 platforms plus a dock; chest core blows and smokes at the transform, head core dies dark and falls with the body; relay charge sparks and beam burst with new synthesized sfx (explosion, charge_up, beam_fire). Spec: docs/superpowers/specs/2026-11-30-core-damage-and-climax-design.md.

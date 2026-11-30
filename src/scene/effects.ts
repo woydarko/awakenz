@@ -189,7 +189,7 @@ export function buildEffects(): EffectRefs {
   Transform.create(coreDmg, { position: Vector3.create(ARENA_CENTER.x, -5, ARENA_CENTER.z) })
   ParticleSystem.create(coreDmg, { ...CORE_DMG, active: false })
   const bolts = Array.from({ length: 8 }, () => {
-    const b = part(Vector3.Zero(), Vector3.One(), COLOR.power, { emissive: 4 })
+    const b = part(Vector3.Zero(), Vector3.One(), COLOR.white, { emissive: 8 }) // electric white; amber read as embers
     show(b, false)
     return b
   })
@@ -298,12 +298,12 @@ const AURA: PBParticleSystem = {
 // A dead core (owner 2026-11-30): grey smoke with orange embers mixed in, drifting up and away.
 const CORE_DMG: PBParticleSystem = {
   active: true,
-  rate: 22,
+  rate: 30,
   maxParticles: 80,
   lifetime: 2.6,
   gravity: -0.12,
-  initialSize: { start: 0.35, end: 0.9 },
-  sizeOverTime: { start: 1, end: 2.6 },
+  initialSize: { start: 0.5, end: 1.2 },
+  sizeOverTime: { start: 1, end: 3 },
   initialVelocitySpeed: { start: 0.4, end: 1.4 },
   additionalForce: Vector3.create(0.25, 0.2, 0.1),
   initialColor: { start: rgba(0.32, 0.3, 0.28, 0.75), end: rgba(1, 0.45, 0.1, 1) },
@@ -391,9 +391,11 @@ export function crawlBolts(fx: EffectRefs, set: number, at: Vec3 | null): void {
     show(b, at !== null && Math.random() < 0.7) // flicker
     if (!at) continue
     const t = Transform.getMutable(b)
-    t.position = Vector3.create(at.x + (Math.random() - 0.5) * 1.6, at.y + (Math.random() - 0.5) * 1.6, at.z + (Math.random() - 0.5) * 1.6)
+    // On the shell just outside the core (the chest cap is 1.2 m in radius), so the bolts are never buried.
+    const d = Vector3.normalize(Vector3.create(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5))
+    t.position = Vector3.add(Vector3.create(at.x, at.y, at.z), Vector3.scale(d, 1.15 + Math.random() * 0.6))
     t.rotation = Quaternion.fromEulerDegrees(Math.random() * 180, Math.random() * 360, Math.random() * 180)
-    t.scale = Vector3.create(0.05, 0.05, 0.4 + Math.random() * 1.2)
+    t.scale = Vector3.create(0.09, 0.09, 0.6 + Math.random() * 1.4)
   }
 }
 
