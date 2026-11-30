@@ -151,6 +151,8 @@ export function setRelay(o: OverloadRefs, i: number | null, charge01: number): v
     relayAt = i
   }
   if (i === null) return
+  // The column hides while charging: standing inside it washed the whole view out (Explorer check 11-30).
+  show(o.relayCol, charge01 <= 0)
   const p = PLATFORM_POS[i]
   Transform.getMutable(o.relayCol).position = Vector3.create(p.x, p.y + 20, p.z)
   const d = 4 - 3.2 * Math.min(1, charge01)
