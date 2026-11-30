@@ -85,7 +85,10 @@ import {
   RELAY_CHARGE_MS,
   RELAY_COUNT,
   LANCE_HIT_GRACE_MS,
-  PLATFORM_YAW_DEG
+  PLATFORM_YAW_DEG,
+  PLATFORM_SIZE_BY_LEVEL,
+  RESHAPE_MS,
+  RESHAPE_STRIKE_MS
 } from './constants.ts'
 import { bearing, dist2d, inBox, isGrounded, rainHits, ringHits, slamHits, wallHits } from './hazards.ts'
 
@@ -147,6 +150,7 @@ export function initialState(): FightState {
     relay: null,
     relayChargeMs: 0,
     relaysFired: 0,
+    ringLevel: 0,
     detonateMs: null
   }
 }
@@ -541,8 +545,8 @@ const ringDist = (a: number, b: number) => {
 }
 
 // The up platform the player stands on (feet within a band over its top), or null.
-export function platformAt(p: Vec3, down: number[]): number | null {
-  const h = PLATFORM_SIZE_M / 2 + 0.3
+export function platformAt(p: Vec3, down: number[], level = 0): number | null {
+  const h = PLATFORM_SIZE_BY_LEVEL[level] / 2 + 0.3
   for (let i = 0; i < NP; i++) {
     const q = PLATFORM_POS[i]
     if (down[i] > 0) continue
@@ -571,7 +575,7 @@ export function nearestPlatform(p: Vec3, down: number[]): number {
 // Lights the next relay on an up platform across the ring from the player (at least 2 steps away).
 function lightRelay(s: FightState, pos: Vec3, events: FightEvent[]): void {
   const ref =
-    platformAt(pos, s.platDownMs) ??
+    platformAt(pos, s.platDownMs, s.ringLevel) ??
     nearestPlatform(
       pos,
       PLATFORM_POS.map(() => 0)
@@ -588,6 +592,23 @@ function lightRelay(s: FightState, pos: Vec3, events: FightEvent[]): void {
   }
 }
 
+// A relay fired: the core blows every other platform down and a smaller ring rises RESHAPE_MS later; the platform the
+// player fired from is locked on and struck at RESHAPE_STRIKE_MS, so they must jump to the new ring.
+function reshape(s: FightState, mine: number, events: FightEvent[]): void {
+  s.ringLevel = Math.min(s.relaysFired, PLATFORM_SIZE_BY_LEVEL.length - 1)
+  s.platDownMs.forEach((d, i) => {
+    if (i === mine) return
+    if (d === 0) events.push({ type: 'PlatformDown', platform: i })
+    s.platDownMs[i] = RESHAPE_MS
+  })
+  s.lance = { platform: mine, remainingMs: RESHAPE_STRIKE_MS }
+  s.lance2 = null
+  events.push({ type: 'LanceTelegraph', platform: mine, second: false })
+  s.lanceCooldownMs = RESHAPE_STRIKE_MS + 600
+  s.relay = null
+  s.relayChargeMs = 0
+}
+
 function startOverload(s: FightState, pos: Vec3, events: FightEvent[]): void {
   s.phase = 'overload'
   s.phaseMs = 0
@@ -601,6 +622,7 @@ function startOverload(s: FightState, pos: Vec3, events: FightEvent[]): void {
   s.relay = null
   s.relayChargeMs = 0
   s.relaysFired = 0
+  s.ringLevel = 0
   s.detonateMs = null
   events.push({ type: 'OverloadStarted' })
   lightRelay(s, pos, events)
@@ -641,7 +663,7 @@ function stepOverload(s: FightState, input: FrameInput, dt: number, events: Figh
     if (second) s.lance2 = null
     else s.lance = null
     events.push({ type: 'LanceFired', platform: l.platform, second })
-    if (platformAt(pos, s.platDownMs) === l.platform) {
+    if (platformAt(pos, s.platDownMs, s.ringLevel) === l.platform) {
       applyHit(s, events, 'lance')
       s.invulnMs = Math.max(s.invulnMs, LANCE_HIT_GRACE_MS)
     }
@@ -653,7 +675,7 @@ function stepOverload(s: FightState, input: FrameInput, dt: number, events: Figh
   const period = LANCE_EVERY_MS * (s.relaysFired >= 2 ? LANCE_FAST_FACTOR : 1) * slow
   // Down platforms plus lances in flight: a new lance never makes more than MAX_PLATFORMS_DOWN.
   const busy = () => s.platDownMs.filter((d) => d > 0).length + (s.lance ? 1 : 0) + (s.lance2 ? 1 : 0)
-  const mine = platformAt(pos, s.platDownMs) ?? nearestPlatform(pos, s.platDownMs)
+  const mine = platformAt(pos, s.platDownMs, s.ringLevel) ?? nearestPlatform(pos, s.platDownMs)
   const before = s.lanceCooldownMs
   s.lanceCooldownMs -= dt
   if (s.lanceCooldownMs <= 0 && !s.lance) {
@@ -673,13 +695,14 @@ function stepOverload(s: FightState, input: FrameInput, dt: number, events: Figh
       break
     }
   }
-  if (s.relay !== null && platformAt(pos, s.platDownMs) === s.relay) s.relayChargeMs += dt
+  if (s.relay === null) lightRelay(s, pos, events) // after a reshape: as soon as the new ring is up
+  if (s.relay !== null && platformAt(pos, s.platDownMs, s.ringLevel) === s.relay) s.relayChargeMs += dt
   else s.relayChargeMs = 0
   if (s.relay === null || s.relayChargeMs < RELAY_CHARGE_MS) return
   s.relaysFired += 1
   events.push({ type: 'RelayFired', platform: s.relay, n: s.relaysFired })
   if (s.relaysFired < RELAY_COUNT) {
-    lightRelay(s, pos, events)
+    reshape(s, s.relay, events)
     return
   }
   s.timerRunning = false

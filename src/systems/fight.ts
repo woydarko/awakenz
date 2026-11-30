@@ -678,7 +678,7 @@ function applyEvents(events: FightEvent[]): void {
         break
       case 'LanceTelegraph':
         setLanceAim(ov, e.second ? 1 : 0, coreAt(), PLATFORM_POS[e.platform], LANCE_TELEGRAPH_MS)
-        if (platformAt(playerAt, state.platDownMs) === e.platform) warn('Move. It is locked on your platform', 1200)
+        if (platformAt(playerAt, state.platDownMs, state.ringLevel) === e.platform) warn('Move. It is locked on your platform', 1200)
         break
       case 'LanceFired':
         strikeLance(ov, e.second ? 1 : 0, coreAt(), PLATFORM_POS[e.platform], later)

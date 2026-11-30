@@ -8,7 +8,10 @@ import {
   LANCE_TELEGRAPH_MS,
   PLATFORM_DOWN_MS,
   PLATFORM_POS,
-  RELAY_CHARGE_MS
+  RELAY_CHARGE_MS,
+  RESHAPE_MS,
+  RESHAPE_STRIKE_MS,
+  PLATFORM_SIZE_BY_LEVEL
 } from '../src/logic/constants.ts'
 import type { FightEvent, FightState } from '../src/logic/types.ts'
 import { input, run, types } from './helpers.ts'
@@ -101,14 +104,32 @@ test('relay charges only while standing on it; leaving resets', () => {
   assert.equal(of(r.events, 'RelayFired').length, 0)
 })
 
-test('relay fires, next relay lights elsewhere', () => {
-  const r = run(ov(), on(4), RELAY_CHARGE_MS + 50)
+test('relay fire shatters the ring: a smaller ring rises, the next relay lights on it, the old platform is struck', () => {
+  let r = run(ov(), on(4), RELAY_CHARGE_MS + 50)
   assert.deepEqual(of(r.events, 'RelayFired'), [{ type: 'RelayFired', platform: 4, n: 1 }])
+  assert.equal(r.state.relaysFired, 1)
+  assert.equal(r.state.ringLevel, 1)
+  assert.equal(r.state.relay, null)
+  // every other platform is blown down at once; the player's own is locked on
+  assert.equal(of(r.events, 'PlatformDown').length, N - 1)
+  assert.ok(!of(r.events, 'PlatformDown').some((e) => e.platform === 4))
+  assert.deepEqual(of(r.events, 'LanceTelegraph'), [{ type: 'LanceTelegraph', platform: 4, second: false }])
+  r = run(r.state, on(4), RESHAPE_MS)
+  assert.equal(of(r.events, 'PlatformUp').length, N - 1)
   const lit = of(r.events, 'RelayLit')
   assert.equal(lit.length, 1)
-  assert.notEqual(lit[0].platform, 4)
   assert.ok(ringDist(4, lit[0].platform) >= 2)
-  assert.equal(r.state.relaysFired, 1)
+  // staying on the old platform: it is struck
+  r = run(r.state, on(4), RESHAPE_STRIKE_MS - RESHAPE_MS + 100)
+  assert.ok(of(r.events, 'PlayerHit').some((e) => e.cause === 'lance'))
+})
+
+test('the reshaped ring is smaller: platformAt uses the level size', () => {
+  const p = PLATFORM_POS[0]
+  const edge = { x: p.x + PLATFORM_SIZE_BY_LEVEL[0] / 2 - 0.1, y: p.y, z: p.z }
+  const up = Array(N).fill(0)
+  assert.equal(platformAt(edge, up, 0), 0)
+  assert.equal(platformAt(edge, up, 2), null)
 })
 
 test('struck relay relights', () => {
@@ -150,7 +171,7 @@ test('after the first relay a second lance joins, never on the player platform',
   assert.ok(second.every((e) => e.platform !== 2))
 })
 
-test('ring: 12 platforms 14 m out, each turned to face the ring; platformAt tests the turned square', () => {
+test('ring: 12 platforms 18 m out, each turned to face the ring; platformAt tests the turned square', () => {
   assert.equal(N, 12)
   const p = PLATFORM_POS[1] // 30 degrees round the ring
   const at = (lx: number, lz: number) => ({
@@ -159,7 +180,7 @@ test('ring: 12 platforms 14 m out, each turned to face the ring; platformAt test
     z: p.z - lx * Math.sin(Math.PI / 6) + lz * Math.cos(Math.PI / 6)
   })
   const up = Array(N).fill(0)
-  assert.equal(platformAt(at(2.6, 2.6), up), 1) // a corner of the turned square
-  assert.equal(platformAt(at(3.4, 0), up), null) // past its side
-  assert.ok(Math.abs(Math.hypot(p.x - 24, p.z - 23.2) - 14) < 1e-9)
+  assert.equal(platformAt(at(3.6, 3.6), up, 0), 1) // a corner of the turned square
+  assert.equal(platformAt(at(4.4, 0), up, 0), null) // past its side
+  assert.ok(Math.abs(Math.hypot(p.x - 24, p.z - 23.2) - 18) < 1e-9)
 })

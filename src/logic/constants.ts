@@ -168,7 +168,7 @@ export const STEADY_EPS_M = 0.02
 // y 17 = the back-deck top: from the deck you jump its 1 m railing straight onto platform 0 (Explorer check 11-29:
 // at y 18 the running jump over the rail fell short into the gap).
 export const RING_CENTER: Vec3 = { x: 24, y: 17, z: 23.2 }
-export const RING_RADIUS_M = 14 // owner 2026-11-30: further out from the titan
+export const RING_RADIUS_M = 18 // owner 2026-11-30: further out from the titan (14 was still too close)
 const RING_N = 12
 // Top surface of each platform; index 0 is +z, by the back deck, then clockwise seen from above. Each platform is
 // turned to face the ring (yaw PLATFORM_YAW_DEG[i]) so the gaps between neighbours stay even.
@@ -179,9 +179,13 @@ export const PLATFORM_POS: Vec3[] = Array.from({ length: RING_N }, (_, i) => ({
 }))
 export const PLATFORM_YAW_DEG: number[] = PLATFORM_POS.map((_, i) => (i * 360) / RING_N)
 // Fixed dock from the back-deck railing (z 30.75) to platform 0: never lanced, rises and falls with the ring.
-export const DOCK_POS: Vec3 = { x: 24, y: 17, z: 32.45 }
-export const DOCK_SIZE = { w: 4, d: 3.3 }
-export const PLATFORM_SIZE_M = 5.5 // gaps ~1.75 m edge to edge at r 14 x 12 (a 2.6 m gap ate jumps, Explorer 11-29)
+export const DOCK_POS: Vec3 = { x: 24, y: 17, z: 34.1 }
+export const DOCK_SIZE = { w: 4, d: 6.6 }
+export const PLATFORM_SIZE_M = 7.5 // level-0 size: gaps ~1.8 m edge to edge at r 18 x 12
+// Each relay shatters the ring and a smaller one rises (owner 2026-11-30: harder towards the end): gaps 1.8 / 2.5 / 3.1 m.
+export const PLATFORM_SIZE_BY_LEVEL = [7.5, 6.8, 6.2]
+export const RESHAPE_MS = 2200 // relay fired -> the new ring is up
+export const RESHAPE_STRIKE_MS = 2600 // relay fired -> the core strikes the platform the player fired it from
 export const PLATFORM_DOWN_MS = 4000
 export const MAX_PLATFORMS_DOWN = 3
 export const OVERLOAD_GRACE_MS = 3700 // back-deck blast (1.2 s), then the platforms rise, before the first lance
