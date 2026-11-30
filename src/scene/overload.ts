@@ -10,7 +10,7 @@ import {
   VisibilityComponent
 } from '@dcl/sdk/ecs'
 import { Color4, Quaternion, Vector3 } from '@dcl/sdk/math'
-import { DOCK_POS, DOCK_SIZE, PLATFORM_POS, PLATFORM_SIZE_M, PLATFORM_YAW_DEG } from '../logic/constants.ts'
+import { DOCK_POS, DOCK_SIZE, PLATFORM_POS, PLATFORM_SIZE_M } from '../logic/constants.ts'
 import type { Vec3 } from '../logic/types.ts'
 import { COLOR, paint, part, show } from './arena.ts'
 
@@ -55,8 +55,28 @@ function slab(p: Vec3, w: number, d: number, yawDeg: number): Entity {
   return root
 }
 
+// A round floating platform of diameter d at top surface p: metal disc with a collider, a cyan rim, glow below.
+function disc(p: Vec3, d: number): Entity {
+  const root = engine.addEntity()
+  Transform.create(root, { position: Vector3.create(p.x, DOWN_Y, p.z) })
+  part(Vector3.create(0, -0.3, 0), Vector3.create(d, 0.6, d), COLOR.metal, { shape: 'cylinder', collider: true, parent: root })
+  part(Vector3.create(0, -0.25, 0), Vector3.create(d + 0.3, 0.42, d + 0.3), COLOR.cyan, {
+    shape: 'cylinder',
+    emissive: 2,
+    parent: root
+  })
+  part(Vector3.create(0, -0.65, 0), Vector3.create(d * 0.5, 0.06, d * 0.5), COLOR.cyan, {
+    shape: 'cylinder',
+    emissive: 3,
+    alpha: 0.7,
+    parent: root
+  })
+  tree(root, false)
+  return root
+}
+
 export function buildOverload(): OverloadRefs {
-  const plats = PLATFORM_POS.map((p, i) => slab(p, PLATFORM_SIZE_M, PLATFORM_SIZE_M, PLATFORM_YAW_DEG[i]))
+  const plats = PLATFORM_POS.map((p) => disc(p, PLATFORM_SIZE_M))
   const dock = slab(DOCK_POS, DOCK_SIZE.w, DOCK_SIZE.d, 0)
   const relayCol = part(Vector3.Zero(), Vector3.create(1.6, 40, 1.6), COLOR.guide, {
     shape: 'cylinder',

@@ -171,16 +171,21 @@ test('after the first relay a second lance joins, never on the player platform',
   assert.ok(second.every((e) => e.platform !== 2))
 })
 
-test('ring: 8 platforms 17 m out, each turned to face the ring; platformAt tests the turned square', () => {
-  assert.equal(N, 8)
-  const p = PLATFORM_POS[1] // 45 degrees round the ring
-  const at = (lx: number, lz: number) => ({
-    x: p.x + lx * Math.cos(Math.PI / 4) + lz * Math.sin(Math.PI / 4),
-    y: p.y,
-    z: p.z - lx * Math.sin(Math.PI / 4) + lz * Math.cos(Math.PI / 4)
-  })
+test('layout: 7 round platforms scattered 11-20 m from the boss, every hop to the next one jumpable', () => {
+  assert.equal(N, 7)
+  const r = PLATFORM_POS.map((p) => Math.hypot(p.x - 24, p.z - 23.2))
+  assert.ok(r.every((d) => d >= 11 && d <= 20), r.join())
+  assert.ok(Math.max(...r) - Math.min(...r) >= 5) // near and far, not a ring
+  const smallest = PLATFORM_SIZE_BY_LEVEL[PLATFORM_SIZE_BY_LEVEL.length - 1]
+  for (let i = 0; i + 1 < N; i++) {
+    const gap = Math.hypot(PLATFORM_POS[i + 1].x - PLATFORM_POS[i].x, PLATFORM_POS[i + 1].z - PLATFORM_POS[i].z)
+    assert.ok(gap - PLATFORM_SIZE_BY_LEVEL[0] >= 1.5, `${i}: crowded`)
+    assert.ok(gap - smallest <= 3.7, `${i}: gap ${gap - smallest}`)
+  }
+  // round: any direction within the radius counts
+  const p = PLATFORM_POS[3]
   const up = Array(N).fill(0)
-  assert.equal(platformAt(at(4.9, 4.9), up, 0), 1) // a corner of the turned square
-  assert.equal(platformAt(at(5.6, 0), up, 0), null) // past its side
-  assert.ok(Math.abs(Math.hypot(p.x - 24, p.z - 23.2) - 17) < 1e-9)
+  const h = PLATFORM_SIZE_BY_LEVEL[0] / 2
+  assert.equal(platformAt({ x: p.x + h * 0.7, y: p.y, z: p.z + h * 0.7 }, up, 0), 3)
+  assert.equal(platformAt({ x: p.x + h * 0.8 + 0.3, y: p.y, z: p.z + h * 0.8 + 0.3 }, up, 0), null)
 })

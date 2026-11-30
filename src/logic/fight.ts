@@ -85,7 +85,6 @@ import {
   RELAY_CHARGE_MS,
   RELAY_COUNT,
   LANCE_HIT_GRACE_MS,
-  PLATFORM_YAW_DEG,
   PLATFORM_SIZE_BY_LEVEL,
   RESHAPE_MS,
   RESHAPE_STRIKE_MS
@@ -550,13 +549,7 @@ export function platformAt(p: Vec3, down: number[], level = 0): number | null {
   for (let i = 0; i < NP; i++) {
     const q = PLATFORM_POS[i]
     if (down[i] > 0) continue
-    // Into the platform's own axes (it is turned by PLATFORM_YAW_DEG[i] about +y).
-    const a = (PLATFORM_YAW_DEG[i] * Math.PI) / 180
-    const dx = p.x - q.x
-    const dz = p.z - q.z
-    const lx = dx * Math.cos(a) - dz * Math.sin(a)
-    const lz = dx * Math.sin(a) + dz * Math.cos(a)
-    if (Math.abs(lx) <= h && Math.abs(lz) <= h && p.y >= q.y - 0.6 && p.y <= q.y + 3) return i
+    if (dist2d(p, q) <= h && p.y >= q.y - 0.6 && p.y <= q.y + 3) return i
   }
   return null
 }
@@ -580,7 +573,7 @@ function lightRelay(s: FightState, pos: Vec3, events: FightEvent[]): void {
       pos,
       PLATFORM_POS.map(() => 0)
     )
-  const start = (ref + NP / 2) % NP
+  const start = (ref + Math.floor(NP / 2)) % NP
   for (let k = 0; k < NP; k++) {
     const i = (start + (k % 2 ? (k + 1) / 2 : -k / 2) + NP) % NP // start, +1, -1, +2, -2...
     if (s.platDownMs[i] === 0 && ringDist(i, ref) >= 2 && i !== s.relay) {
